@@ -25,6 +25,7 @@ import {
   docLabel,
   editCount,
   emptyEdits,
+  filterHidesChildren,
   idsPassingDocFilter,
   materialize,
   normalizeEdits,
@@ -136,6 +137,8 @@ const els = {
   inbox: $("inbox"),
   matchLabel: $("match-label"),
   docFilter: $("doc-filter"),
+  sourceEmpty: $("source-empty"),
+  sourceEmptyText: $("source-empty-text"),
   editsBtn: $("edits-btn"),
   editsMenu: $("edits-menu"),
   themeBtn: $("theme-btn"),
@@ -529,6 +532,7 @@ function draw() {
   state._panelWasOpen = panelOpen;
   updateHint();
   renderNav();
+  syncSourceFilterNotice();
 }
 
 function updateHint() {
@@ -536,6 +540,42 @@ function updateHint() {
   els.hint.textContent = state.mode === "overview"
     ? "Drag to pan. Pinch or scroll to zoom. Tap a subject to open its map."
     : "Drag to pan. Pinch or scroll to zoom. Tap a topic to open it.";
+}
+
+function activeSourceLabel() {
+  const sel = els.docFilter;
+  const opt = sel?.selectedOptions?.[0];
+  if (sel?.value && opt?.textContent) return opt.textContent.trim();
+  return docLabel(state.doc);
+}
+
+function syncSourceFilterNotice() {
+  const active = Boolean(state.doc);
+  els.docFilter?.classList.toggle("is-active", active);
+  const bare = Boolean(state.index) && filterHidesChildren(state.index, state.filter, layoutRoot());
+  const box = els.sourceEmpty;
+  if (!box) return;
+  if (!bare) {
+    box.hidden = true;
+    return;
+  }
+  if (els.sourceEmptyText) {
+    els.sourceEmptyText.textContent = `No topics in this view match the source "${activeSourceLabel()}".`;
+  }
+  box.hidden = false;
+  if (els.hint) els.hint.hidden = true;
+}
+
+function clearSourceFilter() {
+  state.doc = "";
+  state.filter = null;
+  if (els.docFilter) els.docFilter.value = "";
+  draw();
+  if (searchIsActive()) runSearch({ focus: false });
+  else {
+    state.userMoved = false;
+    fit();
+  }
 }
 
 function drawEdges() {
@@ -3916,6 +3956,7 @@ function wireChrome() {
     if (searchIsActive()) runSearch({ focus: false });
     else fit();
   });
+  $("source-empty-clear")?.addEventListener("click", () => clearSourceFilter());
   $("expand-all").addEventListener("click", expandAll);
   $("collapse-all").addEventListener("click", collapseAll);
   $("outline-expand")?.addEventListener("click", expandAll);

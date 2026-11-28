@@ -301,6 +301,18 @@ export function idsPassingDocFilter(index, doc) {
   return keep;
 }
 
+/**
+ * True when a source filter is on and no child of `rootId` passes it.
+ * The layout root is always kept by the filter, so a bare root is the
+ * "expand does nothing" state.
+ */
+export function filterHidesChildren(index, filter, rootId) {
+  if (!filter || !rootId || !index) return false;
+  const kids = index.children.get(rootId) || [];
+  for (const id of kids) if (filter.has(id)) return false;
+  return true;
+}
+
 export function searchBlob(node) {
   const keyTerms = Array.isArray(node.keyTerms)
     ? node.keyTerms.flatMap((item) => [item.term || "", item.def || "", item.link || ""])
