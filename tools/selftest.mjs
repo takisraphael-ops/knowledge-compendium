@@ -70,6 +70,7 @@ import {
   buildIndex,
   editCount,
   emptyEdits,
+  filterHidesChildren,
   idsPassingDocFilter,
   materialize,
   normalizeEdits,
@@ -216,6 +217,10 @@ check("cycle", wouldCycle(index, "a", "n1") === true && wouldCycle(index, "n1", 
 check("subtree", subtreeIds(index, "a").sort().join() === ["a", "n1"].sort().join());
 const keep = idsPassingDocFilter(index, "OV");
 check("doc filter", keep.has("a") && keep.has("root") && !keep.has("n1"));
+check("filter hides children", filterHidesChildren(index, keep, "root") === false);
+check("filter hides bare branch", filterHidesChildren(index, keep, "a") === true);
+check("filter hides root-only", filterHidesChildren(index, new Set(["root"]), "root") === true);
+check("filter hides when off", filterHidesChildren(index, null, "root") === false);
 check("edit count", editCount(edits) === 3 && editCount(emptyEdits()) === 0);
 
 const withTerms = normalizeNode({
@@ -1772,7 +1777,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v9"') &&
+  worker.includes('const CACHE = "kc-app-v10"') &&
   worker.includes("./js/gist-sync.js") &&
   worker.includes("./assets/fonts/inter-latin.woff2") &&
   worker.includes("./assets/fonts/newsreader-latin.woff2") &&
