@@ -3,21 +3,21 @@ import { renderNotes, escapeHtml } from "../js/notes.js";
 import { initPuzzles } from "../js/puzzle.js";
 
 const NETWORK_SVG = `<svg viewBox="0 0 800 440" xmlns="http://www.w3.org/2000/svg">
-  <title>Network map with six empty positions</title>
+  <title>Field-station sketch with six empty pads</title>
   <defs><marker id="pz-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#4d7370"/></marker></defs>
-  <path d="M40 112 C10 112 10 70 42 66 C40 34 86 24 104 44 C118 18 170 24 170 56 C200 54 206 108 172 112 Z" fill="#e9eef5" stroke="#8aa0b8" stroke-width="1.5"/>
+  <path d="M36 110 C8 108 16 72 44 68 C38 30 90 16 112 42 C130 14 176 20 178 58 C212 50 208 110 170 112 Z" fill="#e9eef5" stroke="#8aa0b8" stroke-width="1.5"/>
   <rect x="465" y="18" width="322" height="200" rx="14" fill="#fbf6ea" stroke="#c9a85a" stroke-width="1.5" stroke-dasharray="7 5"/>
-  <text x="626" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#7a5d00">DMZ (screened subnet)</text>
+  <text x="626" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#7a5d00">Staging yard</text>
   <rect x="232" y="300" width="555" height="124" rx="14" fill="#eef6f3" stroke="#7fb5a2" stroke-width="1.5" stroke-dasharray="7 5"/>
-  <text x="772" y="410" text-anchor="end" font-size="13" font-weight="700" fill="#1d6b52">Trusted zone</text>
+  <text x="772" y="410" text-anchor="end" font-size="13" font-weight="700" fill="#1d6b52">Staff side</text>
   <path d="M180 82 L254 82" stroke="#4d7370" stroke-width="2.5" fill="none" marker-end="url(#pz-arrow)"/>
   <path d="M410 82 L474 82" stroke="#4d7370" stroke-width="2.5" fill="none" marker-end="url(#pz-arrow)"/>
   <path d="M615 82 L634 82" stroke="#4d7370" stroke-width="2.5" fill="none" marker-end="url(#pz-arrow)"/>
   <path d="M335 107 L335 324" stroke="#4d7370" stroke-width="2.5" fill="none" marker-end="url(#pz-arrow)"/>
   <circle cx="335" cy="215" r="7" fill="#0f6e6b"/>
   <path d="M328 215 L186 215" stroke="#0f6e6b" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#pz-arrow)"/>
-  <text x="258" y="206" text-anchor="middle" font-size="12" fill="#0f6e6b" font-weight="600">copy of traffic</text>
-  <text x="347" y="236" font-size="12" fill="#0f6e6b" font-weight="600">SPAN port / tap</text>
+  <text x="258" y="206" text-anchor="middle" font-size="12" fill="#0f6e6b" font-weight="600">side copy</text>
+  <text x="347" y="236" font-size="12" fill="#0f6e6b" font-weight="600">side spur</text>
   <path d="M410 355 L470 355" stroke="#4d7370" stroke-width="2" fill="none"/>
   <g fill="#ffffff" stroke="#4d7370" stroke-width="1.5">
     <rect x="474" y="334" width="52" height="34" rx="4"/><rect x="544" y="334" width="52" height="34" rx="4"/><rect x="614" y="334" width="52" height="34" rx="4"/>
@@ -32,18 +32,18 @@ const NETWORK_SVG = `<svg viewBox="0 0 800 440" xmlns="http://www.w3.org/2000/sv
 </svg>`;
 
 const NETWORK_NARROW_SVG = `<svg viewBox="0 0 300 540" xmlns="http://www.w3.org/2000/svg">
-  <title>Network map with six empty positions, phone layout</title>
+  <title>Field-station sketch with six empty pads, phone layout</title>
   <defs><marker id="pz-arrow-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#4d7370"/></marker></defs>
-  <path d="M92 58 C68 58 64 28 90 24 C90 6 124 2 136 20 C148 4 188 10 186 32 C214 30 214 64 186 66 L92 66 Z" fill="#e9eef5" stroke="#8aa0b8" stroke-width="1.5"/>
+  <path d="M88 64 C60 62 58 26 86 22 C84 4 128 0 140 22 C156 2 192 8 196 36 C220 28 218 66 182 68 L88 68 Z" fill="#e9eef5" stroke="#8aa0b8" stroke-width="1.5"/>
   <rect x="20" y="208" width="260" height="156" rx="12" fill="#fbf6ea" stroke="#c9a85a" stroke-width="1.5" stroke-dasharray="7 5"/>
-  <text x="150" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#7a5d00">DMZ (screened subnet)</text>
+  <text x="150" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#7a5d00">Staging yard</text>
   <rect x="20" y="392" width="260" height="128" rx="12" fill="#eef6f3" stroke="#7fb5a2" stroke-width="1.5" stroke-dasharray="7 5"/>
-  <text x="150" y="410" text-anchor="middle" font-size="13" font-weight="700" fill="#1d6b52">Trusted zone</text>
+  <text x="150" y="410" text-anchor="middle" font-size="13" font-weight="700" fill="#1d6b52">Staff side</text>
   <path d="M150 62 L150 86" stroke="#4d7370" stroke-width="2.5" fill="none" marker-end="url(#pz-arrow-n)"/>
   <path d="M150 134 L150 208" stroke="#4d7370" stroke-width="2.5" fill="none" marker-end="url(#pz-arrow-n)"/>
   <circle cx="150" cy="155" r="6" fill="#0f6e6b"/>
   <path d="M144 155 L132 170" stroke="#0f6e6b" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#pz-arrow-n)"/>
-  <text x="162" y="152" font-size="12" fill="#0f6e6b" font-weight="600">SPAN / tap</text>
+  <text x="162" y="152" font-size="12" fill="#0f6e6b" font-weight="600">side spur</text>
   <path d="M150 364 L150 392" stroke="#4d7370" stroke-width="2.5" fill="none" marker-end="url(#pz-arrow-n)"/>
   <g fill="none" stroke="#9fb3ae" stroke-width="1.2" stroke-dasharray="4 3">
     <rect x="75" y="18" width="150" height="44" rx="8"/>
@@ -56,25 +56,25 @@ const NETWORK_NARROW_SVG = `<svg viewBox="0 0 300 540" xmlns="http://www.w3.org/
 </svg>`;
 
 const NETWORK = {
-  title: "Place the devices on the network map",
-  prompt: "A company hosts a public website behind a load balancer and wants to monitor traffic heading into its internal network without slowing it down. Drag each tile to the right position. One tile isn't used.",
+  title: "Park the kit on the field-station sketch",
+  prompt: "A riverside field station puts a public kiosk behind a traffic spreader and wants a quiet watcher on a side spur, without slowing the main path. Drop each tile onto the matching pad. One tile stays in the tray.",
   mode: "slots",
   tiles: [
-    { id: "inet", text: "Internet" },
-    { id: "fw", text: "Firewall" },
-    { id: "lb", text: "Load balancer" },
-    { id: "web", text: "Web server" },
-    { id: "ids", text: "IDS" },
-    { id: "lan", text: "Internal LAN" },
-    { id: "siem", text: "SIEM" },
+    { id: "inet", text: "Open river" },
+    { id: "fw", text: "Gate box" },
+    { id: "lb", text: "Traffic spreader" },
+    { id: "web", text: "Public kiosk" },
+    { id: "ids", text: "Side watcher" },
+    { id: "lan", text: "Staff cabin" },
+    { id: "siem", text: "Log chest" },
   ],
   slots: [
-    { id: "s-inet", label: "Untrusted network", x: 30, y: 57, w: 150, h: 50 },
-    { id: "s-fw", label: "Perimeter device", x: 260, y: 57, w: 150, h: 50 },
-    { id: "s-lb", label: "DMZ, first hop", x: 480, y: 57, w: 135, h: 50 },
-    { id: "s-web", label: "DMZ, behind the first hop", x: 640, y: 57, w: 135, h: 50 },
-    { id: "s-ids", label: "Off the SPAN port", x: 30, y: 190, w: 150, h: 50 },
-    { id: "s-lan", label: "Trusted zone", x: 260, y: 330, w: 150, h: 50 },
+    { id: "s-inet", label: "Outside the fence", x: 30, y: 57, w: 150, h: 50 },
+    { id: "s-fw", label: "Boundary gate", x: 260, y: 57, w: 150, h: 50 },
+    { id: "s-lb", label: "Staging yard, first stop", x: 480, y: 57, w: 135, h: 50 },
+    { id: "s-web", label: "Staging yard, behind the spreader", x: 640, y: 57, w: 135, h: 50 },
+    { id: "s-ids", label: "Off the side spur", x: 30, y: 190, w: 150, h: 50 },
+    { id: "s-lan", label: "Staff side", x: 260, y: 330, w: 150, h: 50 },
   ],
   narrow: {
     slots: [
@@ -88,14 +88,14 @@ const NETWORK = {
   },
   answer: { "s-inet": "inet", "s-fw": "fw", "s-lb": "lb", "s-web": "web", "s-ids": "ids", "s-lan": "lan" },
   explain: {
-    "s-inet": "The untrusted side. Everything else is placed relative to the edge.",
-    "s-fw": "The perimeter firewall sits between the internet and everything the company owns, filtering traffic into both the DMZ and the internal LAN (a three-legged design).",
-    "s-lb": "Public requests reach the load balancer first. It spreads them across the web servers and can run health checks or TLS offload.",
-    "s-web": "Public-facing servers live in the DMZ (screened subnet), so a compromised web server doesn't put the attacker inside the LAN.",
-    "s-ids": "An IDS is passive. It watches a copy of the traffic from a SPAN port or tap, so it sits off to the side and adds no delay. An IPS would sit inline.",
-    "s-lan": "Internal users sit behind the firewall in the trusted zone, with no direct inbound access from the internet.",
+    "s-inet": "The open river sits outside the fence. Every other pad is placed from this edge inward.",
+    "s-fw": "The gate box stands on the boundary and splits arrivals toward the staging yard and the staff side.",
+    "s-lb": "Visitors reach the traffic spreader first. It fans them across the kiosks and can check that a desk is free.",
+    "s-web": "The public kiosks stay in the staging yard, so a jammed desk does not spill into the staff cabin.",
+    "s-ids": "The side watcher looks at a copy taken from the spur, so it sits off the main path and adds no delay. A blocker would sit in the path instead.",
+    "s-lan": "Staff work behind the gate box on the staff side, with no direct door from the open river.",
   },
-  debrief: "The SIEM was the spare tile: it collects logs from these devices but doesn't sit on the traffic path.",
+  debrief: "The log chest was the spare tile: it stores records from these posts but does not sit on the walking path.",
 };
 
 const ORDER = {
@@ -155,11 +155,11 @@ const SORT = {
 const BROKEN = `{ "title": "Missing mode", "tiles": [ {"id": "a", "text": "A"} ] }`;
 
 const FALLBACK_SVG = `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
-  <title>Two empty positions, untrusted and trusted</title>
+  <title>Two empty pads, outer yard and inner yard</title>
   <rect x="16" y="30" width="160" height="120" rx="12" fill="#e9eef5" stroke="#8aa0b8" stroke-width="1.5"/>
-  <text x="96" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#4d5b66">Untrusted</text>
+  <text x="96" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#4d5b66">Outer yard</text>
   <rect x="224" y="30" width="160" height="120" rx="12" fill="#eef6f3" stroke="#7fb5a2" stroke-width="1.5"/>
-  <text x="304" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#1d6b52">Trusted</text>
+  <text x="304" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#1d6b52">Inner yard</text>
   <path d="M176 90 L224 90" stroke="#4d7370" stroke-width="2.5" fill="none"/>
   <g fill="none" stroke="#9fb3ae" stroke-width="1.2" stroke-dasharray="4 3">
     <rect x="31" y="68" width="130" height="50" rx="8"/>
@@ -168,24 +168,24 @@ const FALLBACK_SVG = `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/s
 </svg>`;
 
 const FALLBACK = {
-  title: "A map without a phone drawing",
-  prompt: "This puzzle has only one SVG, so on a narrow screen the tiles go into the numbered list under the map.",
+  title: "A sketch without a phone drawing",
+  prompt: "This puzzle has only one drawing, so on a narrow screen the tiles go into the numbered list under the sketch.",
   mode: "slots",
   tiles: [
-    { id: "inet", text: "Internet" },
-    { id: "lan", text: "Internal LAN" },
-    { id: "siem", text: "SIEM" },
+    { id: "inet", text: "Open river" },
+    { id: "lan", text: "Staff cabin" },
+    { id: "siem", text: "Log chest" },
   ],
   slots: [
-    { id: "s-inet", label: "Untrusted side", x: 31, y: 68, w: 130, h: 50 },
-    { id: "s-lan", label: "Trusted side", x: 239, y: 68, w: 130, h: 50 },
+    { id: "s-inet", label: "Outer pad", x: 31, y: 68, w: 130, h: 50 },
+    { id: "s-lan", label: "Inner pad", x: 239, y: 68, w: 130, h: 50 },
   ],
   answer: { "s-inet": "inet", "s-lan": "lan" },
   explain: {
-    "s-inet": "The untrusted side faces the internet.",
-    "s-lan": "The trusted side is the internal network.",
+    "s-inet": "The outer pad faces the open river.",
+    "s-lan": "The inner pad is the staff cabin.",
   },
-  debrief: "SIEM is the spare tile: it isn't on the traffic path.",
+  debrief: "The log chest is the spare tile: it is not on the walking path.",
 };
 
 function fence(obj, svg = "", narrowSvg = "") {
