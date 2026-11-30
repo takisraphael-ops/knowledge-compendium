@@ -30,7 +30,7 @@ Try it: `tools/puzzle-demo.html` (on GitHub Pages: `https://takisraphael-ops.git
 | `mode` | yes | `"slots"`, `"order"` or `"sort"`. |
 | `title` | no | Short heading (≤120 chars). |
 | `prompt` | no | The question / scenario (≤600 chars). |
-| `tiles` | yes | 2–40 tiles: `{"id": "fw", "text": "Firewall"}`. A bare string `"22"` is shorthand for `{"id":"22","text":"22"}`. |
+| `tiles` | yes | 2–40 tiles: `{"id": "gate", "text": "Gate box"}`. A bare string `"22"` is shorthand for `{"id":"22","text":"22"}`. |
 | `answer` | yes | Shape depends on mode (below). |
 | `explain` | no | `{ id: "short reason" }` (≤400 chars each). Keys may be slot, bucket or tile ids. Unknown keys are ignored. |
 | `debrief` | no | One closing line shown when the puzzle is solved or the answer is shown. Good for explaining a distractor. |
@@ -47,22 +47,22 @@ Each slot holds one tile.
 ```json
 {
   "mode": "slots",
-  "title": "Place the devices on the network map",
+  "title": "Park the kit on the workshop sketch",
   "prompt": "…",
-  "tiles": [{"id": "fw", "text": "Firewall"}, {"id": "ids", "text": "IDS"}, {"id": "siem", "text": "SIEM"}],
+  "tiles": [{"id": "gate", "text": "Gate box"}, {"id": "watch", "text": "Side watcher"}, {"id": "log", "text": "Log chest"}],
   "slots": [
-    {"id": "s-fw", "label": "Perimeter device", "x": 260, "y": 57, "w": 150, "h": 50},
-    {"id": "s-ids", "label": "Off the SPAN port", "x": 30, "y": 190, "w": 150, "h": 50}
+    {"id": "s-gate", "label": "Boundary gate", "x": 260, "y": 57, "w": 150, "h": 50},
+    {"id": "s-watch", "label": "Off the side spur", "x": 30, "y": 190, "w": 150, "h": 50}
   ],
-  "answer": {"s-fw": "fw", "s-ids": ["ids"]},
-  "explain": {"s-ids": "An IDS is passive: it watches a copy of traffic from a SPAN port or tap."}
+  "answer": {"s-gate": "gate", "s-watch": ["watch"]},
+  "explain": {"s-watch": "The side watcher looks at a copy from the spur, so it sits off the main path."}
 }
 ```
 
 - **With a background SVG**: every slot needs `x`, `y`, `w`, `h` in the SVG's `viewBox` units (the SVG must have a `viewBox`, or give `"viewBox": "0 0 W H"` in the JSON). The block lays a drop target exactly over that rectangle. Draw a faint dashed box at the same spot in the SVG so the position reads well before anything is placed.
-- **Without an SVG**: slots render as a labelled list (good for "match the port to the protocol"); `label` is then required.
-- `label` describes the position ("Perimeter device", "SSH"). On a wide screen it is used for screen readers and the feedback list. On a narrow screen (< 520px of puzzle width), if there is no phone SVG, the map shows numbered markers and the tiles go into a numbered list of these labels under it. So write labels that describe *where*, not *what* (don't write "Firewall position").
-- `answer` maps **every** slot id to a tile id, or a list of accepted tile ids (e.g. two identical "Web server" tiles that can go in either web slot: `{"w1": ["web1","web2"], "w2": ["web1","web2"]}`).
+- **Without an SVG**: slots render as a labelled list (good for a matching list with no drawing); `label` is then required.
+- `label` describes the position ("Boundary gate", "Hook A"). On a wide screen it is used for screen readers and the feedback list. On a narrow screen (< 520px of puzzle width), if there is no phone SVG, the map shows numbered markers and the tiles go into a numbered list of these labels under it. So write labels that describe *where*, not *what* (don't write "Gate box position").
+- `answer` maps **every** slot id to a tile id, or a list of accepted tile ids (e.g. two identical "Kiosk" tiles that can go in either kiosk slot: `{"w1": ["web1","web2"], "w2": ["web1","web2"]}`).
 - Explanations: `explain[slotId]`, falling back to `explain[<first accepted tile>]`.
 - Keep slots at least ~110×40 viewBox units in a 640-wide drawing (or ~130×40 in a 300-wide phone drawing), or tile text gets cramped. Up to 30 slots.
 
@@ -75,16 +75,16 @@ Add a `"narrow"` object and a second `<svg>` line:
 ```json
 {
   "mode": "slots",
-  "tiles": [{"id": "fw", "text": "Firewall"}],
+  "tiles": [{"id": "gate", "text": "Gate box"}],
   "slots": [
-    {"id": "s-fw", "label": "Perimeter device", "x": 245, "y": 40, "w": 150, "h": 50}
+    {"id": "s-gate", "label": "Boundary gate", "x": 245, "y": 40, "w": 150, "h": 50}
   ],
   "narrow": {
     "slots": [
-      {"id": "s-fw", "x": 75, "y": 90, "w": 150, "h": 44}
+      {"id": "s-gate", "x": 75, "y": 90, "w": 150, "h": 44}
     ]
   },
-  "answer": {"s-fw": "fw"}
+  "answer": {"s-gate": "gate"}
 }
 ```
 
@@ -103,10 +103,10 @@ Add a `"narrow"` object and a second `<svg>` line:
 ```json
 {
   "mode": "order",
-  "title": "Incident response, in order",
-  "tiles": [{"id": "prep", "text": "Preparation"}, {"id": "detect", "text": "Detection"}, {"id": "contain", "text": "Containment"}],
-  "answer": ["prep", "detect", "contain"],
-  "explain": {"detect": "Something unusual is noticed: an alert, a log entry or a user report."}
+  "title": "Morning jobs, in order",
+  "tiles": [{"id": "unlock", "text": "Unlock the shed"}, {"id": "stove", "text": "Light the stove"}, {"id": "shutters", "text": "Open the shutters"}],
+  "answer": ["unlock", "stove", "shutters"],
+  "explain": {"stove": "The stove is lit after the shed is unlocked, so the flame is never left unattended."}
 }
 ```
 
@@ -119,11 +119,11 @@ Add a `"narrow"` object and a second `<svg>` line:
 ```json
 {
   "mode": "sort",
-  "title": "Sort the controls by category",
-  "buckets": [{"id": "tech", "label": "Technical"}, {"id": "phys", "label": "Physical"}],
-  "tiles": [{"id": "fwrules", "text": "Firewall rules"}, {"id": "bollards", "text": "Bollards"}],
-  "answer": {"tech": ["fwrules"], "phys": ["bollards"]},
-  "explain": {"tech": "Enforced by systems.", "bollards": "Protects the premises."}
+  "title": "Sort the tools by where they live",
+  "buckets": [{"id": "bench", "label": "Bench"}, {"id": "yard", "label": "Yard"}],
+  "tiles": [{"id": "plane", "text": "Hand plane"}, {"id": "barrow", "text": "Wheelbarrow"}],
+  "answer": {"bench": ["plane"], "yard": ["barrow"]},
+  "explain": {"bench": "A hand plane stays on the bench.", "barrow": "The wheelbarrow lives in the yard."}
 }
 ```
 
