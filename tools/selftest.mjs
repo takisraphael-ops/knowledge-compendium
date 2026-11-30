@@ -255,7 +255,7 @@ check("renderKeyTerms empty", renderKeyTerms({ id: "z" }) === "");
 const naclDef = "On a practice bench, a **security group** is a sticky, desk-level permit card; a **network ACL** is a one-shot, aisle-level numbered card and must list both inbound and outbound rows.";
 const naclHtml = renderKeyTerms({
   id: "nacl",
-  keyTerms: [{ term: "NACL (Network ACL) vs security group", def: naclDef, link: "ncloud-vpc" }],
+  keyTerms: [{ term: "Subnet filter vs instance filter", def: naclDef, link: "ncloud-vpc" }],
 });
 check(
   "renderKeyTerms renders glossary bold and escapes other HTML",
@@ -1900,7 +1900,7 @@ const netGloss = {
     "**DNS.** Domain Name System, which resolves names to addresses.\n" +
     "**IPS.** Intrusion Prevention System, which can block detected attacks.\n" +
     "**IP.** Internet Protocol, the routed packet protocol.\n" +
-    "**NACL (Network ACL) vs security group.** On a practice bench, a **security group** is a sticky, desk-level permit card; a **network ACL** is a one-shot, aisle-level numbered card and must list both inbound and outbound rows.\n",
+    "**Subnet filter vs instance filter.** On a practice bench, a **security group** is a sticky, desk-level permit card; a **network ACL** is a one-shot, aisle-level numbered card and must list both inbound and outbound rows.\n",
 };
 const netIndex = {
   byId: new Map([
