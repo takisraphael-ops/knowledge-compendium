@@ -3,6 +3,8 @@
  * Built once after the branches decrypt, then patched when My notes change.
  * The index holds titles, personal notes (`kc-notes-v1`), and body text
  * (summary, original wording, tidy, expanded, key points, and key terms).
+ * Puzzle fences contribute only their title, prompt and tile text; diagram
+ * fences contribute only their caption. The raw JSON and SVG are dropped.
  * It is never written to disk.
  */
 
@@ -32,8 +34,51 @@ function makeFinder(q, acronym) {
   };
 }
 
+/**
+ * Strip :::puzzle and :::diagram fences so the search index matches
+ * readable text (a puzzle's title, prompt and tile labels, or a
+ * diagram's caption) and never raw JSON, SVG markup or fence keywords.
+ */
+export function plainTextForSearch(text) {
+  let s = String(text ?? "").replace(/\r\n/g, "\n");
+  s = s.replace(/^:::puzzle[ \t]*\n[\s\S]*?(?:^:::[ \t]*$|(?![\s\S]))/gm, puzzlePlain);
+  s = s.replace(/^:::diagram(?:[ \t]+[^\n]*)?\n[\s\S]*?(?:^:::[ \t]*$|(?![\s\S]))/gm, diagramPlain);
+  s = s.replace(/<svg\b[\s\S]*?<\/svg>/gi, " ");
+  return s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+}
+
+function puzzlePlain(block) {
+  const body = String(block).replace(/^:::puzzle[ \t]*\n/, "").replace(/\n:::[ \t]*$/, "");
+  const lines = body.split("\n");
+  const at = lines.findIndex((ln) => /^\s*<svg\b/i.test(ln));
+  const json = (at < 0 ? lines : lines.slice(0, at)).join("\n");
+  let data;
+  try { data = JSON.parse(json); } catch { return ""; }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return "";
+  const bits = [];
+  const push = (v) => {
+    const t = v == null ? "" : String(v).replace(/\s+/g, " ").trim();
+    if (t) bits.push(t);
+  };
+  push(data.title);
+  push(data.prompt);
+  if (Array.isArray(data.tiles)) {
+    for (const t of data.tiles) {
+      if (typeof t === "string" || typeof t === "number") push(t);
+      else if (t && typeof t === "object") push(t.text ?? t.label);
+    }
+  }
+  return bits.join("\n");
+}
+
+function diagramPlain(block) {
+  const first = String(block).split("\n", 1)[0] || "";
+  return first.replace(/^:::diagram\b[ \t]*/, "").trim();
+}
+
 function addPart(parts, text) {
-  const s = typeof text === "string" ? text : String(text ?? "");
+  const raw = typeof text === "string" ? text : String(text ?? "");
+  const s = plainTextForSearch(raw);
   if (!s.trim()) return;
   parts.push({ text: s, lower: s.toLowerCase() });
 }
@@ -58,7 +103,7 @@ function bodyParts(node) {
 
 function recordFor(id, node, noteRec) {
   const title = String(node?.title || "");
-  const note = typeof noteRec?.text === "string" ? noteRec.text : "";
+  const note = plainTextForSearch(typeof noteRec?.text === "string" ? noteRec.text : "");
   const parts = bodyParts(node);
   const at = Number(noteRec?.updatedAt);
   return {
@@ -96,7 +141,7 @@ export function createSearchIndex(index, notes = {}) {
 export function patchSearchNote(searchIndex, id, noteText, updatedAt = 0) {
   const rec = searchIndex?.byId?.get(String(id || ""));
   if (!rec) return searchIndex;
-  const note = typeof noteText === "string" ? noteText : String(noteText ?? "");
+  const note = plainTextForSearch(typeof noteText === "string" ? noteText : String(noteText ?? ""));
   rec.note = note;
   rec.noteLower = note.toLowerCase();
   rec.hasNote = Boolean(note.trim());
