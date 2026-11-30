@@ -2911,7 +2911,7 @@ figure.kc-diagram figcaption {
 /* Desktop / mobile variants of a two-sided diagram. */
 @media (min-width: 701px) {
   figure.kc-diagram .kc-diagram-narrow { display: none; }
-  figure.kc-diagram svg.kc-diagram-wide { min-width: 520px; }
+  figure.kc-diagram svg.kc-diagram-wide { min-width: 640px; }
   #panel .expanded-block:has(figure.kc-diagram),
   #panel .notes:has(figure.kc-diagram) {
     max-width: min(46rem, 100%);
