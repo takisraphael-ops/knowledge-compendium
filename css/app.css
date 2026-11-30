@@ -2911,7 +2911,8 @@ figure.kc-diagram figcaption {
 /* Desktop / mobile variants of a two-sided diagram. */
 @media (min-width: 701px) {
   figure.kc-diagram .kc-diagram-narrow { display: none; }
-  figure.kc-diagram svg.kc-diagram-wide { min-width: 640px; }
+  /* Scale the wide plate to the column (no sideways scroll); width:100% + height:auto keep the aspect ratio. */
+  figure.kc-diagram svg.kc-diagram-wide { min-width: 0; max-width: 100%; }
   #panel .expanded-block:has(figure.kc-diagram),
   #panel .notes:has(figure.kc-diagram) {
     max-width: min(46rem, 100%);
@@ -2919,7 +2920,10 @@ figure.kc-diagram figcaption {
 }
 @media (max-width: 700px) {
   figure.kc-diagram .kc-diagram-wide { display: none; }
-  figure.kc-diagram svg.kc-diagram-narrow { min-width: 300px; }
+  figure.kc-diagram svg.kc-diagram-narrow { min-width: 0; max-width: 100%; }
+  /* Fallback: a wide plate with no narrow sibling stays visible and scrolls sideways rather than shrinking unreadably. */
+  figure.kc-diagram .kc-diagram-plate > .kc-diagram-scroll.kc-diagram-wide:only-child { display: block; }
+  figure.kc-diagram .kc-diagram-plate > .kc-diagram-scroll.kc-diagram-wide:only-child > svg { min-width: 520px; }
 }
 
 
