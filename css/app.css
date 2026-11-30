@@ -4058,8 +4058,8 @@ figure.kc-puzzle.is-picking .kc-puzzle-bucket-body .kc-puzzle-target,
   border-radius: var(--radius-md);
   overflow: hidden;
 }
-.kc-puzzle-map > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; font-family: var(--sans); }
-.kc-puzzle-anchor { position: absolute; display: flex; align-items: stretch; }
+.kc-puzzle-map > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; font-family: var(--sans); pointer-events: none; }
+.kc-puzzle-anchor { position: absolute; z-index: 1; display: flex; align-items: stretch; }
 .kc-puzzle-anchor > .kc-puzzle-num {
   position: absolute;
   top: -0.6rem;
@@ -4160,13 +4160,24 @@ li.is-wrong > .kc-puzzle-mark { color: var(--danger); }
   font: 14px/1.45 var(--sans);
 }
 
-/* Narrow: the map keeps numbered markers; tiles go into the numbered list below it. */
+/* Wide layout: hide the phone map. */
+.kc-puzzle-map-narrow { display: none; }
+.kc-puzzle-map-narrow .kc-puzzle-anchor-zone .kc-puzzle-target,
+.kc-puzzle-map-narrow .kc-puzzle-anchor-zone .kc-puzzle-tile {
+  font-size: clamp(12px, 4.2cqi, 14px);
+}
+
+/* Narrow, no phone SVG: the wide map keeps numbered markers; tiles go into the list below it.
+   Narrow with a phone SVG: drop tiles straight onto the narrow map instead. */
 @container (max-width: 520px) {
-  .kc-puzzle-board.kc-puzzle-has-map .kc-puzzle-slotlist { display: flex; margin-top: 10px; }
-  .kc-puzzle-anchor-zone { display: none; }
-  .kc-puzzle-anchor { border: 1.5px dashed #9fb3ae; border-radius: 6px; background: rgba(255, 255, 255, 0.55); }
-  .kc-puzzle-anchor.is-filled { border-style: solid; border-color: #0f6e6b; background: rgba(15, 110, 107, 0.14); }
-  .kc-puzzle-anchor > .kc-puzzle-num { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-slotlist { display: flex; margin-top: 10px; }
+  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor-zone { display: none; }
+  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor { border: 1.5px dashed #9fb3ae; border-radius: 6px; background: rgba(255, 255, 255, 0.55); }
+  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor.is-filled { border-style: solid; border-color: #0f6e6b; background: rgba(15, 110, 107, 0.14); }
+  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor > .kc-puzzle-num { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+  .kc-puzzle-board.kc-puzzle-has-narrow .kc-puzzle-map-wide { display: none; }
+  .kc-puzzle-board.kc-puzzle-has-narrow .kc-puzzle-map-narrow { display: block; }
+  .kc-puzzle-board.kc-puzzle-has-narrow .kc-puzzle-slotlist { display: none; }
   .kc-puzzle-row { grid-template-columns: auto minmax(0, 1fr); }
   .kc-puzzle-row-zone { grid-column: 1 / -1; }
   .kc-puzzle-mode-order .kc-puzzle-row-zone { grid-column: auto; }

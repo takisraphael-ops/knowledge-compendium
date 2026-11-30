@@ -73,6 +73,7 @@ import {
   createSearchIndex,
   nodeIdFromCardId,
   patchSearchNote,
+  plainTextForSearch,
   searchTopics,
 } from "../js/search.js";
 import { boxesOverlap, layoutMap, assignSides, assignSidesRight } from "../js/layout.js";
@@ -1420,6 +1421,83 @@ check(
   nodeIdFromCardId("q:c48:1") === "c48" && nodeIdFromCardId("t:nrt-ospf:hello") === "nrt-ospf" && nodeIdFromCardId("k:c12") === "c12" && nodeIdFromCardId("nope") === ""
 );
 
+{
+  const puzzleFence = [
+    ":::puzzle",
+    JSON.stringify({
+      mode: "slots",
+      title: "Oxbow practice map",
+      prompt: "Place the zinnia tile on the path.",
+      tiles: [{ id: "fw", text: "Quetzalcoatl-firewall" }, { id: "ids", text: "IDS" }],
+      slots: [{ id: "zxqv-slot-json", label: "Notindexed-perimeter-zxqv", x: 10, y: 10, w: 80, h: 30 }],
+      answer: { "zxqv-slot-json": "fw" },
+      debrief: "not-indexed-debrief-zxqv",
+    }, null, 2),
+    '<svg viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg"><title>zxqv-svg-marker</title><rect x="0" y="0" width="200" height="80" fill="#fff"/></svg>',
+    ":::",
+  ].join("\n");
+  const diagramFence = [
+    ":::diagram Heliodor energy plateau",
+    '<svg class="kc-diagram-wide" viewBox="0 0 640 200" xmlns="http://www.w3.org/2000/svg"><title>zxqv-diagram-svg</title><path d="M0 0 L10 10" stroke="#000"/></svg>',
+    '<svg class="kc-diagram-narrow" viewBox="0 0 300 180" xmlns="http://www.w3.org/2000/svg"><text>zxqv-diagram-svg</text></svg>',
+    ":::",
+  ].join("\n");
+  const plain = plainTextForSearch(`Intro paragraph.\n\n${puzzleFence}\n\n${diagramFence}\n\nClosing words.`);
+  check(
+    "plainTextForSearch keeps title, prompt, tiles and the diagram caption",
+    plain.includes("Oxbow practice map") && plain.includes("Place the zinnia tile on the path.") && plain.includes("Quetzalcoatl-firewall") && plain.includes("Heliodor energy plateau") && plain.includes("Intro paragraph") && plain.includes("Closing words")
+  );
+  check(
+    "plainTextForSearch drops JSON keys, SVG markup and slot labels",
+    !plain.includes("zxqv-slot-json") && !plain.includes("zxqv-svg-marker") && !plain.includes("zxqv-diagram-svg") && !plain.includes("Notindexed-perimeter-zxqv") && !plain.includes("not-indexed-debrief-zxqv") && !plain.includes("viewBox") && !plain.includes("kc-diagram-wide") && !plain.includes("<svg") && !/"mode"/.test(plain)
+  );
+  const idx = searchFixture([
+    { id: "pz", title: "Network path", expanded: puzzleFence },
+    { id: "dg", title: "Energy", expanded: diagramFence },
+    { id: "ok", title: "Other", summary: "unrelated" },
+  ]);
+  const tileHit = searchTopics(idx, { query: "Quetzalcoatl-firewall" });
+  const titleHit = searchTopics(idx, { query: "Oxbow practice" });
+  const promptHit = searchTopics(idx, { query: "zinnia" });
+  const capHit = searchTopics(idx, { query: "Heliodor energy" });
+  check(
+    "search matches puzzle title, prompt and tile text",
+    tileHit.length === 1 && tileHit[0].id === "pz" && titleHit.length === 1 && titleHit[0].id === "pz" && promptHit.length === 1 && promptHit[0].id === "pz"
+  );
+  check("search matches a diagram caption", capHit.length === 1 && capHit[0].id === "dg");
+  check(
+    "search does not match puzzle JSON, SVG or slot labels",
+    searchTopics(idx, { query: "zxqv-slot-json" }).length === 0 &&
+    searchTopics(idx, { query: "zxqv-svg-marker" }).length === 0 &&
+    searchTopics(idx, { query: "viewBox" }).length === 0 &&
+    searchTopics(idx, { query: "Notindexed-perimeter-zxqv" }).length === 0 &&
+    searchTopics(idx, { query: "not-indexed-debrief-zxqv" }).length === 0 &&
+    searchTopics(idx, { query: "kc-diagram-wide" }).length === 0 &&
+    searchTopics(idx, { query: "zxqv-diagram-svg" }).length === 0
+  );
+  const snip = promptHit[0].snippet;
+  const snipText = `${snip.before}${snip.match}${snip.after}`;
+  check(
+    "search snippets do not show JSON or SVG",
+    snip.match.toLowerCase() === "zinnia" && !snipText.includes("{") && !snipText.includes("viewBox") && !snipText.includes("<svg") && !snipText.includes('"mode"')
+  );
+  const broken = searchFixture([{ id: "bad", title: "Broken", expanded: ":::puzzle\n{\"zxqv-broken-key\": true, \"tiles\": [\n:::\n" }]);
+  check("malformed puzzle JSON is not searchable", searchTopics(broken, { query: "zxqv-broken-key" }).length === 0);
+  const noteIdx = searchFixture([{ id: "n", title: "Plain", summary: "nothing" }], { n: { text: puzzleFence, updatedAt: 1 } });
+  check(
+    "personal notes also strip puzzle fences",
+    searchTopics(noteIdx, { query: "Quetzalcoatl-firewall" }).length === 1 &&
+    searchTopics(noteIdx, { query: "zxqv-slot-json" }).length === 0
+  );
+  const liveNote = searchFixture([{ id: "n", title: "Plain", summary: "nothing" }], {});
+  patchSearchNote(liveNote, "n", puzzleFence, 2);
+  check(
+    "patched personal notes also strip puzzle fences",
+    searchTopics(liveNote, { query: "Quetzalcoatl-firewall" }).length === 1 &&
+    searchTopics(liveNote, { query: "zxqv-slot-json" }).length === 0
+  );
+}
+
 const corpus = [];
 for (let i = 0; i < 2400; i++) {
   corpus.push({
@@ -1870,7 +1948,9 @@ check(
   const svg = '<svg viewBox="0 0 400 200" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="400" height="200" fill="#fff"/></svg>';
   const p1 = parsePuzzle(`${slotsSrc}\n${svg}`);
   check("puzzle parses slots mode with a raw svg line", p1.ok && p1.puzzle.mode === "slots" && p1.puzzle.viewBox.join() === "0,0,400,200" && p1.puzzle.slots.length === 3);
-  check("puzzle split keeps json and svg apart", splitPuzzleSource(`{"a":1}\n<svg viewBox="0 0 1 1"></svg>`).svg.startsWith("<svg") && splitPuzzleSource(`{"a":1}`).svg === "");
+  check("puzzle split keeps json and svg apart", splitPuzzleSource(`{"a":1}\n<svg viewBox="0 0 1 1"></svg>`).svg.startsWith("<svg") && splitPuzzleSource(`{"a":1}`).svg === "" && splitPuzzleSource(`{"a":1}`).narrowSvg === "");
+  const two = splitPuzzleSource(`{"a":1}\n<svg viewBox="0 0 1 1"></svg>\n<svg viewBox="0 0 2 2"></svg>`);
+  check("puzzle split pulls a second raw svg as the narrow map", two.svg.includes("0 0 1 1") && two.narrowSvg.includes("0 0 2 2"));
   check("puzzle distractor detected", p1.ok && puzzleDistractors(p1.puzzle).join() === "siem");
   if (p1.ok) {
     const pz = p1.puzzle;
@@ -1881,7 +1961,7 @@ check(
     const solved = gradePuzzle(pz, solvedPlacement(pz));
     check("puzzle solved placement is full marks", solved.solved && solved.score === 3);
     const html = renderPuzzleBlock(`${slotsSrc}\n${svg}`);
-    check("puzzle renders map, anchors, tray and actions", html.includes('class="kc-puzzle kc-puzzle-mode-slots"') && html.includes("kc-puzzle-has-map") && (html.match(/class="kc-puzzle-anchor"/g) || []).length === 3 && html.includes('data-drop="__tray"') && html.includes('data-pz-act="check"') && html.includes('data-pz-act="reset"') && html.includes('data-pz-act="answer"') && html.includes("left:2.500%"));
+    check("puzzle renders map, anchors, tray and actions", html.includes('class="kc-puzzle kc-puzzle-mode-slots"') && html.includes("kc-puzzle-has-map") && !html.includes("kc-puzzle-has-narrow") && (html.match(/class="kc-puzzle-anchor"/g) || []).length === 3 && html.includes('data-drop="__tray"') && html.includes('data-pz-act="check"') && html.includes('data-pz-act="reset"') && html.includes('data-pz-act="answer"') && html.includes("left:2.500%"));
     check("puzzle renders through renderNotes", renderNotes(`Before\n\n:::puzzle\n${slotsSrc}\n${svg}\n:::\n\nAfter`).includes("kc-puzzle-has-map") && renderNotes(`:::puzzle\n${slotsSrc}\n:::\nAfter`).includes("<p>After</p>"));
   }
   const listSrc = JSON.stringify({ mode: "slots", tiles: ["22", "443"], slots: [{ id: "ssh", label: "SSH" }, { id: "https", label: "HTTPS" }], answer: { ssh: "22", https: "443" } });
@@ -1944,6 +2024,32 @@ check(
   const evilSvg = `${JSON.stringify({ mode: "slots", tiles: ["a", "b"], slots: [{ id: "s1", x: 0, y: 0, w: 5, h: 5 }], answer: { s1: "a" } })}\n<svg viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script></svg>`;
   check("puzzle drops an unsafe svg when no DOM sanitiser is available", parsePuzzle(evilSvg).ok && !renderPuzzleBlock(evilSvg).includes("alert(1)") && !renderPuzzleBlock(evilSvg).includes("<script"));
   check("puzzle ids with quotes are rejected", !parsePuzzle(JSON.stringify({ mode: "order", tiles: [{ id: 'a" onclick="x', text: "A" }, "b"], answer: ["b", 'a" onclick="x'] })).ok);
+
+  const narrowSlots = { slots: [{ id: "a", x: 5, y: 8, w: 90, h: 30 }, { id: "b", x: 5, y: 50, w: 90, h: 30 }, { id: "c", x: 5, y: 92, w: 90, h: 30 }] };
+  const narrowSvg = '<svg viewBox="0 0 300 160" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="300" height="160" fill="#eee"/></svg>';
+  const pN = parsePuzzle(JSON.stringify({ ...JSON.parse(slotsSrc), svg, narrow: { ...narrowSlots, svg: narrowSvg } }));
+  check("puzzle parses a narrow map from narrow.svg + narrow.slots", pN.ok && pN.puzzle.narrow && pN.puzzle.narrow.viewBox.join() === "0,0,300,160" && pN.puzzle.narrow.slots.map((sl) => sl.id).join() === "a,b,c" && pN.puzzle.narrow.slots[0].x === 5);
+  const rawNarrow = parsePuzzle(`${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: narrowSlots })}\n${svg}\n${narrowSvg}`);
+  check("puzzle parses a narrow map from a second raw svg line", rawNarrow.ok && rawNarrow.puzzle.narrow && rawNarrow.puzzle.narrow.svg.includes("0 0 300 160"));
+  const rawWins = parsePuzzle(`${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: { ...narrowSlots, svg: '<svg viewBox="0 0 9 9"></svg>' } })}\n${svg}\n${narrowSvg}`);
+  check("a raw second svg wins over narrow.svg", rawWins.ok && rawWins.puzzle.narrow.svg.includes("0 0 300 160") && !rawWins.puzzle.narrow.svg.includes("0 0 9 9"));
+  const narrowHtml = renderPuzzleBlock(`${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: narrowSlots })}\n${svg}\n${narrowSvg}`);
+  check(
+    "puzzle with a narrow map renders both drawings and keeps the fallback list in the DOM",
+    narrowHtml.includes("kc-puzzle-has-narrow") && narrowHtml.includes("kc-puzzle-map-wide") && narrowHtml.includes("kc-puzzle-map-narrow") && (narrowHtml.match(/class="kc-puzzle-anchor"/g) || []).length === 6 && narrowHtml.includes("kc-puzzle-slotlist") && narrowHtml.includes("kc-puzzle-wide") && narrowHtml.includes("kc-puzzle-narrow")
+  );
+  const wideOnlyHtml = renderPuzzleBlock(`${slotsSrc}\n${svg}`);
+  check("puzzle without a narrow map keeps the current fallback markup", !wideOnlyHtml.includes("kc-puzzle-has-narrow") && wideOnlyHtml.includes("kc-puzzle-slotlist") && wideOnlyHtml.includes("kc-puzzle-map-wide"));
+  const missingSlots = parsePuzzle(`${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: { svg: narrowSvg } })}\n${svg}`);
+  check("narrow svg without narrow.slots is an error", !missingSlots.ok && /narrow\.slots/.test(missingSlots.error));
+  const missingSvg = parsePuzzle(`${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: narrowSlots })}\n${svg}`);
+  check("narrow.slots without an svg is an error", !missingSvg.ok && /second <svg>|narrow\.svg/.test(missingSvg.error));
+  const unknownNarrow = parsePuzzle(`${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: { slots: [...narrowSlots.slots, { id: "nope", x: 1, y: 1, w: 2, h: 2 }] } })}\n${svg}\n${narrowSvg}`);
+  check("unknown id in narrow.slots is an error", !unknownNarrow.ok && unknownNarrow.error.includes("unknown slot"));
+  const missingId = parsePuzzle(`${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: { slots: narrowSlots.slots.slice(0, 2) } })}\n${svg}\n${narrowSvg}`);
+  check("narrow.slots must cover every slot", !missingId.ok && missingId.error.includes("missing slot"));
+  const evilNarrow = `${JSON.stringify({ ...JSON.parse(slotsSrc), narrow: narrowSlots })}\n${svg}\n<svg viewBox="0 0 300 160" onload="alert(9)"><script>alert(9)</script></svg>`;
+  check("narrow svg is sanitised the same way as the wide svg", parsePuzzle(evilNarrow).ok && !renderPuzzleBlock(evilNarrow).includes("alert(9)") && !renderPuzzleBlock(evilNarrow).includes("<script"));
 }
 
 const page = await readFile(join(root, "index.html"), "utf8");
@@ -1955,7 +2061,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle module and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v13"') &&
+  worker.includes('const CACHE = "kc-app-v14"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/gist-sync.js") &&
   worker.includes("./assets/fonts/inter-latin.woff2") &&
