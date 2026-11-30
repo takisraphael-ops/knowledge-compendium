@@ -2061,7 +2061,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle module and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v14"') &&
+  worker.includes('const CACHE = "kc-app-v15"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/gist-sync.js") &&
   worker.includes("./assets/fonts/inter-latin.woff2") &&
