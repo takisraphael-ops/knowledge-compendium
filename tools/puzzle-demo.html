@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Puzzle block preview · Knowledge Compendium</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <style>
+    body { background: var(--paper); color: var(--ink); font-family: var(--sans); margin: 0; }
+    .demo-wrap { max-width: 46rem; margin: 0 auto; padding: 24px 16px 64px; }
+    .demo-wrap h1 { font-family: var(--serif); font-size: var(--heading-2); margin: 0 0 6px; }
+    .demo-wrap > p { color: var(--ink-soft); line-height: 1.55; }
+    .demo-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+    .demo-section { margin-top: 28px; }
+    .demo-section h2 { font-size: var(--heading-3); margin: 0 0 4px; }
+    .demo-src summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+    .demo-src pre { overflow: auto; max-height: 22rem; font: 12px/1.45 var(--mono); background: var(--surface); padding: 10px; border-radius: var(--radius-sm); }
+  </style>
+</head>
+<body>
+  <main class="demo-wrap">
+    <h1>Practice puzzles: preview</h1>
+    <p>A standalone preview of the <code>:::puzzle</code> note block. Nothing here is saved, and this page doesn't read your encrypted notes. Drag tiles with a mouse or finger, or tap a tile and then tap where it goes. Keyboard: Tab to a tile, press Enter, Tab to a target and press Enter (Esc cancels, Delete sends a placed tile back).</p>
+    <div class="demo-bar"><button type="button" class="tool" id="demo-theme">Toggle dark theme</button><a class="tool" href="../docs/puzzle-format.md">Author format</a></div>
+    <div id="demo-root" class="panel-body notes"></div>
+  </main>
+  <script type="module" src="./puzzle-demo.js"></script>
+</body>
+</html>
