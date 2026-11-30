@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v12";
+const CACHE = "kc-app-v13";
 const SHELL = [
   "./",
   "./index.html",
@@ -26,6 +26,7 @@ const SHELL = [
   "./js/backlinks.js",
   "./js/glossary.js",
   "./js/abbr.js",
+  "./js/puzzle.js",
   "./data/index.json",
   "./data/redirects.json",
 ];

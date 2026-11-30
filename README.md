@@ -65,6 +65,7 @@ private/*.json               your real plaintext (gitignored — do not commit)
 - A run of `| cell | cell |` rows becomes a table. The first row is the header. A `| --- |` separator row is ignored.
 - Other non-empty lines are paragraphs.
 - `**bold**`, `` `code` ``, and `http` links are recognised inside a line.
+- A `:::diagram` … `:::` block embeds a sanitised SVG figure. A `:::puzzle` … `:::` block embeds a drag-and-drop practice puzzle (JSON, plus an optional background SVG). The puzzle format is in [docs/puzzle-format.md](docs/puzzle-format.md); a live preview is `tools/puzzle-demo.html`.
 
 Known source codes and the names shown on chips:
 
