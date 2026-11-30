@@ -37,6 +37,7 @@ import {
 } from "./model.js";
 import { escapeHtml, initDiagramZoom, renderDepth, renderFullNotes, renderYourNotes, renderKeyTerms, renderKeyPoints, renderStudyLayers, renderLead, hasOriginalToggle, setTermLinker, YOUR_NOTES_LABEL, SHOW_ORIGINAL, SHOW_TIDIED, FULL_NOTES_LABEL } from "./notes.js";
 import { buildBacklinkIndex } from "./backlinks.js";
+import { initPuzzles } from "./puzzle.js";
 import { initRevise, showRevise, hideRevise, isReviseVisible, clearReviseSession, getReviseSnapshot, restoreRevise, openReviseForScope, getDueCount, prepareToLeaveRevise, getReviseStore, reloadReviseFromStorage, adoptExternalProgress, applyImportedExamVersion, currentExamVersion } from "./revise.js";
 import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
 import { isDue, statsForCards } from "./schedule.js";
@@ -1962,6 +1963,7 @@ function applyAbbrs() {
   const subject = node ? subjectOfNode(state.index, state.subjects, node.id) : subjectBySlug(state.slug);
   const branch = subject?.branchId || subject?.slug || state.nodeBranch?.get(state.selected) || "";
   if (els.panel) initDiagramZoom(els.panel);
+  if (els.panel) initPuzzles(els.panel);
   wrapPanelAbbrs(els.panel?.querySelector(".panel-body"), branch);
 }
 

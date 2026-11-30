@@ -1,3 +1,5 @@
+import { renderPuzzleBlock } from "./puzzle.js";
+
 export function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -671,6 +673,18 @@ function consumeDiagram(lines, i) {
   return { html: renderDiagram(inner.join("\n"), open[1].trim()), next: j };
 }
 
+function consumePuzzle(lines, i) {
+  if (!/^:::puzzle\s*$/.test(lines[i].trim())) return null;
+  const inner = [];
+  let j = i + 1;
+  while (j < lines.length && lines[j].trim() !== ":::") {
+    inner.push(lines[j]);
+    j++;
+  }
+  if (j < lines.length) j++;
+  return { html: renderPuzzleBlock(inner.join("\n"), { sanitizeSvg: diagramSvgHtml }), next: j };
+}
+
 function renderBlocks(lines, opts = {}) {
   const html = [];
   let i = 0;
@@ -689,6 +703,12 @@ function renderBlocks(lines, opts = {}) {
     if (diagram) {
       html.push(diagram.html);
       i = diagram.next;
+      continue;
+    }
+    const puzzle = consumePuzzle(lines, i);
+    if (puzzle) {
+      html.push(puzzle.html);
+      i = puzzle.next;
       continue;
     }
     if (opts.studyCallouts !== false && /^\*\*Original wording\b/i.test(trimmed)) {
@@ -998,6 +1018,8 @@ function renderBlocksHighlighted(lines, marks) {
     if (/^[_—–-]{8,}$/.test(trimmed)) { html.push('<hr class="notes-rule" />'); i++; continue; }
     const diagram = consumeDiagram(lines, i);
     if (diagram) { html.push(diagram.html); i = diagram.next; continue; }
+    const puzzle = consumePuzzle(lines, i);
+    if (puzzle) { html.push(puzzle.html); i = puzzle.next; continue; }
     const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       const kind = studyCalloutKind(heading[2]);
