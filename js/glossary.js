@@ -4,6 +4,7 @@
  */
 import { canonicalAbbrKey, listAbbrKeys, abbrSenses } from "./abbr.js";
 import { wrapPanelAbbrs } from "./abbr.js";
+import { formatInlineBold } from "./notes.js";
 
 let catalog = { entries: [], bySlug: new Map(), size: 0 };
 let hooks = null;
@@ -645,8 +646,8 @@ function renderSense(entry, sense, { activeBranch } = {}) {
   const where = [sense.branchTitle, sense.sectionTitle].filter(Boolean);
   return `<article class="gloss-sense${isActive ? " is-branch" : ""}" data-branch="${escapeHtml(sense.branch)}" ${isActive ? 'data-active-branch="1"' : ""}>
     <p class="gloss-where">${where.map((w, i) => i === 0 ? `<strong>${escapeHtml(w)}</strong>` : escapeHtml(w)).join(" · ")}</p>
-    ${heading ? `<p class="gloss-expand">${escapeHtml(heading)}</p>` : ""}
-    ${sense.def ? `<p class="gloss-def">${escapeHtml(sense.def)}</p>` : ""}
+    ${heading ? `<p class="gloss-expand">${formatInlineBold(heading)}</p>` : ""}
+    ${sense.def ? `<p class="gloss-def">${formatInlineBold(sense.def)}</p>` : ""}
     ${topicHtml ? `<p class="gloss-links"><span class="gloss-links-label">Topics</span> ${topicHtml}</p>` : ""}
     ${glossHtml ? `<p class="gloss-links"><span class="gloss-links-label">Section glossary</span> ${glossHtml}</p>` : ""}
   </article>`;

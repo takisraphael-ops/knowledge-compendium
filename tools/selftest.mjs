@@ -79,7 +79,9 @@ import {
   subtreeIds,
   wouldCycle,
 } from "../js/model.js";
-import { frameDiagramFigure, renderNotes, renderKeyTerms, renderKeyPoints } from "../js/notes.js";
+import { frameDiagramFigure, renderNotes, renderKeyTerms, renderKeyPoints, formatInlineBold } from "../js/notes.js";
+import { buildAbbrIndex, shortDef, listAbbrHits, listAbbrKeys } from "../js/abbr.js";
+import { buildGlossary, listGlossaryEntries } from "../js/glossary.js";
 import { parseHash } from "../js/route.js";
 import { allocateMockQuestions, domainsForVersion } from "../js/cards.js";
 import {
@@ -238,6 +240,21 @@ check("searchBlob includes keyTerms", ktBlob.includes("multi-factor authenticati
 const ktHtml = renderKeyTerms(withTerms);
 check("renderKeyTerms block", ktHtml.includes("key-terms") && ktHtml.includes("open") && ktHtml.includes("c48") && ktHtml.includes("Two different factor types."));
 check("renderKeyTerms empty", renderKeyTerms({ id: "z" }) === "");
+
+const naclDef = "In common cloud VPCs, a **security group** is a stateful, instance-level allow list; a **network ACL** is a stateless, subnet-level numbered list and needs both directions written.";
+const naclHtml = renderKeyTerms({
+  id: "nacl",
+  keyTerms: [{ term: "NACL (Network ACL) vs security group", def: naclDef, link: "ncloud-vpc" }],
+});
+check(
+  "renderKeyTerms renders glossary bold and escapes other HTML",
+  naclHtml.includes("<strong>security group</strong>") &&
+  naclHtml.includes("<strong>network ACL</strong>") &&
+  !naclHtml.includes("**security group**") &&
+  formatInlineBold("a **<script>alert(1)</script>** x").includes("<strong>&lt;script&gt;alert(1)&lt;/script&gt;</strong>") &&
+  formatInlineBold("for example ***-**-1234)").includes("***-**-1234)") &&
+  !formatInlineBold("for example ***-**-1234)").includes("<strong>")
+);
 
 const withPoints = normalizeNode({
   id: "kp", title: "Key points test", parentId: "root",
@@ -1768,6 +1785,69 @@ check(
   cloudStore.getItem(GIST_SYNC_KEY) == null && collectProgress(cloudStore).notes.c2.text === "local-newer-note"
 );
 
+
+const netAddrDef = "The first address of an IPv4 subnet, which identifies the network itself and is not normally assigned to a host.";
+check(
+  "shortDef keeps a first sentence just over the old 110-character cut",
+  shortDef(netAddrDef) === netAddrDef && netAddrDef.length > 110 && netAddrDef.length <= 220
+);
+const longDef = `${"A" + " word".repeat(50)}. Next sentence.`;
+const shortened = shortDef(longDef);
+check(
+  "shortDef cuts a very long first sentence at a word boundary and appends an ellipsis",
+  shortened.endsWith("…") && !shortened.includes("Next sentence") && shortened.length < longDef.length && !/\s…$/.test(shortened.replace(/…$/, "…"))
+);
+
+const netRoot = { id: "net-root", title: "Networking", parentId: "", tags: [] };
+const netGloss = {
+  id: "ncloud-gloss",
+  title: "Glossary: Cloud, virtualization & SDN",
+  parentId: "net-root",
+  tags: ["glossary"],
+  expanded:
+    "**Network address.** The first address of an IPv4 subnet, which identifies the network itself and is not normally assigned to a host.\n" +
+    "**VPC (Virtual Private Cloud) / VNet.** A logically isolated private network in a public cloud.\n" +
+    "**IP address.** An identifier assigned to a host on an IP network.\n" +
+    "**OS.** Operating system, the software that manages hardware and processes.\n" +
+    "**DNS.** Domain Name System, which resolves names to addresses.\n" +
+    "**IPS.** Intrusion Prevention System, which can block detected attacks.\n" +
+    "**IP.** Internet Protocol, the routed packet protocol.\n" +
+    "**NACL (Network ACL) vs security group.** In common cloud VPCs, a **security group** is a stateful, instance-level allow list; a **network ACL** is a stateless, subnet-level numbered list and needs both directions written.\n",
+};
+const netIndex = {
+  byId: new Map([
+    ["net-root", netRoot],
+    ["ncloud-gloss", netGloss],
+  ]),
+};
+const netSubjects = [{ slug: "networking", rootId: "net-root", title: "Networking" }];
+buildAbbrIndex(netIndex, { subjects: netSubjects });
+const abbrKeys = listAbbrKeys();
+check(
+  "Network address is not harvested as a NETWORK acronym",
+  !abbrKeys.includes("NETWORK") && abbrKeys.includes("VPC") && abbrKeys.includes("IP") && abbrKeys.includes("IPS") && abbrKeys.includes("DNS") && abbrKeys.includes("OS")
+);
+buildGlossary(netIndex, { subjects: netSubjects });
+const netEntry = listGlossaryEntries().find((e) => /network address/i.test(e.title));
+const networkHeading = listGlossaryEntries().find((e) => e.title === "NETWORK" || e.slug === "network");
+check(
+  "glossary heading for Network address keeps the full term",
+  netEntry && netEntry.title === "Network address" && !networkHeading &&
+  (netEntry.senses || []).some((s) => /assigned to a host/i.test(s.def || ""))
+);
+
+const vpcHits = (text) => listAbbrHits(text, "networking");
+check(
+  "abbr matcher wraps VPC plurals and possessives, not DNS or IPS as a shorter key",
+  vpcHits("In common cloud VPCs, a security group").some((h) => h.surface === "VPCs" && h.key === "VPC") &&
+  vpcHits("the VPC's routing table").some((h) => h.surface === "VPC's" && h.key === "VPC") &&
+  vpcHits("the VPC’s routing table").some((h) => h.surface === "VPC’s" && h.key === "VPC") &&
+  vpcHits("DNS records").some((h) => h.surface === "DNS" && h.key === "DNS") &&
+  !vpcHits("DNS records").some((h) => h.key === "DN") &&
+  vpcHits("an IPS blocks traffic").some((h) => h.surface === "IPS" && h.key === "IPS") &&
+  vpcHits("two IPs on a host").some((h) => h.surface === "IPs" && h.key === "IP")
+);
+
 const page = await readFile(join(root, "index.html"), "utf8");
 const csp = page.match(/Content-Security-Policy" content="([^"]+)"/)?.[1] || "";
 check(
@@ -1777,7 +1857,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v11"') &&
+  worker.includes('const CACHE = "kc-app-v12"') &&
   worker.includes("./js/gist-sync.js") &&
   worker.includes("./assets/fonts/inter-latin.woff2") &&
   worker.includes("./assets/fonts/newsreader-latin.woff2") &&

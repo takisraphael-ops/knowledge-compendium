@@ -8,6 +8,11 @@ export function escapeHtml(s) {
   }[c]));
 }
 
+/** Escape a definition, then turn **bold** into <strong>. Leaves *** masks alone. */
+export function formatInlineBold(s) {
+  return escapeHtml(s).replace(/(?<!\*)\*\*(?!\*)([^*]+?)\*\*(?!\*)/g, "<strong>$1</strong>");
+}
+
 const SITE = "https://takisraphael-ops.github.io/knowledge-compendium";
 
 let termLinker = null;
@@ -1060,7 +1065,7 @@ export function renderKeyTerms(node) {
   if (!items.length) return "";
   const rows = items.map((item) => {
     const term = escapeHtml(item.term || "");
-    const def = escapeHtml(item.def || "");
+    const def = formatInlineBold(item.def || "");
     const id = String(item.link || "").trim().replace(/^#/, "");
     const name = id
       ? `<a class="key-term-link" href="${SITE}/#${escapeHtml(id)}">${term}</a>`
