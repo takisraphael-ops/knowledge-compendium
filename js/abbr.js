@@ -2,6 +2,7 @@
  * In-memory acronym map and accessible tooltips.
  * Built after decrypt from glossaries and keyTerms. Never shipped as plaintext data.
  */
+import { formatInlineBold } from "./notes.js";
 
 const GENERIC = new Set([
   "ID", "IT", "OR", "AN", "BE", "DO", "IF", "NO", "OK", "SO", "TO", "US", "UK",
@@ -281,7 +282,13 @@ function pickBest(acr, phrases) {
   return long.length ? long : pool;
 }
 
-function shortDef(def) {
+function isOrdinaryWordToken(token) {
+  // Title-case or lowercase words such as "Network" or "Ethernet".
+  return /^[A-Z][a-z]+$/.test(token) || /^[a-z]+$/.test(token);
+}
+
+/** First sentence of a definition, for harvested expansions and tooltips. */
+export function shortDef(def) {
   const d = normExpand(def);
   if (!d) return "";
   const named = d.match(/^([A-Z][^—–.(:]{2,90}?)(?:\s+[—–-]\s+|\s+\(|:\s|\.\s|$)/);
@@ -290,7 +297,9 @@ function shortDef(def) {
   if (isPhrase(first)) return first;
   const clause = d.split(/:\s/)[0];
   if (isPhrase(clause)) return clause;
-  return first.length <= 110 ? first : first.slice(0, 110).replace(/\s+\S*$/, "");
+  const LIMIT = 220;
+  if (first.length <= LIMIT) return first;
+  return `${first.slice(0, LIMIT).replace(/\s+\S*$/, "")}…`;
 }
 
 
@@ -396,7 +405,8 @@ function harvestFromTerm(term, def, branch, src) {
 
   // Bare "CISSP", "802.1X", "HPA axis": official name at the start of the definition.
   const bare = t.match(new RegExp(`^(${ACR_TOKEN})(?:\\s+axis|\\s+address|\\s+record)?$`, "i"));
-  if (bare) {
+  // "IP address", "HPA axis", "MX record" are acronyms; "Network address" is not.
+  if (bare && !isOrdinaryWordToken(bare[1])) {
     add(bare[1], shortDef(def) || def, src === "glossary");
   }
 
@@ -489,7 +499,11 @@ function compile() {
   const alt = forms.map(escapeRe).join("|");
   // Allow sentence punctuation after a token ("AES.") but do not split dotted
   // identifiers such as 802.11 or AES.GCM.
-  index.re = new RegExp(`(?<![A-Za-z0-9&])(${alt})s?(?![A-Za-z0-9&\u2080-\u2089])(?!\\.[A-Za-z0-9])`, "g");
+  // Optional trailing plural or possessive (VPCs, VPC's, VPC’s). The capture
+  // is the singular surface already in the map. Longer keys that themselves
+  // end in S (OS, DNS, IPS) win because forms are sorted longest-first, so
+  // "IPS" is not read as "IP" + "s".
+  index.re = new RegExp(`(?<![A-Za-z0-9&])(${alt})(?:'s|’s|s)?(?![A-Za-z0-9&\u2080-\u2089])(?!\\.[A-Za-z0-9])`, "g");
 }
 
 /**
@@ -639,6 +653,23 @@ export function resolveAbbr(acr, branch) {
   return ""; // cannot decide — do not guess
 }
 
+/** Scan text for acronym hits using the compiled map. DOM-free; used by tests. */
+export function listAbbrHits(text, branch) {
+  if (!text || !index.re) return [];
+  index.re.lastIndex = 0;
+  const hits = [];
+  let m;
+  while ((m = index.re.exec(text))) {
+    const raw = m[1];
+    const key = index.surfaceToKey.get(raw) || canonicalAbbrKey(raw);
+    const expand = resolveAbbr(key, branch);
+    if (!expand) continue;
+    if (!surfacePermitted(raw, key)) continue;
+    hits.push({ surface: m[0], key, expand, index: m.index });
+  }
+  return hits;
+}
+
 const SKIP_TAGS = new Set([
   "CODE", "PRE", "A", "KBD", "SAMP", "ABBR", "H1", "H2", "H3", "H4", "H5", "H6",
   "BUTTON", "TEXTAREA", "INPUT", "SCRIPT", "STYLE", "SUMMARY", "DT",
@@ -653,7 +684,9 @@ function skipNode(node, root) {
     if (el.closest && el.closest("svg")) return true;
     if (el.isContentEditable) return true;
     const cl = el.classList;
-    if (cl && (cl.contains("term-run") || cl.contains("key-terms") || cl.contains("jump-bar") || cl.contains("crumbs"))) return true;
+    // Term names live in DT/SUMMARY (already skipped). Wrap definitions in
+    // key-term and term-run DD text so forms such as VPCs get a tooltip.
+    if (cl && (cl.contains("jump-bar") || cl.contains("crumbs"))) return true;
     el = el.parentElement;
   }
   return false;
@@ -902,7 +935,7 @@ function fillTip(anchor, expand) {
   tip.innerHTML = "";
   const text = document.createElement("div");
   text.className = "kc-abbr-tip-text";
-  text.textContent = expand;
+  text.innerHTML = formatInlineBold(expand);
   tip.appendChild(text);
   const href = anchor.getAttribute("href") || glossaryHref(anchor.getAttribute("data-acr"), anchor.getAttribute("data-branch"));
   if (href) {
