@@ -5,7 +5,7 @@
  *
  *   :::puzzle
  *   { "title": "...", "mode": "slots" | "order" | "sort", ... }
- *   <svg viewBox="...">...</svg>      (optional, slots mode only)
+ *   <svg viewBox="...">...</svg>      (optional, slots mode only; a second <svg> is the phone map)
  *   :::
  *
  * The JSON is parsed with JSON.parse (never evaluated), every string is
@@ -55,12 +55,17 @@ function asIdList(v) {
   return list.map((x) => (typeof x === "number" ? String(x) : x)).filter((x) => typeof x === "string").map((x) => x.trim());
 }
 
-/** Split fence content into the JSON part and an optional raw <svg> that starts on its own line. */
+/** Split fence content into the JSON part and up to two raw <svg> drawings (wide, then optional narrow). */
 export function splitPuzzleSource(raw) {
   const lines = String(raw || "").replace(/\r\n/g, "\n").split("\n");
   const at = lines.findIndex((ln) => /^\s*<svg\b/i.test(ln));
-  if (at < 0) return { json: lines.join("\n"), svg: "" };
-  return { json: lines.slice(0, at).join("\n"), svg: lines.slice(at).join("\n").trim() };
+  if (at < 0) return { json: lines.join("\n"), svg: "", narrowSvg: "" };
+  const svgs = [];
+  const re = /<svg\b[\s\S]*?<\/svg>/gi;
+  let m;
+  const rest = lines.slice(at).join("\n");
+  while ((m = re.exec(rest))) svgs.push(m[0].trim());
+  return { json: lines.slice(0, at).join("\n"), svg: svgs[0] || "", narrowSvg: svgs[1] || "" };
 }
 
 function parseViewBox(svg, override) {
@@ -94,7 +99,7 @@ export function parsePuzzle(raw) {
 }
 
 function normalizePuzzle(raw) {
-  const { json, svg: rawSvg } = splitPuzzleSource(raw);
+  const { json, svg: rawSvg, narrowSvg: rawNarrowSvg } = splitPuzzleSource(raw);
   if (!json.trim()) fail("The puzzle block is empty.");
   let data;
   try {
@@ -136,6 +141,7 @@ function normalizePuzzle(raw) {
     explain: {},
     svg: "",
     viewBox: null,
+    narrow: null,
     shuffle: data.shuffle !== false,
   };
 
@@ -180,6 +186,32 @@ function normalizePuzzle(raw) {
       puzzle.answer[slot.id] = list;
     }
     for (const key of Object.keys(ans)) if (!puzzle.answer[key]) fail(`"answer" names unknown slot "${clean(key, 40)}".`);
+
+    const narrowObj = data.narrow && typeof data.narrow === "object" && !Array.isArray(data.narrow) ? data.narrow : null;
+    const narrowSvgSrc = rawNarrowSvg || (narrowObj && typeof narrowObj.svg === "string" ? narrowObj.svg.trim() : "");
+    if (narrowObj || narrowSvgSrc) {
+      if (!puzzle.svg) fail("A narrow map needs a wide background SVG as well.");
+      if (!narrowSvgSrc) fail("A narrow map needs a second <svg> line (or \"narrow.svg\").");
+      if (!/^<svg\b[\s\S]*<\/svg>$/i.test(narrowSvgSrc)) fail("The narrow background must be a single <svg>…</svg> element.");
+      const nSlotsRaw = Array.isArray(narrowObj?.slots) ? narrowObj.slots : null;
+      if (!nSlotsRaw || !nSlotsRaw.length) fail('A narrow map needs "narrow.slots" with x, y, w and h for every slot.');
+      const nVb = parseViewBox(narrowSvgSrc, narrowObj?.viewBox);
+      if (!nVb) fail('The narrow SVG needs a viewBox (or give "narrow.viewBox").');
+      const nById = new Map();
+      for (const ns of nSlotsRaw) {
+        if (!ns || typeof ns !== "object") fail("Each narrow slot must be an object.");
+        const id = needId(ns.id, "Each narrow slot");
+        if (!puzzle.slots.some((w) => w.id === id)) fail(`narrow.slots names unknown slot "${id}".`);
+        if (nById.has(id)) fail(`narrow.slots lists "${id}" twice.`);
+        const [x, y, w, h] = [num(ns.x), num(ns.y), num(ns.w), num(ns.h)];
+        if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) fail(`Narrow slot "${id}" needs numeric x, y, w and h (in the narrow SVG's viewBox units).`);
+        nById.set(id, { id, x, y, w, h });
+      }
+      for (const slot of puzzle.slots) {
+        if (!nById.has(slot.id)) fail(`narrow.slots is missing slot "${slot.id}".`);
+      }
+      puzzle.narrow = { svg: narrowSvgSrc, viewBox: nVb, slots: puzzle.slots.map((slot) => ({ ...nById.get(slot.id), label: slot.label })) };
+    }
   } else if (mode === "order") {
     const list = asIdList(data.answer);
     if (!Array.isArray(data.answer) || list.length < 2) fail('Order mode needs "answer": a list of tile ids in the right order.');
@@ -388,15 +420,28 @@ export function renderPuzzleHtml(puzzle, opts = {}) {
   const zones = puzzleZones(puzzle);
   const byId = new Map(puzzle.tiles.map((t) => [t.id, t]));
   const tray = trayOrder(puzzle).map((id) => tileButtonHtml(byId.get(id))).join("");
+  const stampSvg = (svg, cls) => svg.replace(/^<svg\b/i, `<svg class="${cls}" aria-hidden="true" focusable="false"`);
   let svgHtml = puzzle.svg ? sanitize(puzzle.svg) : "";
-  if (svgHtml && typeof DOMParser === "undefined") svgHtml = nodeSafeSvg(svgHtml);
-  if (svgHtml) svgHtml = svgHtml.replace(/^<svg\b/i, '<svg aria-hidden="true" focusable="false"');
+  let narrowSvgHtml = puzzle.narrow?.svg ? sanitize(puzzle.narrow.svg) : "";
+  if (typeof DOMParser === "undefined") {
+    if (svgHtml) svgHtml = nodeSafeSvg(svgHtml);
+    if (narrowSvgHtml) narrowSvgHtml = nodeSafeSvg(narrowSvgHtml);
+  }
+  if (svgHtml) svgHtml = stampSvg(svgHtml, "kc-puzzle-wide");
+  if (narrowSvgHtml) narrowSvgHtml = stampSvg(narrowSvgHtml, "kc-puzzle-narrow");
   const hasMap = puzzle.mode === "slots" && Boolean(svgHtml) && Boolean(puzzle.viewBox);
+  const hasNarrow = hasMap && Boolean(narrowSvgHtml) && Boolean(puzzle.narrow?.viewBox) && Array.isArray(puzzle.narrow?.slots);
   const help = puzzle.mode === "order"
     ? "Drag the tiles into the right order, or tap a tile and then tap a step. Keyboard: Tab to a tile, press Enter, then Tab to a step and press Enter."
     : puzzle.mode === "sort"
       ? "Drag each tile into a group, or tap a tile and then tap a group. Keyboard: Tab to a tile, press Enter, then Tab to a group and press Enter."
       : "Drag each tile onto a position, or tap a tile and then tap a position. Keyboard: Tab to a tile, press Enter, then Tab to a position and press Enter.";
+
+  const mapHtml = (svg, viewBox, slots, kind) => {
+    const [vx, vy, vw, vh] = viewBox;
+    const anchors = slots.map((slot, i) => `<div class="kc-puzzle-anchor" style="left:${pct(slot.x, vx, vw)};top:${pct(slot.y, vy, vh)};width:${(slot.w / vw * 100).toFixed(3)}%;height:${(slot.h / vh * 100).toFixed(3)}%"><span class="kc-puzzle-num" aria-hidden="true">${i + 1}</span><div class="kc-puzzle-zone kc-puzzle-anchor-zone" data-drop="${esc(slot.id)}" role="group" aria-label="${esc(`${i + 1}. ${slot.label || `Position ${i + 1}`}`)}">${emptyTargetHtml({ id: slot.id, label: slot.label, single: true }, i + 1)}</div></div>`).join("");
+    return `<div class="kc-puzzle-map kc-puzzle-map-${kind}" style="aspect-ratio:${vw} / ${vh}">${svg}${anchors}</div>`;
+  };
 
   let board = "";
   if (puzzle.mode === "sort") {
@@ -404,9 +449,9 @@ export function renderPuzzleHtml(puzzle, opts = {}) {
   } else {
     const list = `<ol class="kc-puzzle-slotlist">${zones.map((z, i) => `<li class="kc-puzzle-row"><span class="kc-puzzle-num" aria-hidden="true">${i + 1}</span>${puzzle.mode === "order" ? "" : `<span class="kc-puzzle-row-label">${esc(z.label || `Position ${i + 1}`)}</span>`}<div class="kc-puzzle-zone kc-puzzle-row-zone" data-drop="${esc(z.id)}" role="group" aria-label="${esc(`${i + 1}. ${z.label || `Position ${i + 1}`}`)}">${emptyTargetHtml(z, i + 1)}</div></li>`).join("")}</ol>`;
     if (hasMap) {
-      const [vx, vy, vw, vh] = puzzle.viewBox;
-      const anchors = puzzle.slots.map((s, i) => `<div class="kc-puzzle-anchor" style="left:${pct(s.x, vx, vw)};top:${pct(s.y, vy, vh)};width:${(s.w / vw * 100).toFixed(3)}%;height:${(s.h / vh * 100).toFixed(3)}%"><span class="kc-puzzle-num" aria-hidden="true">${i + 1}</span><div class="kc-puzzle-zone kc-puzzle-anchor-zone" data-drop="${esc(s.id)}" role="group" aria-label="${esc(`${i + 1}. ${s.label || `Position ${i + 1}`}`)}">${emptyTargetHtml({ id: s.id, label: s.label, single: true }, i + 1)}</div></div>`).join("");
-      board = `<div class="kc-puzzle-board kc-puzzle-has-map"><div class="kc-puzzle-map" style="aspect-ratio:${vw} / ${vh}">${svgHtml}${anchors}</div>${list}</div>`;
+      const wide = mapHtml(svgHtml, puzzle.viewBox, puzzle.slots, "wide");
+      const narrow = hasNarrow ? mapHtml(narrowSvgHtml, puzzle.narrow.viewBox, puzzle.narrow.slots, "narrow") : "";
+      board = `<div class="kc-puzzle-board kc-puzzle-has-map${hasNarrow ? " kc-puzzle-has-narrow" : ""}">${wide}${narrow}${list}</div>`;
     } else {
       board = `<div class="kc-puzzle-board">${list}</div>`;
     }
