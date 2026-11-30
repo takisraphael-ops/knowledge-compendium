@@ -252,7 +252,7 @@ const ktHtml = renderKeyTerms(withTerms);
 check("renderKeyTerms block", ktHtml.includes("key-terms") && ktHtml.includes("open") && ktHtml.includes("c48") && ktHtml.includes("Two different factor types."));
 check("renderKeyTerms empty", renderKeyTerms({ id: "z" }) === "");
 
-const naclDef = "In common cloud VPCs, a **security group** is a stateful, instance-level allow list; a **network ACL** is a stateless, subnet-level numbered list and needs both directions written.";
+const naclDef = "On a practice bench, a **security group** is a sticky, desk-level permit card; a **network ACL** is a one-shot, aisle-level numbered card and must list both inbound and outbound rows.";
 const naclHtml = renderKeyTerms({
   id: "nacl",
   keyTerms: [{ term: "NACL (Network ACL) vs security group", def: naclDef, link: "ncloud-vpc" }],
@@ -1874,7 +1874,7 @@ check(
 );
 
 
-const netAddrDef = "The first address of an IPv4 subnet, which identifies the network itself and is not normally assigned to a host.";
+const netAddrDef = "The painted label on a specimen drawer in a practice lab, which names the drawer itself and is not normally handed to a workstation on that bench.";
 check(
   "shortDef keeps a first sentence just over the old 110-character cut",
   shortDef(netAddrDef) === netAddrDef && netAddrDef.length > 110 && netAddrDef.length <= 220
@@ -1893,14 +1893,14 @@ const netGloss = {
   parentId: "net-root",
   tags: ["glossary"],
   expanded:
-    "**Network address.** The first address of an IPv4 subnet, which identifies the network itself and is not normally assigned to a host.\n" +
-    "**VPC (Virtual Private Cloud) / VNet.** A logically isolated private network in a public cloud.\n" +
+    "**Network address.** The painted label on a specimen drawer in a practice lab, which names the drawer itself and is not normally handed to a workstation on that bench.\n" +
+    "**VPC (Virtual Private Cloud) / VNet.** A fenced-off practice paddock inside a shared public meadow.\n" +
     "**IP address.** An identifier assigned to a host on an IP network.\n" +
     "**OS.** Operating system, the software that manages hardware and processes.\n" +
     "**DNS.** Domain Name System, which resolves names to addresses.\n" +
     "**IPS.** Intrusion Prevention System, which can block detected attacks.\n" +
     "**IP.** Internet Protocol, the routed packet protocol.\n" +
-    "**NACL (Network ACL) vs security group.** In common cloud VPCs, a **security group** is a stateful, instance-level allow list; a **network ACL** is a stateless, subnet-level numbered list and needs both directions written.\n",
+    "**NACL (Network ACL) vs security group.** On a practice bench, a **security group** is a sticky, desk-level permit card; a **network ACL** is a one-shot, aisle-level numbered card and must list both inbound and outbound rows.\n",
 };
 const netIndex = {
   byId: new Map([
@@ -1921,13 +1921,13 @@ const networkHeading = listGlossaryEntries().find((e) => e.title === "NETWORK" |
 check(
   "glossary heading for Network address keeps the full term",
   netEntry && netEntry.title === "Network address" && !networkHeading &&
-  (netEntry.senses || []).some((s) => /assigned to a host/i.test(s.def || ""))
+  (netEntry.senses || []).some((s) => /handed to a workstation/i.test(s.def || ""))
 );
 
 const vpcHits = (text) => listAbbrHits(text, "networking");
 check(
   "abbr matcher wraps VPC plurals and possessives, not DNS or IPS as a shorter key",
-  vpcHits("In common cloud VPCs, a security group").some((h) => h.surface === "VPCs" && h.key === "VPC") &&
+  vpcHits("Two practice VPCs, a specimen group").some((h) => h.surface === "VPCs" && h.key === "VPC") &&
   vpcHits("the VPC's routing table").some((h) => h.surface === "VPC's" && h.key === "VPC") &&
   vpcHits("the VPC’s routing table").some((h) => h.surface === "VPC’s" && h.key === "VPC") &&
   vpcHits("DNS records").some((h) => h.surface === "DNS" && h.key === "DNS") &&
