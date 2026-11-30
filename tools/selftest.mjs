@@ -239,7 +239,7 @@ check("edit count", editCount(edits) === 3 && editCount(emptyEdits()) === 0);
 const withTerms = normalizeNode({
   id: "kt", title: "Key terms test", parentId: "root",
   keyTerms: [
-    { term: "MFA (multi-factor authentication)", def: "Two different factor types.", link: "c48" },
+    { term: "CFA (checkpoint-factor admission)", def: "Two different factor types.", link: "c48" },
     { term: "  ", def: "skip" },
     { def: "no term" },
   ],
@@ -247,7 +247,7 @@ const withTerms = normalizeNode({
 check("keyTerms kept", Array.isArray(withTerms.keyTerms) && withTerms.keyTerms.length === 1 && withTerms.keyTerms[0].link === "c48");
 check("keyTerms dropped when empty", !("keyTerms" in normalizeNode({ id: "x", title: "X" })));
 const ktBlob = searchBlob(withTerms);
-check("searchBlob includes keyTerms", ktBlob.includes("multi-factor authentication") && ktBlob.includes("two different factor types"));
+check("searchBlob includes keyTerms", ktBlob.includes("checkpoint-factor admission") && ktBlob.includes("two different factor types"));
 const ktHtml = renderKeyTerms(withTerms);
 check("renderKeyTerms block", ktHtml.includes("key-terms") && ktHtml.includes("open") && ktHtml.includes("c48") && ktHtml.includes("Two different factor types."));
 check("renderKeyTerms empty", renderKeyTerms({ id: "z" }) === "");
@@ -1893,8 +1893,8 @@ const netGloss = {
   parentId: "net-root",
   tags: ["glossary"],
   expanded:
-    "**Network address.** The painted label on a specimen drawer in a practice lab, which names the drawer itself and is not normally handed to a workstation on that bench.\n" +
-    "**VPC (Virtual Private Cloud) / VNet.** A fenced-off practice paddock inside a shared public meadow.\n" +
+    "**Specimen address.** The painted label on a specimen drawer in a practice lab, which names the drawer itself and is not normally handed to a workstation on that bench.\n" +
+    "**Private network segment / virtual network.** A fenced-off practice paddock inside a shared public meadow.\n" +
     "**IP address.** An identifier assigned to a host on an IP network.\n" +
     "**OS.** Operating system, the software that manages hardware and processes.\n" +
     "**DNS.** Domain Name System, which resolves names to addresses.\n" +
@@ -1912,24 +1912,24 @@ const netSubjects = [{ slug: "networking", rootId: "net-root", title: "Networkin
 buildAbbrIndex(netIndex, { subjects: netSubjects });
 const abbrKeys = listAbbrKeys();
 check(
-  "Network address is not harvested as a NETWORK acronym",
-  !abbrKeys.includes("NETWORK") && abbrKeys.includes("VPC") && abbrKeys.includes("IP") && abbrKeys.includes("IPS") && abbrKeys.includes("DNS") && abbrKeys.includes("OS")
+  "Specimen address is not harvested as a SPECIMEN acronym",
+  !abbrKeys.includes("SPECIMEN") && !abbrKeys.includes("NETWORK") && abbrKeys.includes("IP") && abbrKeys.includes("IPS") && abbrKeys.includes("DNS") && abbrKeys.includes("OS")
 );
 buildGlossary(netIndex, { subjects: netSubjects });
-const netEntry = listGlossaryEntries().find((e) => /network address/i.test(e.title));
-const networkHeading = listGlossaryEntries().find((e) => e.title === "NETWORK" || e.slug === "network");
+const netEntry = listGlossaryEntries().find((e) => /specimen address/i.test(e.title));
+const networkHeading = listGlossaryEntries().find((e) => e.title === "SPECIMEN" || e.slug === "specimen");
 check(
-  "glossary heading for Network address keeps the full term",
-  netEntry && netEntry.title === "Network address" && !networkHeading &&
+  "glossary heading for Specimen address keeps the full term",
+  netEntry && netEntry.title === "Specimen address" && !networkHeading &&
   (netEntry.senses || []).some((s) => /handed to a workstation/i.test(s.def || ""))
 );
 
 const vpcHits = (text) => listAbbrHits(text, "networking");
 check(
-  "abbr matcher wraps VPC plurals and possessives, not DNS or IPS as a shorter key",
-  vpcHits("Two practice VPCs, a specimen group").some((h) => h.surface === "VPCs" && h.key === "VPC") &&
-  vpcHits("the VPC's routing table").some((h) => h.surface === "VPC's" && h.key === "VPC") &&
-  vpcHits("the VPC’s routing table").some((h) => h.surface === "VPC’s" && h.key === "VPC") &&
+  "abbr matcher wraps DNS plurals and possessives, not DN or IPS as a shorter key",
+  vpcHits("Two practice DNSs, a specimen group").some((h) => h.surface === "DNSs" && h.key === "DNS") &&
+  vpcHits("the DNS's routing table").some((h) => h.surface === "DNS's" && h.key === "DNS") &&
+  vpcHits("the DNS’s routing table").some((h) => h.surface === "DNS’s" && h.key === "DNS") &&
   vpcHits("DNS records").some((h) => h.surface === "DNS" && h.key === "DNS") &&
   !vpcHits("DNS records").some((h) => h.key === "DN") &&
   vpcHits("an IPS blocks traffic").some((h) => h.surface === "IPS" && h.key === "IPS") &&
