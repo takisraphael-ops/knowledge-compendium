@@ -2015,6 +2015,12 @@ check(
   });
   const evilHtml = renderPuzzleBlock(evil);
   check("puzzle escapes title, prompt and tile text", !evilHtml.includes("<img") && !evilHtml.includes("<script") && !evilHtml.includes("<svg onload") && evilHtml.includes("&lt;img src=x onerror=alert(1)&gt;") && evilHtml.includes("B &amp; C"));
+  const slashPuzzle = JSON.stringify({
+    title: "Slash wrap", prompt: "Sort", mode: "order",
+    tiles: [{ id: "a", text: "Accidental/unintentional" }, { id: "b", text: "Espionage" }],
+    answer: ["a", "b"],
+  });
+  check("puzzle offers a wrap break after a slash in a tile label", renderPuzzleBlock(slashPuzzle).includes("Accidental/<wbr>unintentional") && !renderPuzzleBlock(slashPuzzle).includes("Accidental/unintentional</button>"));
   check("puzzle state attribute is entity-escaped JSON", (() => {
     const m = evilHtml.match(/data-kc-puzzle="([^"]*)"/);
     if (!m) return false;
@@ -2061,7 +2067,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle module and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v15"') &&
+  worker.includes('const CACHE = "kc-app-v16"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/gist-sync.js") &&
   worker.includes("./assets/fonts/inter-latin.woff2") &&

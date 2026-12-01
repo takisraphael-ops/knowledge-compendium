@@ -394,8 +394,12 @@ export function puzzleErrorHtml(message) {
   return `<div class="kc-puzzle-error" role="note"><strong>Puzzle could not be shown.</strong> ${esc(message)}</div>`;
 }
 
+function tileLabelHtml(text) {
+  return esc(text).replace(/\//g, "/<wbr>");
+}
+
 function tileButtonHtml(tile, extra = "") {
-  return `<button type="button" class="kc-puzzle-tile${extra}" data-tile="${esc(tile.id)}" aria-pressed="false">${esc(tile.text)}</button>`;
+  return `<button type="button" class="kc-puzzle-tile${extra}" data-tile="${esc(tile.id)}" aria-pressed="false">${tileLabelHtml(tile.text)}</button>`;
 }
 
 function emptyTargetHtml(zone, number) {
