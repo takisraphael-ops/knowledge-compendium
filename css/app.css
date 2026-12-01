@@ -1909,20 +1909,25 @@ h1 .added-badge { font-weight: 700; }
   }
 }
 
-/* Sticky page guide: hidden below 1400px so phones and 1280px laptops stay unchanged.
-   On wider viewports the panel also has to be at least 1000px (about the 66ch reading
-   column plus ~320px spare plus body padding) or the rail stays hidden and the
-   column is not squeezed. The column width itself is not changed. */
-.page-rail { display: none; }
+/* Sticky page guide: hidden below 1280px so phones and smaller laptops stay unchanged.
+   On wider viewports the panel also has to be at least 960px (the ~664px reading
+   column plus a 220px rail, the gap and body padding; the query
+   tests the content box, so 940px) or the rail stays hidden and the
+   column is not squeezed. The rail takes what is left after the reading column,
+   from 220px up to 280px.
+   The toggle collapses the rail to a slim tab; while collapsed the reading column
+   widens to fill the freed space (capped at 80rem so very wide screens keep a sane line length). */
+.page-rail,
+.page-rail-wrap { display: none; }
 .panel-main { min-width: 0; }
 
-@media (min-width: 1400px) {
+@media (min-width: 1280px) {
   #panel {
-    width: var(--panel-width, min(72vw, max(64vw, 1040px)));
+    width: var(--panel-width, min(72vw, max(64vw, 960px)));
     container-type: inline-size;
     container-name: kc-panel;
   }
-  @container kc-panel (min-width: 1000px) {
+  @container kc-panel (min-width: 940px) {
     .panel-body {
       display: flex;
       gap: 24px;
@@ -1932,19 +1937,89 @@ h1 .added-badge { font-weight: 700; }
       flex: 1 1 auto;
       min-width: 0;
     }
-    .page-rail {
-      display: block;
-      flex: 0 0 280px;
-      width: 280px;
+    .page-rail-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      flex: 0 0 clamp(220px, calc(100cqi - 740px), 280px);
+      width: clamp(220px, calc(100cqi - 740px), 280px);
       margin-left: auto;
       position: sticky;
       top: calc(var(--panel-sticky-h, 8rem) + 12px);
       max-height: calc(100vh - var(--panel-sticky-h, 8rem) - 5rem);
+      min-height: 0;
+    }
+    .page-rail {
+      display: block;
+      flex: 1 1 auto;
+      min-height: 0;
       overflow: auto;
       padding: 4px 0 16px 4px;
       color: var(--ink);
     }
+    .page-rail[hidden] { display: none; }
+    .page-rail-wrap .rail-toggle { display: inline-flex; }
+
+    :root.rail-collapsed .panel-body { gap: 12px; }
+    :root.rail-collapsed .page-rail-wrap {
+      flex: 0 0 32px;
+      width: 32px;
+    }
+    :root.rail-collapsed .panel-main {
+      --measure: 80rem;
+    }
+    :root.rail-collapsed .rail-toggle {
+      flex-direction: column;
+      align-self: stretch;
+      justify-content: flex-start;
+      gap: 6px;
+      min-height: 112px;
+      padding: 10px 0;
+      border-radius: 10px;
+    }
+    :root.rail-collapsed .rail-toggle-text {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      letter-spacing: 0.06em;
+    }
   }
+}
+
+.rail-toggle {
+  display: none;
+  align-self: flex-end;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: 0 0 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+  cursor: pointer;
+}
+.rail-toggle:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.rail-toggle:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.rail-toggle-glyph {
+  font-size: 15px;
+  line-height: 1;
+  text-transform: none;
 }
 
 .page-rail h2 {

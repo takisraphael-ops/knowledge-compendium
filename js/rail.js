@@ -92,11 +92,55 @@ function relatedHtml(related) {
   </nav>`;
 }
 
+export const RAIL_COLLAPSED_KEY = "kc-rail-collapsed";
+export const RAIL_ID = "page-rail";
+export const RAIL_COLLAPSED_CLASS = "rail-collapsed";
+
+/** Reads the saved collapsed choice. Anything but "1" means expanded. */
+export function readRailCollapsed(storage) {
+  try { return storage?.getItem(RAIL_COLLAPSED_KEY) === "1"; } catch { return false; }
+}
+
+export function writeRailCollapsed(storage, collapsed) {
+  try {
+    if (collapsed) storage?.setItem(RAIL_COLLAPSED_KEY, "1");
+    else storage?.removeItem(RAIL_COLLAPSED_KEY);
+  } catch { /* ignore */ }
+}
+
+/** Label, aria and glyph for the collapse toggle in a given state. */
+export function railToggleState(collapsed) {
+  return collapsed
+    ? { expanded: "false", label: "Show page guide", glyph: "\u2039", text: "Guide" }
+    : { expanded: "true", label: "Hide page guide", glyph: "\u203a", text: "Hide" };
+}
+
+/** Points an existing toggle button and rail at a new state without re-rendering. */
+export function applyRailToggle(button, rail, collapsed) {
+  const st = railToggleState(collapsed);
+  if (button) {
+    button.setAttribute("aria-expanded", st.expanded);
+    button.setAttribute("aria-label", st.label);
+    button.title = st.label;
+    const glyph = button.querySelector(".rail-toggle-glyph");
+    const text = button.querySelector(".rail-toggle-text");
+    if (glyph) glyph.textContent = st.glyph;
+    if (text) text.textContent = st.text;
+  }
+  if (rail) rail.hidden = Boolean(collapsed);
+}
+
+function toggleHtml(collapsed) {
+  const st = railToggleState(collapsed);
+  return `<button type="button" class="rail-toggle" data-act="rail-toggle" aria-controls="${RAIL_ID}" aria-expanded="${st.expanded}" aria-label="${st.label}" title="${st.label}"><span class="rail-toggle-glyph" aria-hidden="true">${st.glyph}</span><span class="rail-toggle-text" aria-hidden="true">${st.text}</span></button>`;
+}
+
 /** HTML for the sticky page guide, or an empty string when there is nothing to show. */
-export function renderPageRail({ jumpItems = [], keyTerms = [], related = [] } = {}) {
+export function renderPageRail({ jumpItems = [], keyTerms = [], related = [], collapsed = false } = {}) {
   const toc = tocHtml(Array.isArray(jumpItems) ? jumpItems : []);
   const terms = termsHtml(Array.isArray(keyTerms) ? keyTerms : []);
   const rel = relatedHtml(Array.isArray(related) ? related : []);
   if (!toc && !terms && !rel) return "";
-  return `<aside class="page-rail" aria-label="Page guide">${toc}${terms}${rel}</aside>`;
+  const hidden = collapsed ? " hidden" : "";
+  return `<div class="page-rail-wrap">${toggleHtml(collapsed)}<aside class="page-rail" id="${RAIL_ID}" aria-label="Page guide"${hidden}>${toc}${terms}${rel}</aside></div>`;
 }

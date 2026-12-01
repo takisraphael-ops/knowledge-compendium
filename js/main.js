@@ -38,7 +38,7 @@ import {
 import { escapeHtml, initDiagramZoom, renderDepth, renderFullNotes, renderYourNotes, renderKeyTerms, renderKeyPoints, renderStudyLayers, renderLead, hasOriginalToggle, setTermLinker, YOUR_NOTES_LABEL, SHOW_ORIGINAL, SHOW_TIDIED, FULL_NOTES_LABEL } from "./notes.js";
 import { buildBacklinkIndex } from "./backlinks.js";
 import { initPuzzles } from "./puzzle.js";
-import { relatedPages, renderPageRail } from "./rail.js";
+import { RAIL_COLLAPSED_CLASS, applyRailToggle, readRailCollapsed, relatedPages, renderPageRail, writeRailCollapsed } from "./rail.js";
 import { initRevise, showRevise, hideRevise, isReviseVisible, clearReviseSession, getReviseSnapshot, restoreRevise, openReviseForScope, getDueCount, prepareToLeaveRevise, getReviseStore, reloadReviseFromStorage, adoptExternalProgress, applyImportedExamVersion, currentExamVersion } from "./revise.js";
 import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
 import { isDue, statsForCards } from "./schedule.js";
@@ -2045,7 +2045,23 @@ function pageRailFor(node, jumpItems) {
     cap: 6,
   });
   const keyTerms = Array.isArray(node.keyTerms) ? node.keyTerms : [];
-  return renderPageRail({ jumpItems, keyTerms, related });
+  return renderPageRail({ jumpItems, keyTerms, related, collapsed: isRailCollapsed() });
+}
+
+function isRailCollapsed() {
+  return document.documentElement.classList.contains(RAIL_COLLAPSED_CLASS);
+}
+
+function setRailCollapsed(collapsed, { persist = true } = {}) {
+  document.documentElement.classList.toggle(RAIL_COLLAPSED_CLASS, Boolean(collapsed));
+  if (persist) writeRailCollapsed(localStorage, collapsed);
+  const rail = els.panel?.querySelector(".page-rail");
+  const button = els.panel?.querySelector(".rail-toggle");
+  applyRailToggle(button, rail, collapsed);
+}
+
+function initRailCollapsed() {
+  setRailCollapsed(readRailCollapsed(localStorage), { persist: false });
 }
 
 function updateRailCurrent() {
@@ -3107,6 +3123,9 @@ function onPanelClick(e) {
   } else if (act === "toggle-more") {
     e.stopPropagation();
     toggleMoreMenu(btn);
+  } else if (act === "rail-toggle") {
+    setRailCollapsed(!isRailCollapsed());
+    requestAnimationFrame(updateRailCurrent);
   } else if (act === "jump") {
     const target = document.getElementById(btn.dataset.target);
     if (target && els.panel) {
@@ -3291,8 +3310,8 @@ function clampPanelWidth(px) {
 
 function defaultPanelWidth() {
   const vw = window.innerWidth;
-  // 1400px matches the side-rail breakpoint in css/app.css.
-  if (vw >= 1400) return clampPanelWidth(Math.max(1040, vw * 0.68));
+  // 1280px matches the side-rail breakpoint in css/app.css.
+  if (vw >= 1280) return clampPanelWidth(Math.max(Math.min(1040, vw * 0.75), vw * 0.68));
   return clampPanelWidth(Math.max(640, vw * 0.54));
 }
 
@@ -3893,6 +3912,7 @@ function wireChrome() {
     openGlossary({ push: true });
   });
   els.glossary?.addEventListener("click", onGlossaryClick);
+  initRailCollapsed();
   wirePanelResize();
   els.panel.addEventListener("scroll", updateRailCurrent, { passive: true });
   els.panel.addEventListener("click", onPanelClick);
