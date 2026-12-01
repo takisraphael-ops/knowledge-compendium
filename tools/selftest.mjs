@@ -2188,7 +2188,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle module, the page rail and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v18"') &&
+  worker.includes('const CACHE = "kc-app-v19"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/rail.js") &&
   worker.includes("./js/gist-sync.js") &&
@@ -2208,9 +2208,10 @@ check(
   /@media \(min-width: 1280px\)[\s\S]*\.page-rail/.test(css)
 );
 check(
-  "collapsed rail shrinks to a slim tab and lets the reading column use the freed width",
+  "reading column fills the panel up to the rail, and the collapsed rail shrinks to a slim tab",
+  css.includes(".panel-main { min-width: 0; --measure: 80rem; }") &&
+  !/:root\.rail-collapsed \.panel-main \{/.test(css) &&
   /:root\.rail-collapsed \.page-rail-wrap \{\s*flex: 0 0 32px;/.test(css) &&
-  /:root\.rail-collapsed \.panel-main \{\s*--measure: 80rem;/.test(css) &&
   css.includes(".page-rail[hidden] { display: none; }") &&
   /\.rail-toggle:focus-visible \{[^}]*outline: 2px solid/.test(css) &&
   // The collapsed rules live only inside the wide container query, so narrow layouts never change.
