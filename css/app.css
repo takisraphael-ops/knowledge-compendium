@@ -3951,9 +3951,12 @@ figure.kc-puzzle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  position: relative;
   min-height: 40px;
   max-width: 100%;
+  min-width: 0;
   padding: 6px 12px;
+  overflow-wrap: break-word;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--panel);
@@ -3978,8 +3981,18 @@ figure.kc-puzzle {
 }
 .kc-puzzle-tile.is-right { border-color: var(--tint-mint-ink); background: var(--tint-mint-bg); color: var(--tint-mint-ink); }
 .kc-puzzle-tile.is-wrong { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--panel)); color: var(--danger); }
-.kc-puzzle-tile.is-right::before { content: "✓ "; white-space: pre; }
-.kc-puzzle-tile.is-wrong::before { content: "✗ "; white-space: pre; }
+.kc-puzzle-tile.is-right::before,
+.kc-puzzle-tile.is-wrong::before {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+  white-space: pre;
+}
+.kc-puzzle-tile.is-right::before { content: "✓"; }
+.kc-puzzle-tile.is-wrong::before { content: "✗"; }
 .kc-puzzle-tile.is-drag-source { opacity: 0.35; }
 figure.kc-puzzle.is-dragging, figure.kc-puzzle.is-dragging * { cursor: grabbing; }
 .kc-puzzle-ghost {
