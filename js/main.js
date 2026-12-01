@@ -38,6 +38,7 @@ import {
 import { escapeHtml, initDiagramZoom, renderDepth, renderFullNotes, renderYourNotes, renderKeyTerms, renderKeyPoints, renderStudyLayers, renderLead, hasOriginalToggle, setTermLinker, YOUR_NOTES_LABEL, SHOW_ORIGINAL, SHOW_TIDIED, FULL_NOTES_LABEL } from "./notes.js";
 import { buildBacklinkIndex } from "./backlinks.js";
 import { initPuzzles } from "./puzzle.js";
+import { RAIL_COLLAPSED_CLASS, applyRailToggle, readRailCollapsed, relatedPages, renderPageRail, writeRailCollapsed } from "./rail.js";
 import { initRevise, showRevise, hideRevise, isReviseVisible, clearReviseSession, getReviseSnapshot, restoreRevise, openReviseForScope, getDueCount, prepareToLeaveRevise, getReviseStore, reloadReviseFromStorage, adoptExternalProgress, applyImportedExamVersion, currentExamVersion } from "./revise.js";
 import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
 import { isDue, statsForCards } from "./schedule.js";
@@ -2034,6 +2035,54 @@ function jumpBarHtml(items) {
   return `<nav class="jump-bar" aria-label="On this topic">${buttons}</nav>`;
 }
 
+function pageRailFor(node, jumpItems) {
+  if (!node || !state.index) return "";
+  const related = relatedPages({
+    id: node.id,
+    parentId: node.parentId,
+    childrenOf: (id) => state.index.children.get(id) || [],
+    titleOf: (id) => state.index.byId.get(id)?.title,
+    cap: 6,
+  });
+  const keyTerms = Array.isArray(node.keyTerms) ? node.keyTerms : [];
+  return renderPageRail({ jumpItems, keyTerms, related, collapsed: isRailCollapsed() });
+}
+
+function isRailCollapsed() {
+  return document.documentElement.classList.contains(RAIL_COLLAPSED_CLASS);
+}
+
+function setRailCollapsed(collapsed, { persist = true } = {}) {
+  document.documentElement.classList.toggle(RAIL_COLLAPSED_CLASS, Boolean(collapsed));
+  if (persist) writeRailCollapsed(localStorage, collapsed);
+  const rail = els.panel?.querySelector(".page-rail");
+  const button = els.panel?.querySelector(".rail-toggle");
+  applyRailToggle(button, rail, collapsed);
+}
+
+function initRailCollapsed() {
+  setRailCollapsed(readRailCollapsed(localStorage), { persist: false });
+}
+
+function updateRailCurrent() {
+  const links = els.panel?.querySelectorAll(".page-rail [data-act='jump']");
+  if (!links || !links.length || !els.panel) return;
+  const top = els.panel.querySelector(".panel-top");
+  const sticky = top ? top.getBoundingClientRect().height : 0;
+  const origin = els.panel.getBoundingClientRect().top + sticky + 12;
+  let current = links[0];
+  for (const link of links) {
+    const el = document.getElementById(link.dataset.target);
+    if (el && el.getBoundingClientRect().top <= origin + 8) current = link;
+  }
+  for (const link of links) {
+    const on = link === current;
+    link.classList.toggle("is-current", on);
+    if (on) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+
 function panelStudyActions(id) {
   const bits = [];
   if (topicHasRevisionCards(id)) {
@@ -2297,6 +2346,7 @@ function renderPanel() {
       ${jumpBarHtml(jumpItems)}
     </div>
     <div class="panel-body">
+    <div class="panel-main">
     ${hiddenNote}${orphanNote}
     <div id="panel-explanation">
     ${node.summary ? `<p class="summary">${escapeHtml(node.summary)}</p>` : ""}
@@ -2313,6 +2363,8 @@ function renderPanel() {
     ${kidLinks ? `<h2 class="subhead">Subtopics</h2><div class="subtopics">${kidLinks}</div>` : ""}
     ${personalNoteHtml(id)}
     ${backlinksHtml(id)}
+    </div>
+    ${pageRailFor(node, jumpItems)}
     </div>`;
 
   const notesBody = $("your-notes-body");
@@ -2326,6 +2378,7 @@ function renderPanel() {
   requestAnimationFrame(() => {
     syncPanelStickyHeight();
     syncPhoneReaderChrome();
+    updateRailCurrent();
   });
 }
 
@@ -3070,12 +3123,16 @@ function onPanelClick(e) {
   } else if (act === "toggle-more") {
     e.stopPropagation();
     toggleMoreMenu(btn);
+  } else if (act === "rail-toggle") {
+    setRailCollapsed(!isRailCollapsed());
+    requestAnimationFrame(updateRailCurrent);
   } else if (act === "jump") {
     const target = document.getElementById(btn.dataset.target);
     if (target && els.panel) {
       const sticky = els.panel.querySelector(".panel-top")?.getBoundingClientRect().height || 0;
       const y = target.getBoundingClientRect().top - els.panel.getBoundingClientRect().top + els.panel.scrollTop - sticky - 8;
       els.panel.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+      requestAnimationFrame(updateRailCurrent);
     }
   } else if (act === "wording") {
     state.showOriginal = !state.showOriginal;
@@ -3253,6 +3310,8 @@ function clampPanelWidth(px) {
 
 function defaultPanelWidth() {
   const vw = window.innerWidth;
+  // 1280px matches the side-rail breakpoint in css/app.css.
+  if (vw >= 1280) return clampPanelWidth(Math.max(Math.min(1040, vw * 0.75), vw * 0.68));
   return clampPanelWidth(Math.max(640, vw * 0.54));
 }
 
@@ -3338,7 +3397,7 @@ function wirePanelResize() {
       return;
     }
     const stored = readStoredPanelWidth();
-    applyPanelWidth(stored ?? (els.panel.getBoundingClientRect().width || defaultPanelWidth()));
+    applyPanelWidth(stored ?? defaultPanelWidth());
   });
 }
 
@@ -3853,7 +3912,9 @@ function wireChrome() {
     openGlossary({ push: true });
   });
   els.glossary?.addEventListener("click", onGlossaryClick);
+  initRailCollapsed();
   wirePanelResize();
+  els.panel.addEventListener("scroll", updateRailCurrent, { passive: true });
   els.panel.addEventListener("click", onPanelClick);
   document.addEventListener("click", onDiagramClick);
   $("diagram-lightbox")?.addEventListener("click", onDiagramLightboxClick);
