@@ -77,6 +77,7 @@ import {
   searchTopics,
 } from "../js/search.js";
 import { boxesOverlap, layoutMap, assignSides, assignSidesRight } from "../js/layout.js";
+import { relatedPages, renderPageRail } from "../js/rail.js";
 import {
   buildIndex,
   editCount,
@@ -2058,6 +2059,72 @@ check(
   check("narrow svg is sanitised the same way as the wide svg", parsePuzzle(evilNarrow).ok && !renderPuzzleBlock(evilNarrow).includes("alert(9)") && !renderPuzzleBlock(evilNarrow).includes("<script"));
 }
 
+
+{
+  const kids = {
+    root: ["p", "other"],
+    p: ["a", "b", "c", "d", "e"],
+    a: ["a1", "a2", "a3"],
+  };
+  const titles = {
+    root: "Subject", p: "Parent", other: "Other branch",
+    a: "Alpha", b: "Beta", c: "Gamma", d: "Delta", e: "Epsilon",
+    a1: "A1", a2: "A2", a3: "A3",
+  };
+  const related = (id, parentId) => relatedPages({
+    id, parentId,
+    childrenOf: (nid) => kids[nid] || [],
+    titleOf: (nid) => titles[nid],
+    cap: 6,
+  });
+  const onA = related("a", "p");
+  check(
+    "rail prefers parent and children, then siblings, and caps at 6",
+    onA.map((x) => x.id).join() === "p,a1,a2,a3,b,c" &&
+    onA.map((x) => x.rel).join() === "parent,child,child,child,sibling,sibling" &&
+    !onA.some((x) => x.id === "a")
+  );
+  const onLeaf = related("e", "p");
+  check(
+    "rail lists parent then siblings when a page has no children",
+    onLeaf.map((x) => x.id).join() === "p,a,b,c,d" &&
+    onLeaf[0].rel === "parent" &&
+    onLeaf.slice(1).every((x) => x.rel === "sibling")
+  );
+  const noGuess = relatedPages({
+    id: "a",
+    parentId: "p",
+    childrenOf: (nid) => kids[nid] || [],
+    titleOf: (nid) => titles[nid],
+    cap: 6,
+  });
+  check("rail related pages never invent ids outside the tree", noGuess.every((x) => x.id in titles));
+
+  const html = renderPageRail({
+    jumpItems: [
+      { id: "panel-explanation", label: "Explanation" },
+      { id: "panel-practice", label: "Practice" },
+    ],
+    keyTerms: [{ term: "MFA", def: "Multi-factor <auth>" }, { term: "TLS", link: "c258" }],
+    related: [{ id: "p", title: "Parent <root>", rel: "parent" }],
+  });
+  check(
+    "rail renders on-this-page, key terms and tree-only related links, and escapes text",
+    html.includes('aria-label="On this page"') &&
+    html.includes("Practice puzzle(s)") &&
+    html.includes('data-target="panel-explanation"') &&
+    html.includes("MFA") &&
+    html.includes("Multi-factor &lt;auth&gt;") &&
+    html.includes('data-act="open"') &&
+    html.includes('data-id="c258"') &&
+    html.includes("Parent &lt;root&gt;") &&
+    html.includes("Parent") &&
+    !html.includes("Multi-factor <auth>") &&
+    !html.includes("Parent <root>")
+  );
+  check("rail is empty when the page has no sections, terms or neighbours", renderPageRail({}) === "");
+}
+
 const page = await readFile(join(root, "index.html"), "utf8");
 const csp = page.match(/Content-Security-Policy" content="([^"]+)"/)?.[1] || "";
 check(
@@ -2066,14 +2133,31 @@ check(
 );
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
-  "service worker precaches gist sync, the puzzle module and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v16"') &&
+  "service worker precaches gist sync, the puzzle module, the page rail and self-hosted fonts and skips the github api",
+  worker.includes('const CACHE = "kc-app-v17"') &&
   worker.includes("./js/puzzle.js") &&
+  worker.includes("./js/rail.js") &&
   worker.includes("./js/gist-sync.js") &&
   worker.includes("./assets/fonts/inter-latin.woff2") &&
   worker.includes("./assets/fonts/newsreader-latin.woff2") &&
   worker.includes("./assets/fonts/jetbrains-mono-latin.woff2") &&
   worker.includes('url.origin === "https://api.github.com"')
+);
+
+const css = await readFile(join(root, "css/app.css"), "utf8");
+check(
+  "side rail is hidden by default and only enabled at a 1400px-wide viewport when the pane has spare space",
+  css.includes(".page-rail { display: none; }") &&
+  css.includes("@media (min-width: 1400px)") &&
+  css.includes("@container kc-panel (min-width: 1000px)") &&
+  /@media \(min-width: 1400px\)[\s\S]*\.page-rail/.test(css)
+);
+const mainJs = await readFile(join(root, "js/main.js"), "utf8");
+check(
+  "wide default panel width leaves room for the rail and stays unchanged below 1400px",
+  mainJs.includes("vw >= 1400") &&
+  mainJs.includes("Math.max(1040, vw * 0.68)") &&
+  mainJs.includes("Math.max(640, vw * 0.54)")
 );
 
 if (failed) {

@@ -1771,7 +1771,8 @@ h1 .added-badge { font-weight: 700; }
 #panel-exam-tips,
 #panel-memory-aids,
 #panel-practice,
-#panel-key-terms {
+#panel-key-terms,
+#panel-key-points {
   scroll-margin-top: calc(var(--panel-sticky-h, 8rem) + 10px);
 }
 
@@ -1907,6 +1908,130 @@ h1 .added-badge { font-weight: 700; }
     bottom: auto;
   }
 }
+
+/* Sticky page guide: hidden below 1400px so phones and 1280px laptops stay unchanged.
+   On wider viewports the panel also has to be at least 1000px (about the 66ch reading
+   column plus ~320px spare plus body padding) or the rail stays hidden and the
+   column is not squeezed. The column width itself is not changed. */
+.page-rail { display: none; }
+.panel-main { min-width: 0; }
+
+@media (min-width: 1400px) {
+  #panel {
+    width: var(--panel-width, min(72vw, max(64vw, 1040px)));
+    container-type: inline-size;
+    container-name: kc-panel;
+  }
+  @container kc-panel (min-width: 1000px) {
+    .panel-body {
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+    }
+    .panel-main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .page-rail {
+      display: block;
+      flex: 0 0 280px;
+      width: 280px;
+      margin-left: auto;
+      position: sticky;
+      top: calc(var(--panel-sticky-h, 8rem) + 12px);
+      max-height: calc(100vh - var(--panel-sticky-h, 8rem) - 5rem);
+      overflow: auto;
+      padding: 4px 0 16px 4px;
+      color: var(--ink);
+    }
+  }
+}
+
+.page-rail h2 {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.page-rail-section + .page-rail-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.page-rail ol, .page-rail ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.page-rail .rail-toc-link,
+.page-rail .rail-related-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.page-rail .rail-toc-link:hover,
+.page-rail .rail-related-link:hover {
+  background: color-mix(in srgb, var(--ink) 6%, var(--panel));
+  color: var(--teal);
+}
+.page-rail .rail-toc-link.is-current {
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 12%, var(--panel));
+}
+.page-rail .rail-rel {
+  flex: none;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rail-related-title { min-width: 0; }
+.rail-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rail-term {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+button.rail-term {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rail-term:hover, .rail-term:focus-visible {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .node { transition: none; animation: none; }
   #panel { transition: none; }
