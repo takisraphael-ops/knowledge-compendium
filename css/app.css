@@ -1915,11 +1915,13 @@ h1 .added-badge { font-weight: 700; }
    tests the content box, so 940px) or the rail stays hidden and the
    column is not squeezed. The rail takes what is left after the reading column,
    from 220px up to 280px.
-   The toggle collapses the rail to a slim tab; while collapsed the reading column
-   widens to fill the freed space (capped at 80rem so very wide screens keep a sane line length). */
+   The toggle collapses the rail to a slim tab; the reading column always fills the
+   space left beside the rail (capped at 80rem, see .panel-main). */
 .page-rail,
 .page-rail-wrap { display: none; }
-.panel-main { min-width: 0; }
+/* The reading column fills the panel up to the rail (or the panel edge) instead of
+   stopping at 66ch, capped at 80rem so very wide screens keep a sane line length. */
+.panel-main { min-width: 0; --measure: 80rem; }
 
 @media (min-width: 1280px) {
   #panel {
@@ -1964,9 +1966,6 @@ h1 .added-badge { font-weight: 700; }
     :root.rail-collapsed .page-rail-wrap {
       flex: 0 0 32px;
       width: 32px;
-    }
-    :root.rail-collapsed .panel-main {
-      --measure: 80rem;
     }
     :root.rail-collapsed .rail-toggle {
       flex-direction: column;
