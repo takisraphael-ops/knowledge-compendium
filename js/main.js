@@ -38,6 +38,7 @@ import {
 import { escapeHtml, initDiagramZoom, renderDepth, renderFullNotes, renderYourNotes, renderKeyTerms, renderKeyPoints, renderStudyLayers, renderLead, hasOriginalToggle, setTermLinker, YOUR_NOTES_LABEL, SHOW_ORIGINAL, SHOW_TIDIED, FULL_NOTES_LABEL } from "./notes.js";
 import { buildBacklinkIndex } from "./backlinks.js";
 import { initPuzzles } from "./puzzle.js";
+import { initExploded, inertExplodedClone } from "./exploded.js";
 import { RAIL_COLLAPSED_CLASS, applyRailToggle, readRailCollapsed, relatedPages, renderPageRail, writeRailCollapsed } from "./rail.js";
 import { initRevise, showRevise, hideRevise, isReviseVisible, clearReviseSession, getReviseSnapshot, restoreRevise, openReviseForScope, getDueCount, prepareToLeaveRevise, getReviseStore, reloadReviseFromStorage, adoptExternalProgress, applyImportedExamVersion, currentExamVersion } from "./revise.js";
 import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
@@ -1965,6 +1966,7 @@ function applyAbbrs() {
   const branch = subject?.branchId || subject?.slug || state.nodeBranch?.get(state.selected) || "";
   if (els.panel) initDiagramZoom(els.panel);
   if (els.panel) initPuzzles(els.panel);
+  if (els.panel) initExploded(els.panel);
   wrapPanelAbbrs(els.panel?.querySelector(".panel-body"), branch);
 }
 
@@ -2682,6 +2684,7 @@ function diagramHit(event) {
     return plate ? { plate, trigger: zoom } : null;
   }
   if (event.target.closest?.("button")) return null;
+  if (event.target.closest?.("figure.kc-exploded [data-part]")) return null;
   const plate = event.target.closest?.(".kc-diagram-plate");
   if (!plate) return null;
   const figure = plate.closest("figure.kc-diagram");
@@ -2729,7 +2732,7 @@ function openDiagramLightbox(plate, trigger) {
   const box = $("diagram-lightbox");
   const body = $("diagram-lightbox-body");
   if (!svg || !box || !body) return;
-  body.replaceChildren(svg.cloneNode(true));
+  body.replaceChildren(inertExplodedClone(svg.cloneNode(true)));
   const caption = plate.closest("figure")?.querySelector("figcaption")?.textContent?.replace(/\s+/g, " ").trim();
   const title = $("diagram-lightbox-title");
   if (title) title.textContent = caption || "Diagram";

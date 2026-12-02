@@ -92,6 +92,7 @@ import {
   wouldCycle,
 } from "../js/model.js";
 import { frameDiagramFigure, renderNotes, renderKeyTerms, renderKeyPoints, formatInlineBold } from "../js/notes.js";
+import { explodedParts, hasExplodedParts } from "../js/exploded.js";
 import { buildAbbrIndex, shortDef, listAbbrHits, listAbbrKeys } from "../js/abbr.js";
 import { buildGlossary, listGlossaryEntries } from "../js/glossary.js";
 import { parseHash } from "../js/route.js";
@@ -159,6 +160,21 @@ check(
   countClass(pbqHtml, "kc-diagram-plate") === 1 &&
   pbqHtml.includes("kc-diagram-wide") &&
   pbqHtml.includes("kc-diagram-narrow")
+);
+const explodedSvg = `<svg class="kc-diagram-wide" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" role="img"><g data-part="box" data-dx="-120" data-dy="30"><title>Box &amp; lid</title><desc>Holds things.</desc><rect x="10" y="10" width="40" height="40"/><text class="kc-x-label" x="30" y="70">Box</text></g><g data-part="lid" data-dx="0" data-dy="0"><title>Lid</title><desc>Covers the box.</desc><rect x="60" y="10" width="40" height="10"/></g></svg>`;
+const explodedHtml = renderNotes(`:::diagram Parts of a box\n${explodedSvg}\n:::`);
+const parts = explodedParts(explodedSvg);
+check(
+  "exploded diagram: figure gets kc-exploded, keeps one zoom control, and parts parse with offsets, titles and descriptions",
+  explodedHtml.includes('<figure class="kc-diagram kc-exploded">') &&
+  countClass(explodedHtml, "kc-diagram-zoom") === 1 &&
+  explodedHtml.includes('data-part="box"') &&
+  !diagramHtml.includes("kc-exploded") &&
+  hasExplodedParts(explodedSvg) && !hasExplodedParts(wideSvg) &&
+  parts.length === 2 &&
+  parts[0].part === "box" && parts[0].dx === -120 && parts[0].dy === 30 &&
+  parts[0].label === "Box & lid" && parts[0].caption === "Holds things." && parts[0].ownTransform === false &&
+  parts[1].part === "lid" && parts[1].dx === 0
 );
 check("SY0-801 and SY0-701 domains", domainsForVersion("801")[1].label.includes("Attacks (24%)") && domainsForVersion("701")[1].label.includes("Mitigations (22%)"));
 
@@ -2187,9 +2203,10 @@ check(
 );
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
-  "service worker precaches gist sync, the puzzle module, the page rail and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v19"') &&
+  "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
+  worker.includes('const CACHE = "kc-app-v20"') &&
   worker.includes("./js/puzzle.js") &&
+  worker.includes("./js/exploded.js") &&
   worker.includes("./js/rail.js") &&
   worker.includes("./js/gist-sync.js") &&
   worker.includes("./assets/fonts/inter-latin.woff2") &&

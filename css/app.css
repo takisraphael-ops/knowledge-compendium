@@ -3126,6 +3126,54 @@ figure.kc-diagram figcaption {
 }
 
 
+/* Exploded diagrams (js/exploded.js): parts slide apart on a CSS transform. */
+figure.kc-exploded .kc-diagram-plate svg { max-width: 640px; margin-inline: auto; }
+figure.kc-exploded svg [data-part] { cursor: pointer; outline: none; }
+figure.kc-exploded.kc-x-ready svg [data-part] { transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+figure.kc-exploded.kc-x-ready svg .kc-x-label { transition: opacity 0.25s ease 0.3s; }
+svg.kc-x-assembled .kc-x-label { opacity: 0; }
+figure.kc-exploded.kc-x-ready svg.kc-x-assembled .kc-x-label { transition-delay: 0s; }
+svg [data-part] .kc-x-hl { fill: none; stroke: transparent; stroke-width: 3; }
+figure.kc-exploded svg [data-part]:hover .kc-x-hl { stroke: rgba(15, 110, 107, 0.45); }
+figure.kc-exploded svg [data-part].is-selected .kc-x-hl { stroke: #0f6e6b; }
+figure.kc-exploded svg [data-part]:focus-visible .kc-x-hl { stroke: #0f6e6b; stroke-dasharray: 6 4; }
+figure.kc-exploded .kc-diagram-toolbar { gap: 8px; }
+.kc-exploded-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--teal);
+  background: var(--diagram-bg);
+  color: #0f6e6b;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+.kc-exploded-toggle:hover,
+.kc-exploded-toggle:focus-visible { background: color-mix(in srgb, var(--diagram-bg) 72%, var(--diagram-border)); }
+.kc-exploded-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.kc-exploded-caption {
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  margin: 8px 4px 0;
+  min-height: 1.5em;
+}
+@media (max-width: 700px) {
+  .kc-exploded-toggle { min-height: 44px; padding: 0 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  figure.kc-exploded svg [data-part],
+  figure.kc-exploded svg .kc-x-label { transition: none !important; }
+}
+
 /* === Search results dropdown === */
 .search-wrap { position: relative; }
 .search-results {

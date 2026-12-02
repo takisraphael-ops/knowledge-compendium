@@ -1,4 +1,5 @@
 import { renderPuzzleBlock } from "./puzzle.js";
+import { hasExplodedParts } from "./exploded.js";
 
 export function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
@@ -480,6 +481,7 @@ const DIAGRAM_ATTR = new Set([
   "markerwidth", "markerheight", "refx", "refy", "orient", "clip-path",
   "gradientunits", "offset", "stop-color", "stop-opacity", "href", "xlink:href",
   "tabindex", "data-acr", "data-branch", "data-expand",
+  "data-part", "data-dx", "data-dy",
 ]);
 
 function isSafeDiagramUrl(val) {
@@ -610,7 +612,7 @@ function renderDiagram(raw, caption) {
   const svgs = diagramSvgsFrom(raw);
   const cap = caption ? `<figcaption>${inline(caption)}</figcaption>` : "";
   if (!svgs.length) return cap ? `<p class="kc-diagram-fallback">${inline(caption)}</p>` : "";
-  return diagramFigureHtml(svgs, "", cap);
+  return diagramFigureHtml(svgs, svgs.some(hasExplodedParts) ? "kc-exploded" : "", cap);
 }
 
 /**

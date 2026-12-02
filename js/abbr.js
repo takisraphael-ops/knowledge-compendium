@@ -880,7 +880,7 @@ function wrapSvgAbbrs(root, branch, skip) {
   for (const svg of svgs) {
     const els = [...svg.querySelectorAll("text, tspan")];
     for (const el of els) {
-      if (el.closest("a.kc-abbr, title, desc, defs")) continue;
+      if (el.closest("a.kc-abbr, title, desc, defs, [data-part]")) continue;
       const direct = [...el.childNodes];
       const onlyText = direct.length === 1 && direct[0].nodeType === 3;
       if (onlyText && el.tagName.toLowerCase() === "text") {

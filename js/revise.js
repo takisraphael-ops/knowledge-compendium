@@ -4,6 +4,7 @@
  */
 import { escapeHtml, frameDiagramFigure, initDiagramZoom, renderNotes, sanitizeDiagramSvg } from "./notes.js";
 import { initPuzzles } from "./puzzle.js";
+import { initExploded } from "./exploded.js";
 import { wrapPanelAbbrs } from "./abbr.js";
 import { allocateMockQuestions, collectCards, domainsForVersion, MOCK_EXAMS, SY0_VERSIONS } from "./cards.js";
 import {
@@ -343,6 +344,7 @@ function render() {
   else el.innerHTML = renderHub();
   initDiagramZoom(el);
   initPuzzles(el);
+  initExploded(el);
   if (view === "pbq") {
     wrapPanelAbbrs(el.querySelector(".rev-study-body") || el, "cybersecurity");
   } else if (view === "study") {
