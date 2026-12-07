@@ -3357,6 +3357,8 @@ figure.kc-exploded .kc-diagram-toolbar { gap: 8px; }
   text-align: center;
 }
 .sr-more { border-top: 1px solid var(--line); margin-top: 2px; }
+.sr-alt { margin: 0; padding: 4px 10px 6px; font-size: 12px; color: var(--muted); }
+.sr-alt b { color: var(--ink); font-weight: 600; }
 .sr-mark, .sr-title mark {
   background: color-mix(in srgb, var(--amber) 35%, var(--panel));
   color: var(--ink);

@@ -49,6 +49,7 @@ import {
   nodeIdFromCardId,
   patchSearchNote,
   searchTopics,
+  warmSearchExtras,
 } from "./search.js";
 import {
   addInboxItem,
@@ -70,7 +71,7 @@ import {
   upsertNote,
   writeProgress,
 } from "./progress.js";
-import { buildAbbrIndex, setAbbrIndex, wrapPanelAbbrs, bindAbbrTooltips, setGlossaryOpener } from "./abbr.js";
+import { buildAbbrIndex, setAbbrIndex, wrapPanelAbbrs, bindAbbrTooltips, setGlossaryOpener, resolveAbbr } from "./abbr.js";
 import { createGistSyncController, renderGistSyncSection } from "./gist-sync.js";
 import { wireOfflineStatus } from "./offline.js";
 import { buildGlossary, initGlossary, showGlossary, hideGlossary, isGlossaryVisible, clearGlossarySession, glossaryHash, getGlossaryEntry, glossarySlug } from "./glossary.js";
@@ -482,7 +483,10 @@ function scheduleDeferredBuild() {
   // Let the first frame paint, then do one piece per idle slot.
   deferred.timer = setTimeout(() => later(() => {
     ensureGlossaryBuilt();
-    later(() => ensureSearchBuilt());
+    later(() => {
+      ensureSearchBuilt();
+      later(() => warmSearchExtras(state.searchIndex));
+    });
   }), 0);
 }
 
@@ -1858,6 +1862,7 @@ function runSearch(options = {}) {
       bookmarks: readStoredIds(BOOKMARKS_KEY),
       dueIds: state.dueNodeIds,
       docKeep: state.filter,
+      expandAbbr: searchAbbrExpansions,
     })
     : [];
   state.dropdownHits = results;
@@ -1886,6 +1891,13 @@ function runSearch(options = {}) {
     draw();
   }
   renderSearchDropdown();
+}
+
+/** Spelled-out forms of an acronym query, e.g. "mfa" → "multifactor authentication". */
+function searchAbbrExpansions(raw) {
+  let ex = "";
+  try { ex = resolveAbbr(raw.toUpperCase(), "") || resolveAbbr(raw, ""); } catch { ex = ""; }
+  return ex ? ex.split(" · ").map((t) => t.trim()).filter(Boolean) : [];
 }
 
 function markCurrentHit() {
@@ -1945,7 +1957,7 @@ function renderSearchDropdown() {
         ? `<span class="sr-snip">${escapeHtml(sum.slice(0, 110))}${sum.length > 110 ? "…" : ""}</span>`
         : "";
     const active = i === state.hitCursor;
-    return `<button type="button" class="sr-item${active ? " active" : ""}" role="option" aria-selected="${active ? "true" : "false"}" data-sr-index="${i}" data-sr-id="${escapeHtml(hit.id)}"><span class="sr-top"><span class="sr-title">${highlightTitle(node.title, q)}</span><span class="sr-badges">${mine}${subject}</span></span>${snip}</button>`;
+    return `<button type="button" class="sr-item${active ? " active" : ""}" role="option" aria-selected="${active ? "true" : "false"}" data-sr-index="${i}" data-sr-id="${escapeHtml(hit.id)}"><span class="sr-top"><span class="sr-title">${highlightTitle(node.title, hit.alt || q)}</span><span class="sr-badges">${mine}${subject}</span></span>${snip}</button>`;
   }).join("");
   const more = hits.length > limit
     ? `<div class="sr-more">${hits.length - limit} more${q.length >= 2 ? " — use ‹ / › to step through all matches" : ""}</div>`
@@ -1953,7 +1965,11 @@ function renderSearchDropdown() {
   const empty = rows
     ? ""
     : `<p class="sr-empty">${q.length >= 2 ? "No matches" : state.searchFilter === "all" ? "Type at least 2 letters, or choose a filter." : "Nothing in this filter."}</p>`;
-  box.innerHTML = `<div class="sr-filters" role="group" aria-label="Filter topics">${filters}</div><div class="sr-list" role="listbox" aria-label="Search results">${rows}</div>${empty}${more}`;
+  const alts = q.length >= 2 ? hits.alternatives || [] : [];
+  const altNote = alts.length
+    ? `<p class="sr-alt">${hits.some((h) => !h.alt) ? "Also showing" : "No exact match. Showing"} ${alts.map((a) => `<b>${escapeHtml(a.query)}</b>`).join(", ")}</p>`
+    : "";
+  box.innerHTML = `<div class="sr-filters" role="group" aria-label="Filter topics">${filters}</div>${altNote}<div class="sr-list" role="listbox" aria-label="Search results">${rows}</div>${empty}${more}`;
   const open = document.activeElement === els.search;
   box.hidden = !open;
   els.search?.setAttribute("aria-expanded", open ? "true" : "false");

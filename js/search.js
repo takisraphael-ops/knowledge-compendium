@@ -147,6 +147,7 @@ export function patchSearchNote(searchIndex, id, noteText, updatedAt = 0) {
   rec.hasNote = Boolean(note.trim());
   const at = Number(updatedAt);
   rec.noteUpdatedAt = rec.hasNote && Number.isFinite(at) ? at : 0;
+  if (searchIndex.vocab) addWords(searchIndex.vocab, rec.noteLower, rec.id);
   return searchIndex;
 }
 
@@ -218,6 +219,7 @@ export function searchTopics(searchIndex, {
   bookmarks = null,
   dueIds = null,
   docKeep = null,
+  expandAbbr = null,
 } = {}) {
   const order = searchIndex?.order || [];
   const byId = searchIndex?.byId;
@@ -229,26 +231,69 @@ export function searchTopics(searchIndex, {
   if (!textSearch && active === "all") return [];
   const bookmarkSet = asSet(bookmarks);
   const dueSet = asSet(dueIds);
-  const acronym = textSearch ? isAcronymAwareQuery(raw) : false;
-  const find = textSearch ? makeFinder(q, acronym) : null;
   const orderIndex = new Map(order.map((id, i) => [id, i]));
-  const hits = [];
-
+  const pool = [];
   for (const id of order) {
     if (docKeep && !docKeep.has(id)) continue;
     const rec = byId.get(id);
-    if (!rec || !passesFilter(rec, active, bookmarkSet, dueSet)) continue;
-    if (!textSearch) {
-      hits.push({
-        id,
-        rank: 5,
-        field: "browse",
-        snippet: null,
-        noteMatch: false,
-        noteUpdatedAt: rec.noteUpdatedAt || 0,
-      });
-      continue;
+    if (rec && passesFilter(rec, active, bookmarkSet, dueSet)) pool.push(rec);
+  }
+
+  if (!textSearch) {
+    const hits = pool.map((rec) => ({
+      id: rec.id,
+      rank: 5,
+      field: "browse",
+      snippet: null,
+      noteMatch: false,
+      noteUpdatedAt: rec.noteUpdatedAt || 0,
+    }));
+    if (active === "note") {
+      hits.sort((a, b) => (b.noteUpdatedAt || 0) - (a.noteUpdatedAt || 0) || orderIndex.get(a.id) - orderIndex.get(b.id));
+    } else if (active === "bookmark") {
+      const pos = new Map();
+      let i = 0;
+      for (const id of bookmarkSet) {
+        if (!pos.has(id)) pos.set(id, i++);
+      }
+      hits.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
     }
+    return hits;
+  }
+
+  const byOrder = (a, b) => a.rank - b.rank || orderIndex.get(a.id) - orderIndex.get(b.id);
+  const hits = scoreQuery(pool, raw, isAcronymAwareQuery(raw)).sort(byOrder);
+  // Extra matches never reorder the exact ones: they rank below every exact hit.
+  const alts = alternativeQueries(searchIndex, raw, hits.length, expandAbbr);
+  if (!alts.length) return hits;
+  const seen = new Set(hits.map((hit) => hit.id));
+  const used = [];
+  alts.forEach((alt, i) => {
+    const near = idsContaining(searchIndex, alt.query);
+    if (near && !near.size) return;
+    const extra = scoreQuery(pool.filter((rec) => (!near || near.has(rec.id)) && !seen.has(rec.id)), alt.query, false, true);
+    if (!extra.length) return;
+    used.push(alt);
+    for (const hit of extra.sort(byOrder)) {
+      seen.add(hit.id);
+      // Snippets only for rows the dropdown can show; the rest are just map highlights.
+      const src = hit.snippetSource;
+      delete hit.snippetSource;
+      if (src && hits.length < SNIPPET_ROWS) hit.snippet = snippetAround(src, alt.query);
+      hits.push({ ...hit, rank: 10 + i * 10 + hit.rank, alt: alt.query, via: alt.via });
+    }
+  });
+  hits.alternatives = used;
+  return hits;
+}
+
+const SNIPPET_ROWS = 40;
+
+function scoreQuery(pool, raw, acronym, lazySnippet = false) {
+  const q = raw.toLowerCase();
+  const find = makeFinder(q, acronym);
+  const hits = [];
+  for (const rec of pool) {
     const tRank = titleRank(rec.titleLower, q, find);
     const noteHit = Boolean(rec.noteLower) && find(rec.noteLower) >= 0;
     let bodyText = "";
@@ -265,28 +310,162 @@ export function searchTopics(searchIndex, {
       rank = 3;
       field = "note";
     }
-    let snippet = null;
-    if (noteHit) snippet = snippetAround(rec.note, raw, { acronym });
-    else if (bodyText) snippet = snippetAround(bodyText, raw, { acronym });
-    hits.push({ id, rank, field, snippet, noteMatch: noteHit });
-  }
-
-  if (!textSearch) {
-    if (active === "note") {
-      hits.sort((a, b) => (b.noteUpdatedAt || 0) - (a.noteUpdatedAt || 0) || orderIndex.get(a.id) - orderIndex.get(b.id));
-    } else if (active === "bookmark") {
-      const pos = new Map();
-      let i = 0;
-      for (const id of bookmarkSet) {
-        if (!pos.has(id)) pos.set(id, i++);
-      }
-      hits.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
+    const source = noteHit ? rec.note : bodyText;
+    if (lazySnippet) {
+      hits.push({ id: rec.id, rank, field, snippet: null, noteMatch: noteHit, snippetSource: source });
+      continue;
     }
-    return hits;
+    const snippet = source ? snippetAround(source, raw, { acronym }) : null;
+    hits.push({ id: rec.id, rank, field, snippet, noteMatch: noteHit });
   }
-
-  hits.sort((a, b) => a.rank - b.rank || orderIndex.get(a.id) - orderIndex.get(b.id));
   return hits;
+}
+
+/* ---------- Typo tolerance and acronym expansion ---------- */
+
+/** Below this many exact hits, close spellings are tried too. */
+export const FEW_HITS = 5;
+const MIN_FUZZY_LEN = 4;
+const MAX_ALTS = 2;
+
+function addWords(vocab, lower, id) {
+  for (const w of String(lower || "").split(/[^a-z0-9]+/)) {
+    if (w.length < MIN_FUZZY_LEN - 1 || w.length > 40) continue;
+    const n = vocab.count.get(w);
+    if (n) {
+      vocab.count.set(w, n + 1);
+      const ids = vocab.ids.get(w);
+      if (ids[ids.length - 1] !== id) ids.push(id);
+    } else {
+      vocab.count.set(w, 1);
+      vocab.ids.set(w, [id]);
+      (vocab.byLen[w.length] ||= []).push(w);
+    }
+  }
+}
+
+/**
+ * Every distinct word (3+ letters) in titles, notes and bodies: how often it
+ * appears, which topics use it, and the words bucketed by length. Built once.
+ */
+export function searchVocab(searchIndex) {
+  if (searchIndex.vocab) return searchIndex.vocab;
+  const vocab = { count: new Map(), ids: new Map(), byLen: [] };
+  for (const rec of searchIndex.byId.values()) {
+    addWords(vocab, `${rec.titleLower}\n${rec.noteLower}\n${rec.bodyLower}`, rec.id);
+  }
+  searchIndex.vocab = vocab;
+  return vocab;
+}
+
+/**
+ * Topics that contain every word of `q` (a superset of what scoreQuery accepts
+ * for a whole-word phrase), or null when `q` has no indexable word.
+ */
+function idsContaining(searchIndex, q) {
+  const vocab = searchVocab(searchIndex);
+  const words = q.split(/[^a-z0-9]+/).filter((w) => w.length >= MIN_FUZZY_LEN - 1);
+  if (!words.length) return null;
+  // A word also stands for longer words it starts (certificate → certificates).
+  const topicsFor = (w) => {
+    const ids = new Set(vocab.ids.get(w) || []);
+    for (let len = w.length + 1; len < vocab.byLen.length; len++) {
+      for (const other of vocab.byLen[len] || []) {
+        if (other.startsWith(w)) for (const id of vocab.ids.get(other)) ids.add(id);
+      }
+    }
+    return ids;
+  };
+  const sets = words.map(topicsFor).sort((x, y) => x.size - y.size);
+  let out = sets[0];
+  for (const keep of sets.slice(1)) {
+    if (!out.size) break;
+    out = new Set([...out].filter((id) => keep.has(id)));
+  }
+  return out;
+}
+
+/** Build the typo-tolerance word list ahead of time (called in idle time after unlock). */
+export function warmSearchExtras(searchIndex) {
+  if (searchIndex?.byId) searchVocab(searchIndex);
+}
+
+/** Edits allowed for a word of this length: 1 for 4–6 letters, 2 for 7+. */
+export function fuzzyBudget(len) {
+  return len >= 7 ? 2 : len >= MIN_FUZZY_LEN ? 1 : 0;
+}
+
+/** Damerau-Levenshtein (adjacent swaps count as one edit), giving up once it passes `max`. */
+export function editDistance(a, b, max = 2) {
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > max) return max + 1;
+  let prev2 = null;
+  let prev = new Array(lb + 1);
+  for (let j = 0; j <= lb; j++) prev[j] = j;
+  for (let i = 1; i <= la; i++) {
+    const cur = new Array(lb + 1);
+    cur[0] = i;
+    let rowMin = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= lb; j++) {
+      const cb = b.charCodeAt(j - 1);
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca === cb ? 0 : 1));
+      if (prev2 && i > 1 && j > 1 && ca === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === cb) {
+        v = Math.min(v, prev2[j - 2] + 1);
+      }
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > max) return max + 1;
+    prev2 = prev;
+    prev = cur;
+  }
+  return prev[lb];
+}
+
+/** Known words within the edit budget of `word`, closest then most common first. */
+export function closeWords(vocab, word, limit = MAX_ALTS) {
+  const max = fuzzyBudget(word.length);
+  if (!max) return [];
+  const found = [];
+  for (let len = word.length - max; len <= word.length + max; len++) {
+    for (const w of vocab.byLen[len] || []) {
+      if (w === word) continue;
+      const d = editDistance(word, w, max);
+      if (d <= max) found.push({ w, d, n: vocab.count.get(w) || 0 });
+    }
+  }
+  found.sort((x, y) => x.d - y.d || y.n - x.n || (x.w < y.w ? -1 : 1));
+  // Only the closest spellings: one typo away beats two.
+  const best = found.length ? found[0].d : 0;
+  return found.filter((x) => x.d === best).slice(0, limit).map((x) => x.w);
+}
+
+function alternativeQueries(searchIndex, raw, exactCount, expandAbbr) {
+  const out = [];
+  const q = raw.toLowerCase();
+  const push = (query, via) => {
+    const t = String(query || "").trim().toLowerCase();
+    if (t.length >= 2 && t !== q && !out.some((a) => a.query === t)) out.push({ query: t, via });
+  };
+  // Acronym → its spelled-out form from the abbreviation list, then close spellings.
+  if (exactCount >= FEW_HITS) return out;
+  if (typeof expandAbbr === "function" && /^[A-Za-z0-9][A-Za-z0-9/+&.\-]{1,11}$/.test(raw)) {
+    for (const ex of expandAbbr(raw) || []) push(ex, "abbr");
+  }
+  const words = q.split(/\s+/).filter(Boolean);
+  if (!words.some((w) => w.length >= MIN_FUZZY_LEN && /^[a-z0-9]+$/.test(w))) return out;
+  const vocab = searchVocab(searchIndex);
+  const options = words.map((w) => (
+    w.length >= MIN_FUZZY_LEN && /^[a-z0-9]+$/.test(w) && !vocab.count.has(w) ? closeWords(vocab, w) : []
+  ));
+  if (words.length === 1) {
+    for (const w of options[0]) push(w, "fuzzy");
+  } else if (options.some((o) => o.length)) {
+    push(words.map((w, i) => options[i][0] || w).join(" "), "fuzzy");
+  }
+  return out;
 }
 
 /** Card ids are `q:<nodeId>:<n>`, `t:<nodeId>:<slug>`, or `k:<nodeId>`. */

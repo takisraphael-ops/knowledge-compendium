@@ -75,6 +75,10 @@ import {
   patchSearchNote,
   plainTextForSearch,
   searchTopics,
+  editDistance,
+  closeWords,
+  searchVocab,
+  FEW_HITS,
 } from "../js/search.js";
 import { boxesOverlap, layoutMap, assignSides, assignSidesRight } from "../js/layout.js";
 import { RAIL_COLLAPSED_KEY, applyRailToggle, readRailCollapsed, relatedPages, renderPageRail, railToggleState, writeRailCollapsed } from "../js/rail.js";
@@ -1411,6 +1415,26 @@ const patched = searchTopics(live, { query: "scratchpad" });
 check("patched My note is searchable", patched.length === 1 && patched[0].noteMatch && patched[0].field === "note");
 patchSearchNote(live, "n", "   ", 5);
 check("clearing My note drops it from the note filter", searchTopics(live, { filter: "note" }).length === 0);
+check("edit distance counts a swap as one edit", editDistance("kerbros", "kerberos") === 1 && editDistance("ipsek", "ipsec") === 1 && editDistance("form", "from") === 1 && editDistance("radius", "radius") === 0 && editDistance("abcdef", "uvwxyz", 2) === 3);
+const typo = searchFixture([
+  { id: "kerb", title: "Kerberos", summary: "tickets from the KDC" },
+  { id: "ad", title: "Active Directory", summary: "uses kerberos tickets and LDAP" },
+  { id: "ipsec", title: "IPsec", summary: "tunnel mode" },
+  { id: "rad", title: "RADIUS", summary: "AAA over UDP" },
+  { id: "mfa", title: "Login", summary: "multi-factor authentication adds a second factor" },
+  { id: "mfa2", title: "MFA", summary: "something you have" },
+]);
+check("close words skip short words and keep the closest", closeWords(searchVocab(typo), "kerbros").join() === "kerberos" && closeWords(searchVocab(typo), "kdx").length === 0);
+const kerbHits = searchTopics(typo, { query: "kerbros" });
+check("typo search finds kerberos topics and says what it used", kerbHits.map((h) => h.id).join() === "kerb,ad" && kerbHits.every((h) => h.alt === "kerberos" && h.via === "fuzzy") && kerbHits.alternatives[0].query === "kerberos");
+check("typo search fixes ipsek and radus", searchTopics(typo, { query: "ipsek" })[0]?.id === "ipsec" && searchTopics(typo, { query: "radus" })[0]?.id === "rad");
+check("typo search highlights the corrected word in the snippet", kerbHits[1].snippet?.match.toLowerCase() === "kerberos");
+const exactFirst = searchTopics(typo, { query: "kerberos" });
+check("exact hits keep their order and get no extras", exactFirst.map((h) => h.id).join() === "kerb,ad" && !exactFirst.alternatives && exactFirst.every((h) => !h.alt));
+const mfaHits = searchTopics(typo, { query: "mfa", expandAbbr: (q) => (q.toLowerCase() === "mfa" ? ["Multi-Factor Authentication"] : []) });
+check("acronym expansion adds topics after the exact ones", mfaHits.map((h) => h.id).join() === "mfa2,mfa" && !mfaHits[0].alt && mfaHits[1].via === "abbr" && mfaHits[1].rank > mfaHits[0].rank);
+const many = searchFixture(Array.from({ length: FEW_HITS }, (_, i) => ({ id: `k${i}`, title: `kerbro note ${i}`, summary: "" })).concat([{ id: "real", title: "Kerberos", summary: "" }]));
+check("no fuzzy extras once there are enough exact hits", searchTopics(many, { query: "kerbro" }).every((h) => !h.alt));
 const filt = searchFixture([
   { id: "a", title: "Alpha", summary: "one" },
   { id: "b", title: "Beta", summary: "two" },
