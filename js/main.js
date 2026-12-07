@@ -4170,6 +4170,14 @@ function wireChrome() {
       hideSearchDropdown();
     }
   });
+  $("util-export-progress")?.addEventListener("click", () => {
+    closeUtilMenu();
+    exportStudyProgress({ plain: false });
+  });
+  $("util-import-progress")?.addEventListener("click", () => {
+    closeUtilMenu();
+    promptImportProgress();
+  });
   els.lockBtn.addEventListener("click", lock);
   document.addEventListener("keydown", (e) => {
     if (focusSearchFromShortcut(e)) return;
