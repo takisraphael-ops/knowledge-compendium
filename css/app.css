@@ -2160,6 +2160,16 @@ button.rail-term {
   .node { transition: none; animation: none; }
   #panel { transition: none; }
 }
+/* Everything else: no smooth scrolling, and animations and transitions finish at once. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 .full-notes {
   margin: 8px 0 16px;
@@ -4505,6 +4515,11 @@ li.is-wrong > .kc-puzzle-mark { color: var(--danger); }
 }
 @media print {
   .kc-puzzle-actions, .kc-puzzle-help { display: none !important; }
+  /* A printed topic keeps its title and breadcrumb, not the on-screen controls. */
+  .panel-back, .panel-revise, .panel-tools, .panel-study-actions, .panel-star, .panel-more-btn, .panel-more-menu,
+  .jump-bar, .readiness-pill, .page-rail, .page-rail-wrap, .depth-btn, .map-controls,
+  .offline-status, .util-cluster { display: none !important; }
+  .panel-bar .crumbs { margin: 0; }
 }
 /* Beat `.notes ol` list indents inside a puzzle. */
 figure.kc-puzzle ol.kc-puzzle-slotlist { margin: 0; padding: 0; }

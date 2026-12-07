@@ -2292,6 +2292,15 @@ check(
     worker.includes("./icon-maskable.svg")
   );
 }
+check(
+  "a printed topic drops the on-screen controls (back, revise, star, menu, jump bar, rail) and keeps title and breadcrumb",
+  (await readFile(join(root, "css/app.css"), "utf8")).includes(".panel-back, .panel-revise, .panel-tools, .panel-study-actions, .panel-star")
+);
+check(
+  "reduced motion switches off all animations, transitions and smooth scrolling",
+  (await readFile(join(root, "css/app.css"), "utf8")).includes("animation-duration: 0.01ms !important;") &&
+  (await readFile(join(root, "css/app.css"), "utf8")).includes("html { scroll-behavior: auto !important; }")
+);
 const css = await readFile(join(root, "css/app.css"), "utf8");
 check(
   "side rail is hidden by default and only enabled at a 1280px-wide viewport when the pane has spare space",
