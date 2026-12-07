@@ -23,14 +23,26 @@ export function isAcronymAwareQuery(raw) {
   return false;
 }
 
+function isWordCode(c) {
+  return (c >= 48 && c <= 57) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90);
+}
+
+/**
+ * Callers pass lowercased text and a lowercased query. Acronym queries match
+ * only as a whole token (same rule as the old regex, but found with indexOf,
+ * which is several times faster on long bodies).
+ */
 function makeFinder(q, acronym) {
   if (!acronym) return (hay) => (hay ? hay.indexOf(q) : -1);
-  const re = new RegExp("(?:^|[^a-z0-9])" + escapeReg(q) + "(?![a-z0-9])", "i");
+  const len = q.length;
   return (hay) => {
     if (!hay) return -1;
-    const m = re.exec(hay);
-    if (!m) return -1;
-    return m.index + (m[0].length - q.length);
+    let at = hay.indexOf(q);
+    while (at >= 0) {
+      if ((at === 0 || !isWordCode(hay.charCodeAt(at - 1))) && !isWordCode(hay.charCodeAt(at + len))) return at;
+      at = hay.indexOf(q, at + 1);
+    }
+    return -1;
   };
 }
 
@@ -76,9 +88,20 @@ function diagramPlain(block) {
   return first.replace(/^:::diagram\b[ \t]*/, "").trim();
 }
 
+/**
+ * Drop link targets so a source line like `[NIST SP 800-63](https://…)` is
+ * indexed by its title only. URLs typed as plain text (e.g. "https://
+ * padlock") are content and stay.
+ */
+export function stripLinkTargets(text) {
+  return String(text ?? "")
+    .replace(/\]\(\s*<?(?:[a-z][a-z0-9+.-]*:|#|\/|\.)[^)\s]*>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/gi, "]")
+    .replace(/<(?:https?|mailto):[^>\s]+>/gi, "");
+}
+
 function addPart(parts, text) {
   const raw = typeof text === "string" ? text : String(text ?? "");
-  const s = plainTextForSearch(raw);
+  const s = plainTextForSearch(stripLinkTargets(raw));
   if (!s.trim()) return;
   parts.push({ text: s, lower: s.toLowerCase() });
 }

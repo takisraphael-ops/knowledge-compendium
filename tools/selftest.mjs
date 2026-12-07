@@ -77,6 +77,7 @@ import {
   patchSearchNote,
   plainTextForSearch,
   searchTopics,
+  stripLinkTargets,
   editDistance,
   closeWords,
   searchVocab,
@@ -1466,6 +1467,11 @@ const wkMock = { domains: [{ objectives: [
   { id: "1.4", started: true, readiness: 90, tier: "ready", domainWeight: 12, mockCorrect: 2, mockTotal: 2 },
 ] }] };
 check("weakest objectives use per-topic mock misses", weakestObjectives(wkMock, 5).map((o) => o.id).join() === "1.2,1.3,1.1");
+check("link targets are dropped but titles and typed URLs stay", stripLinkTargets("See also: [Excitotoxicity](https://x.io/kc/#bio16), [Re](#c7)") === "See also: [Excitotoxicity], [Re]" && stripLinkTargets("Secure Web: https:// padlock") === "Secure Web: https:// padlock");
+const linky = searchFixture([{ id: "l", title: "Cells", summary: "", expanded: "**Sources:** [NIST SP 800-63](https://pages.nist.gov/800-63-3/)" }]);
+check("search ignores URL text in links but finds the link title", searchTopics(linky, { query: "pages.nist" }).length === 0 && searchTopics(linky, { query: "sp 800-63" }).length === 1);
+const tokens = searchFixture([{ id: "a", title: "Ports", summary: "the IP layer; zip files; ip." }, { id: "b", title: "Zip", summary: "ziplock" }]);
+check("acronym search still matches whole tokens only", searchTopics(tokens, { query: "IP" }).map((h) => h.id).join() === "a" && searchTopics(tokens, { query: "IP" })[0].snippet.match === "IP");
 const filt = searchFixture([
   { id: "a", title: "Alpha", summary: "one" },
   { id: "b", title: "Beta", summary: "two" },
