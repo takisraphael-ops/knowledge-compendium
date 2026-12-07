@@ -2252,6 +2252,12 @@ check(
   worker.includes("cache.put(key, copy)") &&
   (await readFile(join(root, "js/offline.js"), "utf8")).includes("onlyMissing: nav.onLine === false")
 );
+check(
+  "accessibility: gate and map are main landmarks, search is a combobox, tables get unique labels",
+  page.includes('<div id="gate" role="main">') && page.includes('<div id="stage" role="main">') &&
+  page.includes('type="search" role="combobox"') &&
+  (await readFile(join(root, "js/main.js"), "utf8")).includes("function tableName(wrap, n)")
+);
 const css = await readFile(join(root, "css/app.css"), "utf8");
 check(
   "side rail is hidden by default and only enabled at a 1280px-wide viewport when the pane has spare space",

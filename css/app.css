@@ -48,7 +48,7 @@
   --panel-elevated: #ffffff;
   --ink: #1c2430;
   --ink-soft: #3d4a63;
-  --muted: #5e6872;
+  --muted: #535c66;
   --line: #e3ddd2;
   --line-strong: #d4cdc2;
   --teal: #0f6e6b;
@@ -720,7 +720,7 @@ header {
 }
 .node .badge {
   margin-left: auto;
-  background: var(--c);
+  background: color-mix(in srgb, var(--c) 72%, #000);
   color: white;
   border-radius: 999px;
   font-size: 11px;

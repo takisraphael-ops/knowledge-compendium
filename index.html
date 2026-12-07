@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <div id="gate">
+  <div id="gate" role="main">
     <form id="gate-form" class="gate-card" autocomplete="off">
       <div class="mark" aria-hidden="true"></div>
       <h1>Knowledge Compendium</h1>
@@ -53,7 +53,7 @@
             <button type="button" id="view-outline" aria-pressed="false">Outline</button>
           </div>
           <div class="search-wrap">
-            <input id="search" type="search" placeholder="Search" aria-label="Search topics and notes" aria-keyshortcuts="Meta+K Control+K" aria-controls="search-results" aria-autocomplete="list" aria-expanded="false" autocomplete="off">
+            <input id="search" type="search" role="combobox" placeholder="Search" aria-label="Search topics and notes" aria-keyshortcuts="Meta+K Control+K" aria-controls="search-results" aria-autocomplete="list" aria-expanded="false" autocomplete="off">
             <span class="search-kbd" aria-hidden="true">
               <kbd id="search-kbd-chord" class="search-kbd-chord">⌘K</kbd>
               <kbd>/</kbd>
@@ -97,7 +97,7 @@
       <div id="edits-menu" class="menu" hidden></div>
       <input id="progress-import-file" type="file" accept="application/json,.json" hidden>
     </header>
-    <div id="stage">
+    <div id="stage" role="main">
       <div id="viewport">
         <div id="world">
           <svg id="edges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>

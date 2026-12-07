@@ -4392,15 +4392,23 @@ window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",
 
 // Scrollable tables: only a table wider than its column becomes a keyboard
 // tab stop, so it can be scrolled with the arrow keys.
+function tableName(wrap, n) {
+  const head = [...wrap.querySelectorAll("thead th")].map((c) => c.textContent.trim()).filter(Boolean).slice(0, 3);
+  return head.length ? `Table ${n}: ${head.join(", ")}` : `Table ${n}`;
+}
 function markScrollableTables() {
+  const counts = new Map();
   for (const wrap of document.querySelectorAll(".table-wrap, .rev-table-wrap")) {
+    const scope = wrap.closest("#panel, #revise, #glossary, #inbox, #modal") || document.body;
+    const n = (counts.get(scope) || 0) + 1;
+    counts.set(scope, n);
     const scrolls = wrap.scrollWidth > wrap.clientWidth + 2;
+    const label = tableName(wrap, n) + (scrolls ? ", scrolls sideways" : "");
+    if (wrap.getAttribute("aria-label") !== label) wrap.setAttribute("aria-label", label);
     if (scrolls) {
       if (wrap.getAttribute("tabindex") !== "0") wrap.setAttribute("tabindex", "0");
-      if (wrap.getAttribute("aria-label") !== "Table, scrolls sideways") wrap.setAttribute("aria-label", "Table, scrolls sideways");
     } else if (wrap.hasAttribute("tabindex")) {
       wrap.removeAttribute("tabindex");
-      wrap.setAttribute("aria-label", "Table");
     }
   }
 }
