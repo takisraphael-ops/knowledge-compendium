@@ -593,7 +593,7 @@ function formatPct(n) {
 function table(title, rows, grouped = false) {
   if (!rows.length) return "";
   return `<h3 class="rev-sub">${escapeHtml(title)}</h3>
-    <div class="rev-table-wrap">
+    <div class="rev-table-wrap" role="region" aria-label="Table">
       <table class="rev-table">
         <thead>
           <tr>
@@ -1388,7 +1388,7 @@ function renderMockSummary() {
           <div><dt>Flagged</dt><dd>${score.flagged}</dd></div>
         </dl>
         <h3 class="rev-sub">By domain</h3>
-        <div class="rev-table-wrap">
+        <div class="rev-table-wrap" role="region" aria-label="Table">
           <table class="rev-table">
             <thead>
               <tr><th>Domain</th><th>Correct</th><th>Questions</th><th>Score</th></tr>

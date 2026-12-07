@@ -89,7 +89,7 @@ function renderTable(rows) {
   const cells = (row, tag) => pad(row, cols).map((c) => `<${tag}>${inline(c)}</${tag}>`).join("");
   const headHtml = head ? `<thead><tr>${cells(head, "th")}</tr></thead>` : "";
   const bodyHtml = `<tbody>${body.map((r) => `<tr>${cells(r, "td")}</tr>`).join("")}</tbody>`;
-  return `<div class="table-wrap"><table>${headHtml}${bodyHtml}</table></div>`;
+  return `<div class="table-wrap" role="region" aria-label="Table"><table>${headHtml}${bodyHtml}</table></div>`;
 }
 
 

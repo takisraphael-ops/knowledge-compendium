@@ -1567,9 +1567,10 @@ h1 .added-badge { font-weight: 700; }
 }
 .table-wrap { display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; margin: 0 0 0.9em; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .notes table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 0.92rem; line-height: 1.45; }
-.table-wrap > table { width: max-content; min-width: 100%; max-width: none; }
-.notes th, .notes td { border: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; overflow-wrap: anywhere; word-break: break-word; }
+.table-wrap > table { width: 100%; min-width: 100%; max-width: none; }
+.notes th, .notes td { border: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; min-width: 5.5em; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 .notes tr:last-child td { border-bottom: 0; }
+.table-wrap:focus-visible, .rev-table-wrap:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .notes th { background: var(--surface); font-weight: 700; color: var(--ink); }
 .notes tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--ink) 4%, var(--panel)); }
 .subhead { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
@@ -2208,7 +2209,7 @@ mark.own-passage, .own-passage-block {
   -webkit-overflow-scrolling: touch;
 }
 .notes .table-wrap > table, .your-notes .table-wrap > table, .expanded-block .table-wrap > table, .full-notes .table-wrap > table {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   max-width: none;
 }

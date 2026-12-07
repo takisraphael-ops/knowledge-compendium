@@ -4390,6 +4390,30 @@ window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",
   applyTheme(e.matches ? "dark" : "light");
 });
 
+// Scrollable tables: only a table wider than its column becomes a keyboard
+// tab stop, so it can be scrolled with the arrow keys.
+function markScrollableTables() {
+  for (const wrap of document.querySelectorAll(".table-wrap, .rev-table-wrap")) {
+    const scrolls = wrap.scrollWidth > wrap.clientWidth + 2;
+    if (scrolls) {
+      if (wrap.getAttribute("tabindex") !== "0") wrap.setAttribute("tabindex", "0");
+      if (wrap.getAttribute("aria-label") !== "Table, scrolls sideways") wrap.setAttribute("aria-label", "Table, scrolls sideways");
+    } else if (wrap.hasAttribute("tabindex")) {
+      wrap.removeAttribute("tabindex");
+      wrap.setAttribute("aria-label", "Table");
+    }
+  }
+}
+let tableMarkTimer = 0;
+function scheduleTableMark() {
+  clearTimeout(tableMarkTimer);
+  tableMarkTimer = setTimeout(markScrollableTables, 150);
+}
+if (typeof MutationObserver === "function") {
+  new MutationObserver(scheduleTableMark).observe(document.body, { childList: true, subtree: true });
+}
+window.addEventListener("resize", scheduleTableMark);
+
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
