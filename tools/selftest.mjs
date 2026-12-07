@@ -129,7 +129,7 @@ const html = renderNotes(
   "Intro line\n@@ Oven log\n### Heat\n- steam the pot\n1. Wait\n2.✓ Bake\n| Stage | Time |\n| --- | --- |\n| Hot | 20 |\n@@ Tide book\nRising water."
 );
 check("source block", html.includes('class="src-block"') && html.includes("Oven log") && html.includes("Tide book"));
-check("heading bullet table", html.includes("<h3>") && html.includes("<ul>") && html.includes("<ol>") && html.includes("<th>Stage</th>"));
+check("heading bullet table", html.includes(`<h2 class="nh nh-3">`) && html.includes("<ul>") && html.includes("<ol>") && html.includes("<th>Stage</th>"));
 check("escapes html", !renderNotes("<script>").includes("<script>"));
 check("code url not autolinked", renderNotes("See `https://api.example.com/v1`").includes("<code>https://api.example.com/v1</code>"));
 

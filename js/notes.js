@@ -737,8 +737,10 @@ function renderBlocks(lines, opts = {}) {
         i = next;
         continue;
       }
-      const tag = heading[1].length >= 4 ? "h4" : "h3";
-      html.push(`<${tag}>${inline(heading[2])}</${tag}>`);
+      // h2/h3 under the page h1 (no skipped level); classes keep the old h3/h4 look.
+      const deep = heading[1].length >= 4;
+      const tag = deep ? "h3" : "h2";
+      html.push(`<${tag} class="nh ${deep ? "nh-4" : "nh-3"}">${inline(heading[2])}</${tag}>`);
       i++;
       continue;
     }
@@ -1034,8 +1036,10 @@ function renderBlocksHighlighted(lines, marks) {
         i = next;
         continue;
       }
-      const tag = heading[1].length >= 4 ? "h4" : "h3";
-      html.push(`<${tag}>${inline(heading[2])}</${tag}>`);
+      // h2/h3 under the page h1 (no skipped level); classes keep the old h3/h4 look.
+      const deep = heading[1].length >= 4;
+      const tag = deep ? "h3" : "h2";
+      html.push(`<${tag} class="nh ${deep ? "nh-4" : "nh-3"}">${inline(heading[2])}</${tag}>`);
       i++;
       continue;
     }
