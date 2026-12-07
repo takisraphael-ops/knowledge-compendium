@@ -781,10 +781,37 @@ body.overview-mode .map-controls.left { display: none; }
 .node.selected { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--c); }
 .node.match { background: color-mix(in srgb, var(--amber) 35%, var(--panel)); color: var(--ink); }
 .node.current { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--amber); }
-.node.dim { opacity: 0.45; }
-.node.path-dim { opacity: 0.3; }
+/* Faded nodes are dimmed by mixing their colours towards the map paper (the
+   same result as opacity 0.45 / 0.3 over the paper), so the count badge can
+   keep readable text. The root and overview cards keep plain opacity. */
+.node.dim { --fade: 45%; }
+.node.path-dim { --fade: 30%; }
+.node.root.dim, .node.overview-subject.dim { opacity: 0.45; }
+.node.root.path-dim, .node.overview-subject.path-dim { opacity: 0.3; }
+.node.dim:not(.root):not(.overview-subject),
+.node.path-dim:not(.root):not(.overview-subject):not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--c) 9%, var(--panel)) var(--fade), var(--paper));
+  border-color: color-mix(in srgb, color-mix(in srgb, var(--c) 55%, var(--panel)) var(--fade), var(--paper));
+  color: color-mix(in srgb, var(--ink) var(--fade), var(--paper));
+  box-shadow: none;
+}
+.node.dim:not(.root):not(.overview-subject) .dot,
+.node.path-dim:not(.root):not(.overview-subject):not(:hover):not(:focus-visible) .dot {
+  background: color-mix(in srgb, var(--c) var(--fade), var(--paper));
+}
+.node.dim:not(.root):not(.overview-subject) .label::after,
+.node.path-dim:not(.root):not(.overview-subject):not(:hover):not(:focus-visible) .label::after {
+  color: color-mix(in srgb, var(--c) var(--fade), var(--paper));
+}
+.node.dim:not(.root):not(.overview-subject) .badge,
+.node.path-dim:not(.root):not(.overview-subject):not(:hover):not(:focus-visible) .badge {
+  background: color-mix(in srgb, var(--c) 14%, var(--paper));
+  color: var(--muted);
+}
 .node.path-dim:hover,
-.node.path-dim:focus-visible { opacity: 1; z-index: 2; }
+.node.path-dim:focus-visible { z-index: 2; }
+.node.root.path-dim:hover, .node.root.path-dim:focus-visible,
+.node.overview-subject.path-dim:hover, .node.overview-subject.path-dim:focus-visible { opacity: 1; }
 .node.edited .label::after { content: " ·"; color: var(--c); }
 .node mark, .ol-title mark { background: color-mix(in srgb, var(--amber) 35%, var(--panel)); color: var(--ink); border-radius: 3px; padding: 0 1px; }
 
@@ -3473,6 +3500,10 @@ figure.kc-exploded .kc-diagram-toolbar { gap: 8px; }
 }
 .rev-ver input { position: absolute; opacity: 0; pointer-events: none; }
 .rev-ver:has(input:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }
+/* Browsers without :has() (Firefox before 121): ring the visible text instead. */
+@supports not selector(:has(*)) {
+  .rev-ver input:focus-visible + span { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
+}
 .rev-ver.on {
   background: rgba(15, 110, 107, 0.14);
   border-color: var(--teal);

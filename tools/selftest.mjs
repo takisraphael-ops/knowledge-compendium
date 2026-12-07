@@ -2272,6 +2272,15 @@ check(
     mainSrc.includes("cancelDeferredBuild();\n  deferred.glossary = false;")
   );
 }
+{
+  const cssSrc = await readFile(join(root, "css/app.css"), "utf8");
+  check(
+    "faded map nodes are dimmed by colour, not opacity, and the exam-version ring has a no-:has() fallback",
+    cssSrc.includes(".node.dim { --fade: 45%; }") && cssSrc.includes(".node.path-dim { --fade: 30%; }") &&
+    !cssSrc.includes(".node.dim { opacity: 0.45; }") &&
+    cssSrc.includes("@supports not selector(:has(*))") && cssSrc.includes(".rev-ver input:focus-visible + span")
+  );
+}
 const css = await readFile(join(root, "css/app.css"), "utf8");
 check(
   "side rail is hidden by default and only enabled at a 1280px-wide viewport when the pane has spare space",
