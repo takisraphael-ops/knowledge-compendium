@@ -2258,6 +2258,10 @@ check(
   page.includes('type="search" role="combobox"') &&
   (await readFile(join(root, "js/main.js"), "utf8")).includes("function tableName(wrap, n)")
 );
+check(
+  "the hidden exam-version radios show a focus ring on their label for keyboard users",
+  (await readFile(join(root, "css/app.css"), "utf8")).includes(".rev-ver:has(input:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }")
+);
 const css = await readFile(join(root, "css/app.css"), "utf8");
 check(
   "side rail is hidden by default and only enabled at a 1280px-wide viewport when the pane has spare space",
