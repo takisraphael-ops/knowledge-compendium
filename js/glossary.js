@@ -40,6 +40,11 @@ export function getGlossaryEntry(slug) {
   return catalog.bySlug.get(glossarySlug(slug)) || null;
 }
 
+// One collator each, built once. Same ordering as String#localeCompare with
+// these options, without building a collator on every comparison.
+const PLAIN_ORDER = new Intl.Collator().compare;
+const TITLE_ORDER = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+
 function norm(s) {
   return String(s || "").replace(/\s+/g, " ").trim();
 }
@@ -588,9 +593,9 @@ export function buildGlossary(nodeIndex, ctx = {}) {
   for (const e of catalog.entries) {
     e.also = (e.also || []).filter((a) => aliasBelongs(e, a)).slice(0, 6);
     e.senses = mergeSenses(e.senses);
-    e.senses.sort((a, b) => (a.branchTitle || a.branch).localeCompare(b.branchTitle || b.branch) || (a.expand || "").localeCompare(b.expand || ""));
+    e.senses.sort((a, b) => PLAIN_ORDER((a.branchTitle || a.branch), (b.branchTitle || b.branch)) || PLAIN_ORDER((a.expand || ""), (b.expand || "")));
   }
-  catalog.entries.sort((a, b) => a.letter.localeCompare(b.letter) || a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }));
+  catalog.entries.sort((a, b) => PLAIN_ORDER(a.letter, b.letter) || TITLE_ORDER(a.title, b.title));
   catalog.size = catalog.entries.length;
   return { size: catalog.size };
 }
