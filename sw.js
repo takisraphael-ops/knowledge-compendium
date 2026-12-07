@@ -1,9 +1,10 @@
-const CACHE = "kc-app-v22";
+const CACHE = "kc-app-v23";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.svg",
+  "./icon-maskable.svg",
   "./css/app.css",
   "./assets/fonts/inter-latin.woff2",
   "./assets/fonts/newsreader-latin.woff2",
