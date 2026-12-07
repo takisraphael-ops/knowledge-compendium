@@ -2204,7 +2204,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v22"') &&
+  worker.includes('const CACHE = "kc-app-v23"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/exploded.js") &&
   worker.includes("./js/rail.js") &&
@@ -2279,6 +2279,17 @@ check(
     cssSrc.includes(".node.dim { --fade: 45%; }") && cssSrc.includes(".node.path-dim { --fade: 30%; }") &&
     !cssSrc.includes(".node.dim { opacity: 0.45; }") &&
     cssSrc.includes("@supports not selector(:has(*))") && cssSrc.includes(".rev-ver input:focus-visible + span")
+  );
+}
+{
+  const man = JSON.parse(await readFile(join(root, "manifest.webmanifest"), "utf8"));
+  check(
+    "install metadata: a plain icon and a separate maskable icon, light and dark theme colours, fonts preloaded, and the icons are precached",
+    man.icons.some((i) => i.src === "icon.svg" && i.purpose === "any") &&
+    man.icons.some((i) => i.src === "icon-maskable.svg" && i.purpose === "maskable") &&
+    !man.icons.some((i) => /maskable/.test(i.purpose) && /any/.test(i.purpose)) &&
+    page.includes('media="(prefers-color-scheme: dark)"') && page.includes('rel="preload" href="assets/fonts/inter-latin.woff2"') &&
+    worker.includes("./icon-maskable.svg")
   );
 }
 const css = await readFile(join(root, "css/app.css"), "utf8");

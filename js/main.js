@@ -4422,8 +4422,9 @@ function applyTheme(mode) {
     els.themeBtn.textContent = dark ? "Light" : "Dark";
     els.themeBtn.setAttribute("aria-pressed", String(dark));
   }
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", dark ? "#14191f" : "#f3f1ec");
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.setAttribute("content", dark ? "#14191f" : "#f3f1ec");
+  }
 }
 applyTheme(preferredTheme());
 paintSearchHint();
