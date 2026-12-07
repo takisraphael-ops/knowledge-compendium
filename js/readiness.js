@@ -256,8 +256,17 @@ export function scoreLens(lens, { cards = [], records = {}, mockHistory = [], pb
     };
   });
 
+  const topicStats = mockTopicTotals(mockHistory, lensExamVersion(lens));
   for (const domain of domains) {
     for (const objective of domain.objectives) {
+      let mc = 0;
+      let mt = 0;
+      for (const id of objective.nodeIds) {
+        const row = topicStats.get(id);
+        if (row) { mc += row.correct; mt += row.total; }
+      }
+      objective.mockCorrect = mc;
+      objective.mockTotal = mt;
       objective.domainId = domain.id;
       objective.domainWeight = domain.weight;
       objective.domainReadiness = domain.readiness;
@@ -291,15 +300,40 @@ export function scoreLens(lens, { cards = [], records = {}, mockHistory = [], pb
   };
 }
 
+/** Per-topic mock totals for one exam version, from attempts that recorded topics. */
+export function mockTopicTotals(history, examVersion) {
+  const out = new Map();
+  for (const attempt of Array.isArray(history) ? history : []) {
+    if (!attempt || (examVersion && attempt.examVersion !== examVersion)) continue;
+    for (const row of attempt.topics || []) {
+      const total = Number(row?.total) || 0;
+      if (!row?.id || total <= 0) continue;
+      const acc = out.get(row.id) || { correct: 0, total: 0 };
+      acc.correct += Math.min(total, Number(row.correct) || 0);
+      acc.total += total;
+      out.set(row.id, acc);
+    }
+  }
+  return out;
+}
+
+/** Weak-spot score: card readiness, averaged with mock accuracy when mocks recorded these topics. */
+export function weakScore(objective) {
+  const mockPct = objective?.mockTotal ? (100 * objective.mockCorrect) / objective.mockTotal : null;
+  if (mockPct == null) return objective?.readiness ?? null;
+  if (!objective.started || objective.readiness == null) return mockPct;
+  return (objective.readiness + mockPct) / 2;
+}
+
 /**
- * The objectives most worth another look: started, not yet ready, lowest
- * readiness first (heavier domains first on a tie). Unstarted ones are left
- * out; the domain cards already show those.
+ * The objectives most worth another look, worst first: started and not yet
+ * ready, or missed in a mock. Per-topic mock misses count when recorded.
+ * Heavier domains come first on a tie. Unstarted, never-mocked ones are left out.
  */
 export function weakestObjectives(report, limit = 5) {
   const rows = (report?.domains || []).flatMap((domain) => domain.objectives || [])
-    .filter((o) => o.started && o.readiness != null && o.tier !== "ready");
-  rows.sort((a, b) => a.readiness - b.readiness || impactOf(b) - impactOf(a) || String(a.id).localeCompare(String(b.id)));
+    .filter((o) => (o.started && o.readiness != null && o.tier !== "ready") || (o.mockTotal && o.mockCorrect < o.mockTotal));
+  rows.sort((a, b) => weakScore(a) - weakScore(b) || impactOf(b) - impactOf(a) || String(a.id).localeCompare(String(b.id)));
   return rows.slice(0, Math.max(0, Math.floor(Number(limit) || 0)));
 }
 

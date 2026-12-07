@@ -1484,6 +1484,20 @@ function finishMock(reason) {
   if (hooks.els.revise) hooks.els.revise.scrollTop = 0;
 }
 
+/** Per-topic results for this mock: each question's source topic (card nodeId). */
+function mockTopicStats() {
+  const byId = new Map();
+  for (const item of mock?.items || []) {
+    const id = item.card?.nodeId;
+    if (!id) continue;
+    const row = byId.get(id) || { id, correct: 0, total: 0 };
+    row.total += 1;
+    if (item.grade === "got") row.correct += 1;
+    byId.set(id, row);
+  }
+  return [...byId.values()];
+}
+
 function mockDomainStats() {
   return (mock?.alloc || []).map((row) => {
     const group = (mock.items || []).filter((item) => item.domainId === row.id);
@@ -1514,13 +1528,14 @@ function ensureMockSaved() {
     passed: score.pct >= PASS_PCT,
     durationSec: Math.max(0, Math.round((mock.finishedAt - (mock.startedAt || mock.finishedAt)) / 1000)),
     domains: mockDomainStats(),
+    topics: mockTopicStats(),
   };
   if (!attempt.total) {
     mock.saved = true;
     return;
   }
   try {
-    saveMockHistory(appendMockAttempt(loadMockHistory(), attempt));
+    saveMockHistory(appendMockAttempt(loadMockHistory(safeStorage()), attempt), safeStorage());
   } catch {
     return;
   }
@@ -1529,7 +1544,7 @@ function ensureMockSaved() {
 }
 
 function renderMockHistory(ver) {
-  const summary = historySummary(loadMockHistory(), ver);
+  const summary = historySummary(loadMockHistory(safeStorage()), ver);
   if (!summary) return "";
   const code = (SY0_VERSIONS[ver] || SY0_VERSIONS["801"]).code;
   const shown = historyExpanded ? summary.attempts : summary.attempts.slice(0, 6);
@@ -1635,7 +1650,7 @@ function startDrill(domainId, examVersion) {
 function clearMockHistory() {
   const ok = window.confirm("Clear all mock exam history on this device? This cannot be undone.");
   if (!ok) return;
-  saveMockHistory([]);
+  saveMockHistory([], safeStorage());
   historyExpanded = false;
   hooks.onStudyDataChanged?.();
   if (view !== "hub") view = "hub";
@@ -2162,7 +2177,7 @@ function currentReadiness() {
   const report = scoreLens(lens, {
     cards,
     records: store.cards || {},
-    mockHistory: loadMockHistory(),
+    mockHistory: loadMockHistory(safeStorage()),
     pbqProgress: loadPbqProgress(safeStorage()),
   });
   return { lens, cards, report };
@@ -2270,10 +2285,11 @@ function renderReadinessReport(model) {
 
 function renderWeakestObjectives(report) {
   const weak = weakestObjectives(report, 5);
+  const mockBit = (o) => (o.mockTotal ? `missed ${o.mockTotal - o.mockCorrect} of ${o.mockTotal} in mocks` : "");
   if (!weak.length) return "";
   const rows = weak.map((o) => {
-    const bits = [`${o.lapsed} lapsed`, `${o.due} due`, `${o.unseen} unseen`].filter((b) => !b.startsWith("0 "));
-    return `<li><button type="button" class="ready-weak-row tier-${o.tier}" data-act="ready-obj" data-id="${escapeHtml(o.id)}"><span class="ready-tile-id">${escapeHtml(o.id)}</span> <span class="ready-weak-title">${escapeHtml(o.title)}</span> <strong>${readyPct(o.readiness)}</strong>${bits.length ? ` <span class="rev-fine">${escapeHtml(bits.join(" · "))}</span>` : ""}</button></li>`;
+    const bits = [mockBit(o), `${o.lapsed} lapsed`, `${o.due} due`, `${o.unseen} unseen`].filter((b) => b && !b.startsWith("0 "));
+    return `<li><button type="button" class="ready-weak-row tier-${o.tier}" data-act="ready-obj" data-id="${escapeHtml(o.id)}"><span class="ready-tile-id">${escapeHtml(o.id)}</span> <span class="ready-weak-title">${escapeHtml(o.title)}</span> <strong>${o.readiness == null ? "—" : readyPct(o.readiness)}</strong>${bits.length ? ` <span class="rev-fine">${escapeHtml(bits.join(" · "))}</span>` : ""}</button></li>`;
   }).join("");
   return `<section class="ready-weaklist" aria-label="Weakest objectives">
     <h3 class="rev-sub">Weakest objectives</h3>
@@ -2443,6 +2459,7 @@ function startWeakSpotDrill(onlyIds = null) {
     cards: model.cards,
     records: store.cards || {},
     limit: DRILL_LIMIT,
+    includeMature: Boolean(onlyIds),
   });
   if (!picked.length) {
     hooks.toast?.("Nothing weak is waiting in this lens.");

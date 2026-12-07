@@ -68,6 +68,8 @@ import {
   weakestDomain,
   weakestDomainFromHistory,
   writeProgress,
+  sanitizeAttempt,
+  sanitizeHistory,
 } from "../js/progress.js";
 import {
   createSearchIndex,
@@ -117,6 +119,7 @@ import {
   selectLens,
   tierFor,
   weakestObjectives,
+  mockTopicTotals,
 } from "../js/readiness.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -1448,6 +1451,21 @@ const wkReport = { domains: [
   ] },
 ] };
 check("weakest objectives: started, not ready, lowest first, heavier domain on a tie", weakestObjectives(wkReport, 5).map((o) => o.id).join() === "2.2,2.1,1.1" && weakestObjectives(wkReport, 2).length === 2 && weakestObjectives(null).length === 0);
+const oldAttempt = { id: "m-old", date: "2026-11-01T10:00:00Z", examVersion: "801", total: 10, correct: 7, domains: [{ id: "1", label: "General", total: 10, correct: 7 }] };
+const newAttempt = { ...oldAttempt, id: "m-new", date: "2026-12-01T10:00:00Z", topics: [{ id: "c7", correct: 0, total: 2 }, { id: "c9", correct: 3, total: 3 }, { id: "", total: 1 }, { id: "bad", correct: 9, total: 0 }] };
+check("mock attempt without topics stays valid and gains no field", sanitizeAttempt(oldAttempt) && !("topics" in sanitizeAttempt(oldAttempt)));
+check("mock attempt keeps clean per-topic rows", JSON.stringify(sanitizeAttempt(newAttempt).topics) === JSON.stringify([{ id: "c7", correct: 0, total: 2 }, { id: "c9", correct: 3, total: 3 }]));
+const mergedHist = mergeProgress({ mockHistory: [oldAttempt] }, buildProgressBundle({ mockHistory: [newAttempt] })).mockHistory;
+check("export/import merge carries mock topics and old attempts", mergedHist.length === 2 && mergedHist.find((a) => a.id === "m-new").topics.length === 2 && !mergedHist.find((a) => a.id === "m-old").topics);
+const tt = mockTopicTotals([sanitizeAttempt(newAttempt), sanitizeAttempt({ ...newAttempt, id: "m-701", examVersion: "701" }), sanitizeAttempt(oldAttempt)], "801");
+check("mock topic totals add up per exam version", tt.get("c7").total === 2 && tt.get("c7").correct === 0 && tt.get("c9").total === 3 && tt.size === 2);
+const wkMock = { domains: [{ objectives: [
+  { id: "1.1", started: true, readiness: 60, tier: "building", domainWeight: 12, mockCorrect: 0, mockTotal: 0 },
+  { id: "1.2", started: false, readiness: null, tier: "unstarted", domainWeight: 12, mockCorrect: 1, mockTotal: 4 },
+  { id: "1.3", started: true, readiness: 90, tier: "ready", domainWeight: 12, mockCorrect: 0, mockTotal: 2 },
+  { id: "1.4", started: true, readiness: 90, tier: "ready", domainWeight: 12, mockCorrect: 2, mockTotal: 2 },
+] }] };
+check("weakest objectives use per-topic mock misses", weakestObjectives(wkMock, 5).map((o) => o.id).join() === "1.2,1.3,1.1");
 const filt = searchFixture([
   { id: "a", title: "Alpha", summary: "one" },
   { id: "b", title: "Beta", summary: "two" },

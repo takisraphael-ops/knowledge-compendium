@@ -357,6 +357,7 @@ export function sanitizeAttempt(raw) {
     });
   }
   const id = cleanId(raw.id, 80) || `m-${when.toString(36)}`;
+  const topics = sanitizeTopics(raw.topics);
   return {
     id,
     date: new Date(when).toISOString(),
@@ -368,7 +369,27 @@ export function sanitizeAttempt(raw) {
     passed: pct >= PASS_PCT,
     durationSec: clampInt(raw.durationSec, 0, 172800, 0),
     domains,
+    ...(topics.length ? { topics } : {}),
   };
+}
+
+/**
+ * Optional per-topic results (`[{ id: nodeId, correct, total }]`), added in
+ * Dec 2026. Older attempts have none and stay valid without it.
+ */
+function sanitizeTopics(raw) {
+  const out = [];
+  const seen = new Set();
+  for (const row of Array.isArray(raw) ? raw : []) {
+    const id = cleanId(row?.id, 120);
+    if (!id || seen.has(id)) continue;
+    const total = clampInt(row?.total, 0, 500, 0);
+    if (!total) continue;
+    seen.add(id);
+    out.push({ id, correct: clampInt(row?.correct, 0, total, 0), total });
+    if (out.length >= 500) break;
+  }
+  return out;
 }
 
 export function sanitizeHistory(raw) {
@@ -400,7 +421,8 @@ export function sameAttempt(a, b) {
 }
 
 function preferAttempt(a, b) {
-  return String(b.date) > String(a.date) ? b : a;
+  if (String(b.date) !== String(a.date)) return String(b.date) > String(a.date) ? b : a;
+  return !a.topics && b.topics ? b : a;
 }
 
 export function reviewWeight(rec) {
