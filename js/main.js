@@ -442,9 +442,48 @@ function rebuildDerived() {
   fillDocFilter();
   setTermLinker(state.index ? buildTermLinker(state.index) : null);
   setAbbrIndex(buildAbbrIndex(state.index, { subjects: state.subjects, nodeBranch: state.nodeBranch }));
-  buildGlossary(state.index, { subjects: state.subjects, nodeBranch: state.nodeBranch });
   rebuildBacklinks();
+  // The glossary and the search index are only needed when someone opens the
+  // glossary or searches, so they are built just after the first draw (or at
+  // once, on first use, if that comes sooner). Same inputs, same results.
+  state.searchIndex = null;
+  refreshDueNodes();
+  deferred.glossary = true;
+  deferred.search = true;
+  scheduleDeferredBuild();
+}
+
+const deferred = { glossary: false, search: false, timer: 0, idle: 0 };
+
+function ensureGlossaryBuilt() {
+  if (!deferred.glossary) return;
+  deferred.glossary = false;
+  if (state.index) buildGlossary(state.index, { subjects: state.subjects, nodeBranch: state.nodeBranch });
+}
+
+function ensureSearchBuilt() {
+  if (!deferred.search) return;
   rebuildSearchIndex();
+}
+
+function cancelDeferredBuild() {
+  clearTimeout(deferred.timer);
+  if (deferred.idle && typeof cancelIdleCallback === "function") cancelIdleCallback(deferred.idle);
+  deferred.timer = 0;
+  deferred.idle = 0;
+}
+
+function scheduleDeferredBuild() {
+  cancelDeferredBuild();
+  const later = (fn) => {
+    if (typeof requestIdleCallback === "function") deferred.idle = requestIdleCallback(fn, { timeout: 1500 });
+    else deferred.timer = setTimeout(fn, 50);
+  };
+  // Let the first frame paint, then do one piece per idle slot.
+  deferred.timer = setTimeout(() => later(() => {
+    ensureGlossaryBuilt();
+    later(() => ensureSearchBuilt());
+  }), 0);
 }
 
 function branchInfo(nodeId) {
@@ -819,6 +858,7 @@ function openGlossary({ slug = null, branch = null, push = true } = {}) {
   const hist = { kcView: "glossary", glossSlug: slug || null, glossBranch: branch || null, kcReturn: snap };
   if (push) history.pushState(hist, "", hash);
   else history.replaceState(hist, "", hash);
+  ensureGlossaryBuilt();
   showGlossary({ slug, branch, returnTo: snap && snap.kind !== "glossary" && snap.kind !== "home" ? snap : (snap?.kind === "topic" || snap?.kind === "revise" ? snap : null) });
   renderNav();
 }
@@ -909,6 +949,7 @@ function applyRoute({ fitMap = false, restore = null } = {}) {
     state.glossBranch = parsed.glossBranch || null;
     const returnTo = history.state?.kcReturn || state.glossaryReturn || null;
     const forBtn = returnTo && (returnTo.kind === "topic" || returnTo.kind === "revise") ? returnTo : null;
+    ensureGlossaryBuilt();
     showGlossary({ slug: state.glossSlug, branch: state.glossBranch, returnTo: forBtn });
     renderNav();
     return;
@@ -1130,6 +1171,7 @@ function renderNav() {
     crumbs[0].current = false;
     crumbs.push({ kind: "glossary", label: "Glossary", current: !state.glossSlug });
     if (state.glossSlug) {
+      ensureGlossaryBuilt();
       const entry = getGlossaryEntry(state.glossSlug);
       crumbs.push({ kind: "glossary-entry", label: entry?.title || state.glossSlug, current: true });
     }
@@ -1221,7 +1263,7 @@ function renderNav() {
   document.title = state.mode === "revise"
     ? "Revise · Knowledge Compendium"
     : state.mode === "glossary"
-    ? (state.glossSlug && getGlossaryEntry(state.glossSlug)
+    ? (state.glossSlug && (ensureGlossaryBuilt(), getGlossaryEntry(state.glossSlug))
       ? `${getGlossaryEntry(state.glossSlug).title} · Glossary`
       : "Glossary · Knowledge Compendium")
     : state.mode === "subject" && subjectBySlug(state.slug)
@@ -1776,6 +1818,7 @@ function refreshDueNodes() {
 }
 
 function rebuildSearchIndex() {
+  deferred.search = false;
   if (!state.index) {
     state.searchIndex = null;
     state.dueNodeIds = new Set();
@@ -1806,6 +1849,7 @@ function runSearch(options = {}) {
     renderSearchDropdown();
     return;
   }
+  ensureSearchBuilt();
   const raw = state.query.trim();
   const results = state.searchIndex
     ? searchTopics(state.searchIndex, {
@@ -4303,6 +4347,9 @@ function lock() {
   clearReviseSession();
   clearGlossarySession();
   state.key = null;
+  cancelDeferredBuild();
+  deferred.glossary = false;
+  deferred.search = false;
   state.searchIndex = null;
   state.dropdownHits = [];
   state.hits = [];
