@@ -2204,7 +2204,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v20"') &&
+  worker.includes('const CACHE = "kc-app-v21"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/exploded.js") &&
   worker.includes("./js/rail.js") &&
@@ -2215,6 +2215,32 @@ check(
   worker.includes('url.origin === "https://api.github.com"')
 );
 
+check(
+  "service worker saves every data file listed in index.json plus the PBQs and lenses, one put per file, without failing the install",
+  worker.includes("./js/offline.js") &&
+  worker.includes('const EXTRA_DATA = ["pbqs.enc.json", "lenses.enc.json"]') &&
+  worker.includes("index.branches") &&
+  worker.includes("await cache.put(url, res)") &&
+  worker.includes(".then(() => precacheData().catch(() => null))") &&
+  worker.includes('msg.type !== "kc-precache"') &&
+  !/addAll\([^)]*DATA/.test(worker)
+);
+{
+  const { offlineStatusText } = await import("../js/offline.js");
+  check(
+    "offline status line reads saved, partial, pending and offline states plainly",
+    offlineStatusText({ total: 14, saved: 14, failed: [] }) === "Saved for offline" &&
+    offlineStatusText({ total: 14, saved: 12, failed: ["a", "b"] }) === "Saved for offline: 12 of 14 files" &&
+    offlineStatusText(null) === "Saving for offline…" &&
+    offlineStatusText({ total: 14, saved: 14, failed: [] }, false) === "Offline: using the saved copy" &&
+    offlineStatusText({ total: 14, saved: 0, failed: ["x"] }) === "Not saved for offline yet"
+  );
+}
+check(
+  "the utilities menu has a live offline status line and main.js wires it after unlock",
+  page.includes('<p class="offline-status" id="offline-status" role="status" hidden></p>') &&
+  (await readFile(join(root, "js/main.js"), "utf8")).includes("wireOfflineStatus(els.offlineStatus, { notify: toast })")
+);
 const css = await readFile(join(root, "css/app.css"), "utf8");
 check(
   "side rail is hidden by default and only enabled at a 1280px-wide viewport when the pane has spare space",
