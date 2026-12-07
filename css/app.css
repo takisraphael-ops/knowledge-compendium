@@ -3973,6 +3973,16 @@ figure.kc-exploded .kc-diagram-toolbar { gap: 8px; }
 .ready-count { margin: 0; flex: 1 1 10rem; }
 .ready-weak { display: flex; flex-direction: column; gap: 2px; min-width: 10rem; flex: 1 1 12rem; }
 .ready-weak strong { font-weight: 750; }
+.ready-weaklist { margin: 14px 0 6px; }
+.ready-weaklist ol { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 6px; }
+.ready-weak-row {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: 100%;
+  text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+}
+.ready-weak-row:hover { border-color: var(--muted); }
+.ready-weak-title { flex: 1 1 10rem; }
+
 .ready-drill { min-height: 44px; }
 .ready-legend {
   display: flex;

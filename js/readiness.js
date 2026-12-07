@@ -291,6 +291,18 @@ export function scoreLens(lens, { cards = [], records = {}, mockHistory = [], pb
   };
 }
 
+/**
+ * The objectives most worth another look: started, not yet ready, lowest
+ * readiness first (heavier domains first on a tie). Unstarted ones are left
+ * out; the domain cards already show those.
+ */
+export function weakestObjectives(report, limit = 5) {
+  const rows = (report?.domains || []).flatMap((domain) => domain.objectives || [])
+    .filter((o) => o.started && o.readiness != null && o.tier !== "ready");
+  rows.sort((a, b) => a.readiness - b.readiness || impactOf(b) - impactOf(a) || String(a.id).localeCompare(String(b.id)));
+  return rows.slice(0, Math.max(0, Math.floor(Number(limit) || 0)));
+}
+
 function impactOf(objective) {
   return (100 - (objective?.readiness ?? 0)) * (objective?.domainWeight || 0);
 }

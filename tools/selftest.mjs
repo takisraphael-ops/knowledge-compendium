@@ -116,6 +116,7 @@ import {
   scoreLens,
   selectLens,
   tierFor,
+  weakestObjectives,
 } from "../js/readiness.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -1435,6 +1436,18 @@ const mfaHits = searchTopics(typo, { query: "mfa", expandAbbr: (q) => (q.toLower
 check("acronym expansion adds topics after the exact ones", mfaHits.map((h) => h.id).join() === "mfa2,mfa" && !mfaHits[0].alt && mfaHits[1].via === "abbr" && mfaHits[1].rank > mfaHits[0].rank);
 const many = searchFixture(Array.from({ length: FEW_HITS }, (_, i) => ({ id: `k${i}`, title: `kerbro note ${i}`, summary: "" })).concat([{ id: "real", title: "Kerberos", summary: "" }]));
 check("no fuzzy extras once there are enough exact hits", searchTopics(many, { query: "kerbro" }).every((h) => !h.alt));
+const wkReport = { domains: [
+  { objectives: [
+    { id: "1.1", started: true, readiness: 40, tier: "needs-work", domainWeight: 12 },
+    { id: "1.2", started: false, readiness: null, tier: "unstarted", domainWeight: 12 },
+    { id: "1.3", started: true, readiness: 90, tier: "ready", domainWeight: 12 },
+  ] },
+  { objectives: [
+    { id: "2.1", started: true, readiness: 40, tier: "needs-work", domainWeight: 22 },
+    { id: "2.2", started: true, readiness: 10, tier: "needs-work", domainWeight: 22 },
+  ] },
+] };
+check("weakest objectives: started, not ready, lowest first, heavier domain on a tie", weakestObjectives(wkReport, 5).map((o) => o.id).join() === "2.2,2.1,1.1" && weakestObjectives(wkReport, 2).length === 2 && weakestObjectives(null).length === 0);
 const filt = searchFixture([
   { id: "a", title: "Alpha", summary: "one" },
   { id: "b", title: "Beta", summary: "two" },

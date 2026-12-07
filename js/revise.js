@@ -47,6 +47,7 @@ import {
   DRILL_MS,
   lensExamVersion,
   prioritizeDrillCards,
+  weakestObjectives,
   scoreLens,
   selectLens,
   statusForNode,
@@ -826,6 +827,8 @@ function onClick(e) {
     if (readyFocus) hooks.els.revise.querySelector(".ready-detail")?.focus?.();
   } else if (act === "ready-drill") {
     startWeakSpotDrill();
+  } else if (act === "ready-drill-weak") {
+    startWeakSpotDrill(String(btn.dataset.ids || "").split(",").filter(Boolean));
   } else if (act === "ready-drill-obj") {
     startObjectiveDrill(btn.dataset.id);
   } else if (act === "ready-pbq") {
@@ -2252,6 +2255,7 @@ function renderReadinessReport(model) {
       ${weakestCallout(report)}
       <button type="button" class="solid ready-drill" data-act="ready-drill" ${drillCount ? "" : "disabled"}>5-min weak-spot drill</button>
     </div>
+    ${renderWeakestObjectives(report)}
     <ul class="ready-legend">
       <li><span class="ready-swatch tier-unstarted"></span>Unstarted</li>
       <li><span class="ready-swatch tier-needs-work"></span>Needs work</li>
@@ -2262,6 +2266,20 @@ function renderReadinessReport(model) {
       ${report.domains.map((domain) => renderDomainCard(domain, cards)).join("")}
     </div>
     <p class="rev-fine">Objective tiles use spaced-repetition cards and PBQ scores. Domain bars blend in mock accuracy for this exam when you have attempts. Unstarted means nothing in that objective has been rated yet.</p>`;
+}
+
+function renderWeakestObjectives(report) {
+  const weak = weakestObjectives(report, 5);
+  if (!weak.length) return "";
+  const rows = weak.map((o) => {
+    const bits = [`${o.lapsed} lapsed`, `${o.due} due`, `${o.unseen} unseen`].filter((b) => !b.startsWith("0 "));
+    return `<li><button type="button" class="ready-weak-row tier-${o.tier}" data-act="ready-obj" data-id="${escapeHtml(o.id)}"><span class="ready-tile-id">${escapeHtml(o.id)}</span> <span class="ready-weak-title">${escapeHtml(o.title)}</span> <strong>${readyPct(o.readiness)}</strong>${bits.length ? ` <span class="rev-fine">${escapeHtml(bits.join(" · "))}</span>` : ""}</button></li>`;
+  }).join("");
+  return `<section class="ready-weaklist" aria-label="Weakest objectives">
+    <h3 class="rev-sub">Weakest objectives</h3>
+    <ol>${rows}</ol>
+    <button type="button" class="solid" data-act="ready-drill-weak" data-ids="${escapeHtml(weak.map((o) => o.id).join(","))}">Review these</button>
+  </section>`;
 }
 
 function weakestCallout(report) {
@@ -2412,7 +2430,7 @@ function beginDrill(picked, extra) {
   if (hooks.els.revise) hooks.els.revise.scrollTop = 0;
 }
 
-function startWeakSpotDrill() {
+function startWeakSpotDrill(onlyIds = null) {
   const model = currentReadiness();
   if (!model) {
     hooks.toast?.("No exam lens is available yet.");
@@ -2420,7 +2438,8 @@ function startWeakSpotDrill() {
   }
   store = loadStore();
   const picked = prioritizeDrillCards({
-    objectives: model.report.domains.flatMap((domain) => domain.objectives),
+    objectives: model.report.domains.flatMap((domain) => domain.objectives)
+      .filter((o) => !onlyIds || onlyIds.includes(o.id)),
     cards: model.cards,
     records: store.cards || {},
     limit: DRILL_LIMIT,
