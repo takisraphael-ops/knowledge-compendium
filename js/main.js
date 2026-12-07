@@ -2944,6 +2944,66 @@ function applyImportedPrefs(prefs) {
   syncSurface();
 }
 
+/** One dialog for Replace / Merge / Cancel. Resolves "replace", "merge", or null. */
+function askImportMode() {
+  return new Promise((resolve) => {
+    const back = document.activeElement;
+    openModal(`
+      <h2 id="import-mode-title">Import study progress</h2>
+      <p id="import-mode-desc"><strong>Merge</strong> keeps what is on this device and adds the file: the more-reviewed card is kept, mock history, bookmarks and recent topics are combined, each personal note and inbox capture keeps the newest edit, and each PBQ keeps its higher score.</p>
+      <p><strong>Replace</strong> swaps the study progress on this device for the file.</p>
+      <div class="row-actions">
+        <button type="button" data-import-mode="cancel">Cancel</button>
+        <button type="button" data-import-mode="replace" class="danger">Replace</button>
+        <button type="button" data-import-mode="merge" class="solid">Merge</button>
+      </div>`);
+    const card = els.modal.querySelector(".modal-card");
+    card.setAttribute("aria-labelledby", "import-mode-title");
+    card.setAttribute("aria-describedby", "import-mode-desc");
+    let done = false;
+    const finish = (choice) => {
+      if (done) return;
+      done = true;
+      els.modal.removeEventListener("click", onClick, true);
+      document.removeEventListener("keydown", onKey, true);
+      closeModal();
+      if (back && typeof back.focus === "function" && document.contains(back)) back.focus();
+      resolve(choice === "replace" || choice === "merge" ? choice : null);
+    };
+    const onClick = (e) => {
+      const btn = e.target.closest?.("[data-import-mode]");
+      if (btn || e.target === els.modal) {
+        e.stopPropagation();
+        finish(btn ? btn.dataset.importMode : "cancel");
+      }
+    };
+    const onKey = (e) => {
+      if (els.modal.hidden) return finish("cancel");
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        finish("cancel");
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = [...card.querySelectorAll("button")];
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !card.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !card.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    els.modal.addEventListener("click", onClick, true);
+    document.addEventListener("keydown", onKey, true);
+    card.querySelector('[data-import-mode="merge"]')?.focus();
+  });
+}
+
 async function importStudyProgressFile(file) {
   if (!file) return;
   let text;
@@ -2964,8 +3024,9 @@ async function importStudyProgressFile(file) {
     toast("Unlock the compendium before importing an encrypted progress file.");
     return;
   }
-  if (!window.confirm("Import this study progress file?")) return;
-  const replace = window.confirm("Replace study progress on this device with this file?\n\nOK replaces it. Cancel merges it: the more-reviewed card is kept, mock history, bookmarks, and recent topics are combined, each personal note keeps the newest edit, each inbox capture keeps the newer edit, and each PBQ keeps its higher score.");
+  const mode = await askImportMode();
+  if (!mode) return;
+  const replace = mode === "replace";
   try {
     if (replace) discardPersonalNoteDraft();
     else flushPersonalNote();
