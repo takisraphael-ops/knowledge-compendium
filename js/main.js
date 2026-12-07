@@ -72,6 +72,7 @@ import {
 } from "./progress.js";
 import { buildAbbrIndex, setAbbrIndex, wrapPanelAbbrs, bindAbbrTooltips, setGlossaryOpener } from "./abbr.js";
 import { createGistSyncController, renderGistSyncSection } from "./gist-sync.js";
+import { wireOfflineStatus } from "./offline.js";
 import { buildGlossary, initGlossary, showGlossary, hideGlossary, isGlossaryVisible, clearGlossarySession, glossaryHash, getGlossaryEntry, glossarySlug } from "./glossary.js";
 
 const PALETTE = [
@@ -147,6 +148,7 @@ const els = {
   themeBtn: $("theme-btn"),
   gistStatus: $("gist-sync-status"),
   lockBtn: $("lock-btn"),
+  offlineStatus: $("offline-status"),
   utilToggle: $("util-toggle"),
   utilMenu: $("util-menu"),
   reviseBtn: $("revise-btn"),
@@ -4284,6 +4286,7 @@ async function openCompendium(key) {
   refreshDueBadge({ redrawOverview: false });
   paintGistSync();
   ensureGistSync().onUnlock().catch(() => {});
+  wireOfflineStatus(els.offlineStatus, { notify: toast }).catch(() => {});
   if (!location.hash || location.hash === "#") {
     history.replaceState(null, "", "#/");
   }
