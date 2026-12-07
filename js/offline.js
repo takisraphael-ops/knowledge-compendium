@@ -70,7 +70,10 @@ export function wireOfflineStatus(el, { notify, storage = globalThis.localStorag
     globalThis.addEventListener?.("online", () => { paint(); run(); });
     globalThis.addEventListener?.("offline", paint);
   }
-  const run = () => saveOfflineCopy({ nav }).then((result) => {
+  // Online: re-check every file so a subject updated since the last visit is
+  // refreshed in the offline copy (revalidation is cheap when unchanged).
+  // Offline: only report what is already saved.
+  const run = () => saveOfflineCopy({ nav, onlyMissing: nav.onLine === false }).then((result) => {
     if (result) last = result;
     paint();
     const full = result && result.total > 0 && result.saved >= result.total && !(result.failed || []).length;

@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v21";
+const CACHE = "kc-app-v22";
 const SHELL = [
   "./",
   "./index.html",
@@ -115,17 +115,20 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === "https://api.github.com") return;
   if (req.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
+  // One cache entry per file: query strings (cache-busters, ?from=...) are
+  // dropped from the cache key so repeat visits never pile up copies.
+  const key = url.origin + url.pathname;
   event.respondWith(
     fetch(req)
       .then((res) => {
         if (res && res.ok && res.type === "basic") {
           const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+          caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {});
         }
         return res;
       })
       .catch(async () => {
-        const hit = await caches.match(req);
+        const hit = await caches.match(key) || await caches.match(req, { ignoreSearch: true });
         if (hit) return hit;
         if (req.mode === "navigate") {
           const shell = await caches.match("./index.html");

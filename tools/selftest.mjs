@@ -2204,7 +2204,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v21"') &&
+  worker.includes('const CACHE = "kc-app-v22"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/exploded.js") &&
   worker.includes("./js/rail.js") &&
@@ -2240,6 +2240,17 @@ check(
   "the utilities menu has a live offline status line and main.js wires it after unlock",
   page.includes('<p class="offline-status" id="offline-status" role="status" hidden></p>') &&
   (await readFile(join(root, "js/main.js"), "utf8")).includes("wireOfflineStatus(els.offlineStatus, { notify: toast })")
+);
+check(
+  "content tables fill the column and wrap words, and scroll containers are labelled regions",
+  (await readFile(join(root, "js/notes.js"), "utf8")).includes('<div class="table-wrap" role="region" aria-label="Table"><table>') &&
+  (await readFile(join(root, "js/main.js"), "utf8")).includes("function markScrollableTables()")
+);
+check(
+  "service worker keys its cache by path without the query string, and an online unlock refreshes every data file",
+  worker.includes("const key = url.origin + url.pathname;") &&
+  worker.includes("cache.put(key, copy)") &&
+  (await readFile(join(root, "js/offline.js"), "utf8")).includes("onlyMissing: nav.onLine === false")
 );
 const css = await readFile(join(root, "css/app.css"), "utf8");
 check(
