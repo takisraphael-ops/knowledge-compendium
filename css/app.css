@@ -579,6 +579,28 @@ header {
   .source-empty { bottom: 156px; }
 }
 .util-actions { display: flex; flex-direction: column; gap: 2px; }
+.offline-status {
+  display: flex;
+  align-items: center;
+  margin: 4px 0 0;
+  padding: 6px 10px 2px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.offline-status[hidden] { display: none; }
+.offline-status::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.offline-status.is-ok::before { background: var(--teal); }
+.offline-status.is-warn::before { background: var(--amber); }
 .util-menu .tool {
   display: flex;
   align-items: center;

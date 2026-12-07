@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v20";
+const CACHE = "kc-app-v21";
 const SHELL = [
   "./",
   "./index.html",
@@ -29,13 +29,74 @@ const SHELL = [
   "./js/puzzle.js",
   "./js/exploded.js",
   "./js/rail.js",
+  "./js/offline.js",
   "./data/index.json",
   "./data/redirects.json",
 ];
 
+// Encrypted data files saved for offline use on top of the shell. The subject
+// list comes from data/index.json so new subjects are picked up without a code
+// change. Each file is fetched and stored on its own, so one failure never
+// breaks the install or the other files.
+const EXTRA_DATA = ["pbqs.enc.json", "lenses.enc.json"];
+const DATA_FILE_RE = /^[A-Za-z0-9_-]+\.enc\.json$/;
+
+function dataUrl(file) {
+  return new URL("./data/" + file, self.location.href).href;
+}
+
+async function dataFiles() {
+  const files = new Set(EXTRA_DATA);
+  try {
+    const res = await fetch(dataUrl("index.json"), { cache: "no-cache" });
+    if (res.ok) {
+      const index = await res.json();
+      for (const b of (index && Array.isArray(index.branches)) ? index.branches : []) {
+        if (b && typeof b.file === "string" && DATA_FILE_RE.test(b.file)) files.add(b.file);
+      }
+    }
+  } catch { /* offline or bad index: keep the extras */ }
+  return [...files];
+}
+
+async function precacheData({ onlyMissing = false } = {}) {
+  const cache = await caches.open(CACHE);
+  const files = await dataFiles();
+  const failed = [];
+  let saved = 0;
+  await Promise.all(files.map(async (file) => {
+    const url = dataUrl(file);
+    try {
+      if (onlyMissing && (await cache.match(url))) { saved += 1; return; }
+      const res = await fetch(url, { cache: "no-cache" });
+      if (!res.ok || res.type !== "basic") throw new Error(String(res.status));
+      await cache.put(url, res);
+      saved += 1;
+    } catch {
+      if (await cache.match(url).catch(() => null)) saved += 1;
+      else failed.push(file);
+    }
+  }));
+  return { total: files.length, saved, failed };
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(SHELL))
+      .then(() => precacheData().catch(() => null))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("message", (event) => {
+  const msg = event.data;
+  if (!msg || msg.type !== "kc-precache") return;
+  const port = event.ports && event.ports[0];
+  const reply = (body) => { try { port && port.postMessage({ type: "kc-precache-result", ...body }); } catch { /* page gone */ } };
+  event.waitUntil(
+    precacheData({ onlyMissing: !!msg.onlyMissing })
+      .then(reply, () => reply({ total: 0, saved: 0, failed: ["*"] }))
   );
 });
 
@@ -63,6 +124,14 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(async () => {
+        const hit = await caches.match(req);
+        if (hit) return hit;
+        if (req.mode === "navigate") {
+          const shell = await caches.match("./index.html");
+          if (shell) return shell;
+        }
+        return Response.error();
+      })
   );
 });
