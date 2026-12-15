@@ -6,9 +6,9 @@ import {
   decryptUtf8,
   deriveKey,
   encryptUtf8,
-  exportRawKey,
-  importRawKey,
 } from "./crypto.js";
+import { createSealedStorage } from "./sealed-storage.js";
+import { LEGACY_KEY_STORE, forgetKey, readSavedKey, saveKey } from "./keystore.js";
 import { layoutMap, assignSides, assignSidesEven, assignSidesRight } from "./layout.js";
 import {
   formatHash,
@@ -35,7 +35,7 @@ import {
   subtreeIds,
   wouldCycle,
 } from "./model.js";
-import { escapeHtml, initDiagramZoom, renderDepth, renderFullNotes, renderYourNotes, renderKeyTerms, renderKeyPoints, renderStudyLayers, renderLead, hasOriginalToggle, setTermLinker, YOUR_NOTES_LABEL, SHOW_ORIGINAL, SHOW_TIDIED, FULL_NOTES_LABEL } from "./notes.js";
+import { escapeHtml, highlightTitle, initDiagramZoom, renderDepth, renderFullNotes, renderYourNotes, renderKeyTerms, renderKeyPoints, renderStudyLayers, renderLead, hasOriginalToggle, setTermLinker, YOUR_NOTES_LABEL, SHOW_ORIGINAL, SHOW_TIDIED, FULL_NOTES_LABEL } from "./notes.js";
 import { buildBacklinkIndex } from "./backlinks.js";
 import { initPuzzles } from "./puzzle.js";
 import { initExploded, inertExplodedClone } from "./exploded.js";
@@ -52,6 +52,11 @@ import {
   warmSearchExtras,
 } from "./search.js";
 import {
+  AUTOFOLD_KEY,
+  BOOKMARKS_KEY,
+  RECENT_KEY,
+  THEME_KEY,
+  VIEW_MODE_KEY,
   addInboxItem,
   cleanId,
   collectProgress,
@@ -93,13 +98,17 @@ const PALETTE = [
   "#558b2f",
 ];
 
-const KEY_STORE = "kc-unlock-v1";
 const LOCK_FLAG = "kc-locked";
-const VIEW_MODE_KEY = "kc-view-mode-v1";
-const AUTOFOLD_KEY = "kc-autofold-v1";
-const RECENT_KEY = "kc-recent-v1";
-const BOOKMARKS_KEY = "kc-bookmarks-v1";
 const DATA_BASE = new URL("../data/", import.meta.url);
+
+// Personal notes and inbox captures are encrypted at rest with the unlock key
+// (see sealed-storage.js). Every other key passes through to localStorage.
+const store = createSealedStorage(localStorage, {
+  onError: (err) => {
+    console.error(err);
+    toast("Could not save personal notes on this device");
+  },
+});
 
 function readViewMode() {
   try {
@@ -669,13 +678,6 @@ function edgePoint(node, tx, ty) {
   const b = node.h / 2 + 1;
   const len = Math.hypot(dx / a, dy / b) || 1;
   return { x: node.x + dx / len, y: node.y + dy / len };
-}
-
-function highlightTitle(title, query) {
-  const safe = escapeHtml(title);
-  if (!query || query.length < 2) return safe;
-  const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
-  return safe.replace(re, (m) => `<mark>${m}</mark>`);
 }
 
 function drawNodes() {
@@ -1829,7 +1831,7 @@ function rebuildSearchIndex() {
     return;
   }
   let notes = {};
-  try { notes = { ...loadNotes(localStorage) }; } catch { notes = {}; }
+  try { notes = { ...loadNotes(store) }; } catch { notes = {}; }
   if (noteDraft?.id) {
     const text = String(noteDraft.text || "");
     if (text.trim()) notes[noteDraft.id] = { text, updatedAt: notes[noteDraft.id]?.updatedAt || Date.now() };
@@ -2192,7 +2194,7 @@ function flushPersonalNote({ touch = true } = {}) {
   if (!noteDraft) return;
   const { id, text } = noteDraft;
   try {
-    const saved = upsertNote(localStorage, id, text);
+    const saved = upsertNote(store, id, text);
     const rec = saved[cleanId(id)];
     patchSearchNote(state.searchIndex, id, rec?.text || "", rec?.updatedAt || 0);
     refreshSearchIfActive();
@@ -2229,7 +2231,7 @@ function onPersonalNoteInput(e) {
 }
 
 function savedNote(id) {
-  return loadNotes(localStorage)[cleanId(id)] || null;
+  return loadNotes(store)[cleanId(id)] || null;
 }
 
 function notePipHtml(id) {
@@ -2901,7 +2903,7 @@ function downloadText(filename, text, type = "application/json") {
 
 function currentProgressBundle() {
   const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  return collectProgress(localStorage, { srs: getReviseStore(), theme, examVersion: currentExamVersion() });
+  return collectProgress(store, { srs: getReviseStore(), theme, examVersion: currentExamVersion() });
 }
 
 async function exportStudyProgress({ plain = false } = {}) {
@@ -3032,7 +3034,7 @@ async function importStudyProgressFile(file) {
     else flushPersonalNote();
     const incoming = await readProgressPayload(text, state.key);
     const merged = mergeProgress(currentProgressBundle(), incoming, { replace });
-    writeProgress(localStorage, merged);
+    writeProgress(store, merged);
     applyImportedPrefs(merged.prefs);
     reloadReviseFromStorage();
     rebuildSearchIndex();
@@ -3061,7 +3063,7 @@ function noteProgressTouched() {
 function ensureGistSync() {
   if (gistSync) return gistSync;
   gistSync = createGistSyncController({
-    storage: localStorage,
+    storage: store,
     getKey: () => state.key,
     collect: () => {
       flushPersonalNote({ touch: false });
@@ -3074,7 +3076,7 @@ function ensureGistSync() {
 }
 
 function applySyncedBundle(bundle) {
-  writeProgress(localStorage, bundle);
+  writeProgress(store, bundle);
   applyImportedPrefs(bundle.prefs);
   adoptExternalProgress();
   rebuildSearchIndex();
@@ -3705,7 +3707,7 @@ function paintInboxBadge() {
   const btn = els.inboxBtn;
   if (!badge || !btn) return;
   let n = 0;
-  try { n = openInboxCount(loadInbox(localStorage)); } catch { n = 0; }
+  try { n = openInboxCount(loadInbox(store)); } catch { n = 0; }
   if (n > 0) {
     badge.hidden = false;
     badge.textContent = n > 99 ? "99+" : String(n);
@@ -3729,7 +3731,7 @@ function formatInboxWhen(ms) {
 
 function inboxTitleMap() {
   const titles = {};
-  for (const item of loadInbox(localStorage)) {
+  for (const item of loadInbox(store)) {
     if (!item.linkedNodeId) continue;
     titles[item.linkedNodeId] = state.index?.byId.get(item.linkedNodeId)?.title || item.linkedNodeId;
   }
@@ -3746,7 +3748,7 @@ function inboxLinkHtml(id) {
 function renderInbox() {
   const root = els.inbox;
   if (!root) return;
-  const items = loadInbox(localStorage).filter((item) => Boolean(item.archived) === inboxShowArchived);
+  const items = loadInbox(store).filter((item) => Boolean(item.archived) === inboxShowArchived);
   const selected = state.selected && state.index?.byId.get(state.selected);
   const linkRow = selected
     ? `<label class="check inbox-link"><input type="checkbox" id="inbox-link" data-node-id="${escapeHtml(selected.id)}" checked> Tag with “${escapeHtml(selected.title || selected.id)}”</label>`
@@ -3827,7 +3829,7 @@ function inboxShortcut(e) {
 }
 
 async function copyInboxExport() {
-  const md = inboxToMarkdown(loadInbox(localStorage), inboxTitleMap());
+  const md = inboxToMarkdown(loadInbox(store), inboxTitleMap());
   const day = new Date().toISOString().slice(0, 10);
   try {
     await navigator.clipboard.writeText(md);
@@ -3840,7 +3842,7 @@ async function copyInboxExport() {
 
 function downloadInboxExport() {
   const day = new Date().toISOString().slice(0, 10);
-  downloadText(`kc-inbox-${day}.json`, inboxToJson(loadInbox(localStorage)));
+  downloadText(`kc-inbox-${day}.json`, inboxToJson(loadInbox(store)));
   toast("Inbox JSON downloaded.");
 }
 
@@ -3851,7 +3853,7 @@ function onInboxSubmit(e) {
   const linkedNodeId = link?.checked ? link.dataset.nodeId : "";
   let saved;
   try {
-    saved = addInboxItem(localStorage, { text, linkedNodeId: linkedNodeId || undefined });
+    saved = addInboxItem(store, { text, linkedNodeId: linkedNodeId || undefined });
   } catch {
     toast("Could not save that capture.");
     return;
@@ -3922,7 +3924,7 @@ function onInboxClick(e) {
       toast("Write something to save the edit.");
       return;
     }
-    try { updateInboxItem(localStorage, id, { text }); } catch {
+    try { updateInboxItem(store, id, { text }); } catch {
       toast("Could not save that edit.");
       return;
     }
@@ -3933,8 +3935,8 @@ function onInboxClick(e) {
     return;
   }
   if (act === "archive") {
-    const current = loadInbox(localStorage).find((row) => row.id === id);
-    try { updateInboxItem(localStorage, id, { archived: !current?.archived }); } catch {
+    const current = loadInbox(store).find((row) => row.id === id);
+    try { updateInboxItem(store, id, { archived: !current?.archived }); } catch {
       toast("Could not update that capture.");
       return;
     }
@@ -3946,7 +3948,7 @@ function onInboxClick(e) {
   }
   if (act === "delete") {
     if (!window.confirm("Delete this capture?")) return;
-    try { removeInboxItem(localStorage, id); } catch {
+    try { removeInboxItem(store, id); } catch {
       toast("Could not delete that capture.");
       return;
     }
@@ -4308,16 +4310,18 @@ async function boot() {
   state.saltB64 = index?.kdf?.salt || "";
   state.iterations = index?.kdf?.iterations || DEFAULT_ITERATIONS;
   if (index.demo) els.gateDemo.hidden = false;
-  const saved = readSavedKey();
   const locked = sessionStorage.getItem(LOCK_FLAG) === "1";
+  const saved = await readSavedKey(kdfParams());
   if (saved && !locked) {
     els.gateStatus.textContent = "Unlocking saved key…";
     try {
-      await unlockWithRaw(saved.key);
+      await openCompendium(saved);
       return;
-    } catch {
+    } catch (err) {
+      console.error(err);
+      if (!state.key) store.lock();
       els.gateStatus.textContent = "";
-      els.gateError.textContent = "The saved key did not unlock these files.";
+      els.gateError.textContent = unlockFailureMessage(err, { saved: true });
     }
   }
   if (saved) {
@@ -4327,20 +4331,47 @@ async function boot() {
   els.passphrase.focus();
 }
 
-function readSavedKey() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(KEY_STORE) || "null");
-    if (!parsed || parsed.salt !== state.saltB64 || parsed.iterations !== state.iterations) return null;
-    if (!parsed.key) return null;
-    return parsed;
-  } catch {
-    return null;
+function kdfParams() {
+  return { salt: state.saltB64, iterations: state.iterations };
+}
+
+/** Error with a `code` so the gate can say what actually went wrong. */
+function unlockError(code, message, cause) {
+  const err = new Error(message, cause ? { cause } : undefined);
+  err.code = code;
+  return err;
+}
+
+function unlockFailureMessage(err, { saved = false } = {}) {
+  switch (err?.code) {
+    case "decrypt":
+      return saved ? "The saved key did not unlock these files." : "That passphrase did not unlock these notes.";
+    case "network":
+      return navigator.onLine === false
+        ? "You appear to be offline, and these notes are not saved on this device yet."
+        : "Could not download the notes. Check the connection and try again.";
+    case "missing":
+      return `A notes file is missing from the site (${err.message}). This is not a passphrase problem.`;
+    case "format":
+      return `A notes file is damaged or in an unexpected format (${err.message}). This is not a passphrase problem.`;
+    default:
+      return "The notes were decrypted but could not be opened. See the browser console for details.";
   }
 }
 
-async function unlockWithRaw(b64) {
-  const key = await importRawKey(b64);
-  await openCompendium(key);
+/** Save or forget the unlock after a successful passphrase unlock. */
+async function rememberChoice(key) {
+  if (!els.remember.checked) {
+    await forgetKey();
+    return;
+  }
+  try {
+    await saveKey({ key, ...kdfParams() });
+    try { localStorage.removeItem(LEGACY_KEY_STORE); } catch { /* ignore */ }
+  } catch (err) {
+    console.error(err);
+    toast("This browser could not remember the unlock. The passphrase will be asked for next time.");
+  }
 }
 
 async function onPassphrase(event) {
@@ -4350,32 +4381,25 @@ async function onPassphrase(event) {
   els.gateError.textContent = "";
   els.gateStatus.textContent = "Deriving a key…";
   els.gateForm.querySelector("button[type=submit]").disabled = true;
+  let key;
   try {
-    const key = await deriveKey(passphrase, b64ToBytes(state.saltB64), state.iterations, true);
+    // Non-extractable: the key can decrypt but its raw bytes can never be read back out.
+    key = await deriveKey(passphrase, b64ToBytes(state.saltB64), state.iterations, false);
     els.gateStatus.textContent = "Decrypting notes…";
     await openCompendium(key);
-    if (els.remember.checked) {
-      localStorage.setItem(
-        KEY_STORE,
-        JSON.stringify({
-          salt: state.saltB64,
-          iterations: state.iterations,
-          key: await exportRawKey(key),
-        })
-      );
-    } else {
-      localStorage.removeItem(KEY_STORE);
-    }
-    sessionStorage.removeItem(LOCK_FLAG);
-    els.passphrase.value = "";
   } catch (err) {
     console.error(err);
-    els.gateError.textContent = "That passphrase did not unlock these notes.";
+    if (!state.key) store.lock();
+    els.gateError.textContent = unlockFailureMessage(err);
     els.gateStatus.textContent = "";
+    return;
   } finally {
     const submit = els.gateForm.querySelector("button[type=submit]");
     if (submit) submit.disabled = false;
   }
+  sessionStorage.removeItem(LOCK_FLAG);
+  els.passphrase.value = "";
+  await rememberChoice(key);
 }
 
 async function openCompendium(key) {
@@ -4383,12 +4407,27 @@ async function openCompendium(key) {
   let done = 0;
   els.gateStatus.textContent = `Decrypting 0 of ${branches.length}…`;
   const results = await Promise.all(branches.map(async (branch) => {
-    const res = await fetch(new URL(branch.file, DATA_BASE), { cache: "no-cache" });
-    if (!res.ok) throw new Error(`Missing ${branch.file}`);
-    const payload = await res.json();
-    const data = await decryptJson(key, payload, branch.id);
-    const list = Array.isArray(data) ? data : data.nodes;
-    if (!Array.isArray(list)) throw new Error(`${branch.file} has no nodes`);
+    let res;
+    try {
+      res = await fetch(new URL(branch.file, DATA_BASE), { cache: "no-cache" });
+    } catch (err) {
+      throw unlockError("network", branch.file, err);
+    }
+    if (!res.ok) throw unlockError("missing", `${branch.file}, HTTP ${res.status}`);
+    let payload;
+    try {
+      payload = await res.json();
+    } catch (err) {
+      throw unlockError("format", branch.file, err);
+    }
+    let data;
+    try {
+      data = await decryptJson(key, payload, branch.id);
+    } catch (err) {
+      throw unlockError("decrypt", branch.file, err);
+    }
+    const list = Array.isArray(data) ? data : data?.nodes;
+    if (!Array.isArray(list)) throw unlockError("format", `${branch.file} has no nodes`);
     done += 1;
     els.gateStatus.textContent = `Decrypting ${done} of ${branches.length}…`;
     return { branch, data, list };
@@ -4403,8 +4442,12 @@ async function openCompendium(key) {
       if (node && node.id != null) state.nodeBranch.set(String(node.id), branch.id);
     }
   }
+  const sealed = await store.unlock(key);
   state.key = key;
   state.baseNodes = nodes;
+  if (sealed.unreadable.length) {
+    toast("Personal notes or inbox saved on this device could not be unlocked with this passphrase. They were set aside, not deleted.");
+  }
   await loadEdits();
   rebuildDerived();
   const root = state.index.byId.get(state.index.rootId);
@@ -4431,6 +4474,7 @@ function lock() {
   hideSearchDropdown();
   clearReviseSession();
   clearGlossarySession();
+  store.lock();
   state.key = null;
   cancelDeferredBuild();
   deferred.glossary = false;
@@ -4462,29 +4506,33 @@ function lock() {
   if (els.gistStatus) els.gistStatus.hidden = true;
   els.gateStatus.textContent = "";
   els.gateError.textContent = "";
-  const saved = readSavedKey();
-  els.savedRow.hidden = !saved;
+  els.savedRow.hidden = true;
+  readSavedKey(kdfParams()).then((saved) => { els.savedRow.hidden = !saved; }, () => {});
   els.passphrase.value = "";
   els.passphrase.focus();
 }
 
 els.gateForm.addEventListener("submit", onPassphrase);
 els.continueBtn.addEventListener("click", async () => {
-  const saved = readSavedKey();
-  if (!saved) return;
+  const saved = await readSavedKey(kdfParams());
+  if (!saved) {
+    els.savedRow.hidden = true;
+    return;
+  }
   els.gateError.textContent = "";
   els.gateStatus.textContent = "Unlocking saved key…";
   try {
     sessionStorage.removeItem(LOCK_FLAG);
-    await unlockWithRaw(saved.key);
+    await openCompendium(saved);
   } catch (err) {
     console.error(err);
-    els.gateError.textContent = "The saved key did not unlock these files.";
+    if (!state.key) store.lock();
+    els.gateError.textContent = unlockFailureMessage(err, { saved: true });
     els.gateStatus.textContent = "";
   }
 });
-els.forgetBtn.addEventListener("click", () => {
-  localStorage.removeItem(KEY_STORE);
+els.forgetBtn.addEventListener("click", async () => {
+  await forgetKey();
   els.savedRow.hidden = true;
   els.remember.checked = false;
   toast("Saved unlock removed");
@@ -4492,7 +4540,6 @@ els.forgetBtn.addEventListener("click", () => {
 
 boot();
 
-const THEME_KEY = "kc-theme-v1";
 function preferredTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);

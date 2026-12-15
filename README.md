@@ -4,7 +4,7 @@ A static mind map of study notes. The map reads branch files at runtime, so a ne
 
 This deployment publishes the owner's notes **encrypted** in `data/`. Without the passphrase the files are unreadable ciphertext. (The original fictional sample and its `open-sesame` passphrase were removed.)
 
-## Run the sample
+## Run it locally
 
 From this directory:
 
@@ -35,7 +35,6 @@ The browser decrypts the catalog once so search can run across everything, but o
 ```
 data/index.json              public catalog: KDF salt, iteration count, branch file names
 data/<branch>.enc.json       AES-GCM ciphertext of one branch file
-sample-data/*.json           plaintext sample (safe to commit)
 private/*.json               your real plaintext (gitignored — do not commit)
 ```
 
@@ -93,7 +92,7 @@ mkdir -p private
 #   private/cybersecurity.json
 ```
 
-`tree.json` holds the root and any top-level branches. Each subject is its own file, with the same node shape as `sample-data/galley.json`. The file name becomes the branch id (`cybersecurity.json` → branch `cybersecurity`).
+`tree.json` holds the root and any top-level branches. Each subject is its own file, with the node shape described in the table above. The file name becomes the branch id (`cybersecurity.json` → branch `cybersecurity`).
 
 2. To add a branch later, drop another plaintext file in that directory and encrypt again. You do not edit the page.
 
@@ -135,7 +134,9 @@ Edits are an overlay in this browser. They do not change the encrypted files unt
 
 The overlay is encrypted with the same key and stored in `localStorage`. **Export edits** downloads `compendium-edits-YYYY-MM-DD.json` and copies it. That file is plaintext on purpose, so you can merge it. It contains whatever note text you changed. **Import edits** replaces the overlay on this device. **Discard edits** deletes it.
 
-**Remember the unlock on this device** stores the derived key, not the passphrase, in `localStorage`. Anyone who can read that browser profile can decrypt the notes. Leave it off on a shared computer. **Lock** hides the map until the passphrase (or the saved key) is used again. **Forget this device** deletes the saved key.
+**Remember the unlock on this device** stores the derived key, not the passphrase, as a non-extractable `CryptoKey` in IndexedDB. The page can use it to decrypt, but its raw bytes cannot be read back out, even from devtools. Anyone who can open the site in that browser profile can still unlock the notes, so leave it off on a shared computer. (Older versions kept the raw key in `localStorage`; it is moved into IndexedDB on the next visit.)
+
+Personal notes (**Your notes**) and **Inbox** captures are encrypted with the same key before they are written to `localStorage`, and the plaintext is dropped on **Lock**. Notes saved in plaintext by an older version are encrypted and the plaintext copy deleted on the next unlock. If a stored copy does not decrypt with the passphrase in use (for example after `--fresh-salt`), it is moved aside to `kc-notes-sealed-v1:unreadable` / `kc-inbox-sealed-v1:unreadable` rather than overwritten. **Lock** hides the map until the passphrase (or the saved key) is used again. **Forget this device** deletes the saved key.
 
 ## Merge edits back into the master files
 
@@ -188,4 +189,6 @@ Serve the same folder with any static host. `python3 -m http.server` is enough t
 | `tools/encrypt` | Encrypt a directory of plaintext branch files. |
 | `tools/merge_edits` | Fold an exported edit file into the plaintext masters. |
 | `tools/selftest.mjs` | Round-trip, render, layout, and merge checks. |
-| `sample-data/` | Fictional plaintext behind the committed `data/` catalog. |
+| `js/sealed-storage.js` | Keeps personal notes and inbox captures encrypted in `localStorage`. |
+| `js/keystore.js` | Remembers the unlock as a non-extractable key in IndexedDB. |
+| `.github/workflows/selftest.yml` | Runs the self-test on every push and pull request. |

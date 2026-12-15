@@ -4,7 +4,7 @@
  */
 import { canonicalAbbrKey, listAbbrKeys, abbrSenses } from "./abbr.js";
 import { wrapPanelAbbrs } from "./abbr.js";
-import { formatInlineBold } from "./notes.js";
+import { escapeHtml, formatInlineBold } from "./notes.js";
 
 let catalog = { entries: [], bySlug: new Map(), size: 0 };
 let hooks = null;
@@ -598,14 +598,6 @@ export function buildGlossary(nodeIndex, ctx = {}) {
   catalog.entries.sort((a, b) => PLAIN_ORDER(a.letter, b.letter) || TITLE_ORDER(a.title, b.title));
   catalog.size = catalog.entries.length;
   return { size: catalog.size };
-}
-
-function escapeHtml(s) {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function haystack(entry) {

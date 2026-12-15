@@ -49,9 +49,9 @@ export async function deriveKey(passphrase, salt, iterations, extractable = true
   );
 }
 
-export async function importRawKey(raw) {
+export async function importRawKey(raw, extractable = true) {
   const bytes = raw instanceof Uint8Array ? raw : b64ToBytes(raw);
-  return subtle.importKey("raw", bytes, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+  return subtle.importKey("raw", bytes, { name: "AES-GCM", length: 256 }, extractable, ["encrypt", "decrypt"]);
 }
 
 export async function exportRawKey(key) {

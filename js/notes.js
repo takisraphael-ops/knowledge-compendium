@@ -11,6 +11,26 @@ export function escapeHtml(s) {
   }[c]));
 }
 
+/**
+ * Escape a title and wrap each case-insensitive match of `query` in <mark>.
+ * The raw title is split first and each piece escaped afterwards, so a query
+ * can never land inside an entity such as `&amp;`, and queries containing
+ * `&`, `<` or `"` still match.
+ */
+export function highlightTitle(title, query) {
+  const text = String(title ?? "");
+  const q = String(query ?? "");
+  if (q.length < 2) return escapeHtml(text);
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
+  let out = "";
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    out += escapeHtml(text.slice(last, m.index)) + `<mark>${escapeHtml(m[0])}</mark>`;
+    last = m.index + m[0].length;
+  }
+  return out + escapeHtml(text.slice(last));
+}
+
 /** Escape a definition, then turn **bold** into <strong>. Leaves *** masks alone. */
 export function formatInlineBold(s) {
   return escapeHtml(s).replace(/(?<!\*)\*\*(?!\*)([^*]+?)\*\*(?!\*)/g, "<strong>$1</strong>");
