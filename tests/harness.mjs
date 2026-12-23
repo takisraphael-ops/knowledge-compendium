@@ -79,7 +79,6 @@ export const MAIN_SPLIT_FILES = [
   "js/theme.js",
   "js/ui-kit.js",
   "js/derived.js",
-  "js/map-view.js",
   "js/overview-view.js",
   "js/outline-view.js",
   "js/nav.js",

@@ -1,9 +1,7 @@
 import { check, root } from "./harness.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { performance } from "node:perf_hooks";
 import { decryptJson, deriveKey } from "../js/crypto.js";
-import { assignSides, boxesOverlap, layoutMap } from "../js/layout.js";
 import { buildIndex, editCount, emptyEdits, filterHidesChildren, idsPassingDocFilter, materialize, normalizeEdits, normalizeNode, searchBlob, subtreeIds, wouldCycle } from "../js/model.js";
 import { formatInlineBold, renderKeyTerms, renderNotes } from "../js/notes.js";
 import { parseHash } from "../js/route.js";
@@ -158,24 +156,6 @@ export async function runPrivateCorpus() {
       if (out.includes("<table>")) rendered.tables += 1;
     }
     check(`private render blocks ${rendered.blocks} tables ${rendered.tables}`, rendered.blocks > 10 && rendered.tables > 10);
-    const pSides = assignSides(priv.rootId, priv.children);
-    const t1 = performance.now();
-    const laid = layoutMap({
-      rootId: priv.rootId,
-      children: priv.children,
-      measure: (id) => ({ w: 180, h: id === priv.rootId ? 54 : 40 }),
-      isOpen: () => true,
-      kidsOf: (id) => priv.children.get(id) || [],
-      sides: pSides,
-      colors: new Map(),
-    });
-    const layoutMs = performance.now() - t1;
-    let bad = 0;
-    const boxes = [...laid.values()];
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) if (boxesOverlap(boxes[i], boxes[j], 1)) bad += 1;
-    }
-    check(`private layout ${laid.size} in ${layoutMs.toFixed(0)}ms overlaps ${bad}`, laid.size === priv.byId.size && bad === 0 && layoutMs < 400);
   } catch {
     console.log("skip private corpus (private/ not present)");
   }

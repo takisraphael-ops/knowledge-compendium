@@ -1,18 +1,11 @@
 /*
- * Knowledge Compendium shared palette.
- * Warm paper (#f3f1ec) and deep teal (#0f6e6b).
- * Future SVG diagrams should read these custom properties, or the same hex:
- *   surfaces  --paper --surface --panel --panel-elevated
- *   ink       --ink --ink-soft --muted
- *   lines     --line --line-strong
- *   radii     --radius-sm --radius-md --radius-lg
- *   shadows   --shadow-sm --shadow
- *   exam      --tint-gold-bg --tint-gold-border --tint-gold-ink
- *   memory    --tint-mint-bg --tint-mint-border --tint-mint-ink
- *   practice  --tint-lavender-bg --tint-lavender-border --tint-lavender-ink
- *   diagrams  --diagram-bg --diagram-border
- * Dark mode redefines the same names on :root[data-theme="dark"].
- * Diagram plates stay a light surface in both themes so embedded SVG ink stays legible.
+ * Knowledge Compendium shared palette — Dark-First Tactical aesthetic.
+ * Default dark mode: #0B0E14 canvas, #111622 elevated surfaces, #1E2738 1px borders,
+ * #E6EDF3 primary ink, #8B949E secondary ink, cyan #38BDF8, emerald #34D399,
+ * amber #FBBF24, coral #F87171.
+ * Light mode fallback uses clean cool-slate tones.
+ * Diagram plates stay a light cool-slate surface in both themes with local dark-ink
+ * tokens so embedded SVG diagrams stay razor-sharp.
  */
 
 @font-face {
@@ -42,39 +35,42 @@
 
 :root {
   color-scheme: light;
-  --paper: #f3f1ec;
-  --surface: #e7e2d8;
-  --panel: #fffcf8;
+  --paper: #f8fafc;
+  --surface: #f1f5f9;
+  --panel: #ffffff;
   --panel-elevated: #ffffff;
-  --ink: #1c2430;
-  --ink-soft: #3d4a63;
-  --muted: #535c66;
-  --line: #e3ddd2;
-  --line-strong: #d4cdc2;
-  --teal: #0f6e6b;
-  --danger: #9f2d2d;
-  --amber: #9a6209;
-  --tint-gold-bg: #fbf6ea;
-  --tint-gold-border: #ead9b0;
-  --tint-gold-ink: #7a5d00;
-  --tint-mint-bg: #eef6f3;
-  --tint-mint-border: #c9e4da;
-  --tint-mint-ink: #1d6b52;
-  --tint-lavender-bg: #f4f1f8;
-  --tint-lavender-border: #ddd4ec;
-  --tint-lavender-ink: #5c4d78;
-  --diagram-bg: #f7f4ee;
-  --diagram-border: #e0d9cc;
+  --code-bg: #f1f5f9;
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --teal: #0284c7;
+  --good: #059669;
+  --danger: #dc2626;
+  --amber: #b45309;
+  --on-accent: #ffffff;
+  --tint-gold-bg: #fffbeb;
+  --tint-gold-border: #fde68a;
+  --tint-gold-ink: #92400e;
+  --tint-mint-bg: #ecfdf5;
+  --tint-mint-border: #a7f3d0;
+  --tint-mint-ink: #065f46;
+  --tint-lavender-bg: #f0f9ff;
+  --tint-lavender-border: #bae6fd;
+  --tint-lavender-ink: #0369a1;
+  --diagram-bg: #ffffff;
+  --diagram-border: #cbd5e1;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 18px;
-  --shadow-sm: 0 1px 1px rgba(28, 36, 48, 0.04);
-  --shadow: 0 1px 2px rgba(28, 36, 48, 0.06), 0 10px 28px rgba(28, 36, 48, 0.06);
-  --heading-1: 2.25rem;
-  --heading-2: 1.7rem;
-  --heading-3: 1.28rem;
-  --heading-4: 1.05rem;
-  --measure: 66ch;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow: 0 2px 6px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(15, 23, 42, 0.08);
+  --heading-1: 2.1rem;
+  --heading-2: 1.65rem;
+  --heading-3: 1.24rem;
+  --heading-4: 1.02rem;
+  --measure: 72ch;
   --sans: "Inter", "Liberation Sans", "Segoe UI", Helvetica, Arial, sans-serif;
   --serif: "Newsreader", "Iowan Old Style", Palatino, "Liberation Serif", Georgia, serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "Liberation Mono", monospace;
@@ -82,37 +78,52 @@
   background: var(--paper);
   font-family: var(--sans);
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.55;
   font-optical-sizing: auto;
   font-synthesis: none;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #14191f;
-  --surface: #1e262f;
-  --panel: #1b222a;
-  --panel-elevated: #222b35;
-  --ink: #e6ebf0;
+  --paper: #0b0e14;
+  --surface: #141b29;
+  --panel: #111622;
+  --panel-elevated: #161d2c;
+  --code-bg: #080b10;
+  --ink: #e6edf3;
   --ink-soft: #b8c4d4;
-  --muted: #9aa6b2;
-  --line: #2a333d;
-  --line-strong: #3d4b5c;
-  --teal: #3fb8b2;
-  --danger: #e26d6d;
-  --amber: #e0b15a;
-  --tint-gold-bg: #2c2718;
-  --tint-gold-border: #6b5830;
-  --tint-gold-ink: #f0d48a;
-  --tint-mint-bg: #152824;
-  --tint-mint-border: #2f5c50;
-  --tint-mint-ink: #b7e6d4;
-  --tint-lavender-bg: #262333;
-  --tint-lavender-border: #4a4268;
-  --tint-lavender-ink: #ddd2f4;
-  --diagram-bg: #f6f4ee;
-  --diagram-border: #d9d2c4;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45);
+  --muted: #8b949e;
+  --line: #1e2738;
+  --line-strong: #2c384e;
+  --teal: #38bdf8;
+  --good: #34d399;
+  --danger: #f87171;
+  --amber: #fbbf24;
+  --on-accent: #06131f;
+  --tint-gold-bg: #1c180f;
+  --tint-gold-border: #4d3b14;
+  --tint-gold-ink: #fbbf24;
+  --tint-mint-bg: #0d1e19;
+  --tint-mint-border: #1b4d3e;
+  --tint-mint-ink: #34d399;
+  --tint-lavender-bg: #0d1b2a;
+  --tint-lavender-border: #1e4260;
+  --tint-lavender-ink: #38bdf8;
+  --diagram-bg: #f1f5f9;
+  --diagram-border: #cbd5e1;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 16px 36px rgba(0, 0, 0, 0.5);
+  scrollbar-color: var(--line-strong) transparent;
 }
 
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+}

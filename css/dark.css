@@ -1,9 +1,17 @@
-/* Dark-mode palette tokens live with the shared palette at the top of this file. */
-:root[data-theme="dark"] #panel,
-:root[data-theme="dark"] .modal-card,
+/* Dark-mode component overrides layered on top of css/tokens.css. */
+:root[data-theme="dark"] #panel {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .modal-card {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
 :root[data-theme="dark"] #revise,
 :root[data-theme="dark"] #glossary {
-  background: var(--panel);
+  background: var(--paper);
   color: var(--ink);
   border-color: var(--line);
 }
@@ -13,7 +21,6 @@
 :root[data-theme="dark"] #move-q,
 :root[data-theme="dark"] #import-text,
 :root[data-theme="dark"] .row-actions button,
-:root[data-theme="dark"] .map-controls button,
 :root[data-theme="dark"] #edits-menu button,
 :root[data-theme="dark"] .tool,
 :root[data-theme="dark"] #doc-filter,
@@ -21,48 +28,79 @@
 :root[data-theme="dark"] .subtopic,
 :root[data-theme="dark"] .rev-card,
 :root[data-theme="dark"] .gloss-card,
-:root[data-theme="dark"] .ov-card,
-:root[data-theme="dark"] .ov-chip,
 :root[data-theme="dark"] .outline-toolbar button {
-  background: #222b35;
-  border-color: #323e4b;
+  background: var(--panel-elevated);
+  border-color: var(--line-strong);
   color: var(--ink);
 }
-:root[data-theme="dark"] .ov-card { border-left-color: var(--c, var(--teal)); }
-:root[data-theme="dark"] .ov-due {
-  color: var(--teal);
-  border-color: var(--teal);
+:root[data-theme="dark"] .ov-card {
+  background: var(--panel);
+  border-color: var(--line);
+  border-left-color: var(--c, var(--teal));
+}
+:root[data-theme="dark"] .ov-chip {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink-soft);
 }
 :root[data-theme="dark"] .search-wrap input { background: transparent; color: var(--ink); }
 :root[data-theme="dark"] .sr-mark,
-:root[data-theme="dark"] .sr-title mark { background: #5a4a1e; color: #fff8e0; }
+:root[data-theme="dark"] .sr-title mark {
+  background: color-mix(in srgb, var(--amber) 32%, transparent);
+  color: var(--ink);
+}
 :root[data-theme="dark"] .match-nav button:hover,
 :root[data-theme="dark"] .icon-btn:hover,
-:root[data-theme="dark"] .tool:hover { background: #2c3744; }
-:root[data-theme="dark"] code,
-:root[data-theme="dark"] pre {
-  background: #25303b;
-  color: #e6ebf0;
+:root[data-theme="dark"] .tool:hover {
+  background: color-mix(in srgb, var(--ink) 8%, var(--panel-elevated));
+}
+:root[data-theme="dark"] code {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:root[data-theme="dark"] pre,
+:root[data-theme="dark"] .notes pre {
+  background: var(--code-bg);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:root[data-theme="dark"] pre code,
+:root[data-theme="dark"] .notes pre code {
+  background: transparent;
+  border: 0;
+  color: inherit;
 }
 :root[data-theme="dark"] table th {
-  background: #222b35;
+  background: var(--surface);
   color: var(--ink);
 }
 :root[data-theme="dark"] table td,
 :root[data-theme="dark"] table th { border-color: var(--line); }
 :root[data-theme="dark"] .src-block,
 :root[data-theme="dark"] .panel-key-points {
-  background: var(--panel-elevated);
+  background: var(--panel);
   border-color: var(--line);
 }
-:root[data-theme="dark"] a { color: #5fd1cb; }
-/* Diagram plates stay on the light diagram tokens so pastel fills stay legible against a dark panel. */
+:root[data-theme="dark"] a { color: var(--teal); }
+:root[data-theme="dark"] .solid,
+:root[data-theme="dark"] .row-actions button.solid {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--on-accent);
+}
+/* Diagram plates stay on a light surface with local dark ink so embedded SVG text stays sharp. */
 :root[data-theme="dark"] .kc-diagram-plate,
 :root[data-theme="dark"] figure.kc-diagram:not(:has(.kc-diagram-plate)) {
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --muted: #475569;
+  --teal: #0284c7;
+  --line: #cbd5e1;
   background: var(--diagram-bg);
   border-color: var(--diagram-border);
-  color: #1c2430;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 16px 34px rgba(0, 0, 0, 0.4);
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 16px 34px rgba(0, 0, 0, 0.45);
 }
 :root[data-theme="dark"] figure.kc-diagram {
   color: inherit;
@@ -78,22 +116,18 @@
 :root[data-theme="dark"] .expanded-block,
 :root[data-theme="dark"] .full-notes,
 :root[data-theme="dark"] .src-block {
-  background: var(--panel-elevated);
+  background: var(--panel);
   border-color: var(--line);
   color: var(--ink);
 }
-:root[data-theme="dark"] .your-notes { border-left-color: var(--tint-gold-ink); }
-:root[data-theme="dark"] .your-notes-label { color: var(--tint-gold-ink); }
-:root[data-theme="dark"] .expanded-block { border-left-color: var(--teal); }
-:root[data-theme="dark"] .notes code,
-:root[data-theme="dark"] .notes pre {
-  background: var(--surface);
-  border-color: var(--line);
-  color: var(--ink);
-}
+:root[data-theme="dark"] .your-notes { border-left-color: var(--amber); }
+:root[data-theme="dark"] .your-notes-label { color: var(--amber); }
+:root[data-theme="dark"] .expanded-block { border-left-color: var(--good); }
+:root[data-theme="dark"] .expanded-label { color: var(--good); }
 :root[data-theme="dark"] .notes th {
   background: var(--surface);
   color: var(--ink);
 }
-:root[data-theme="dark"] .notes tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-
+:root[data-theme="dark"] .notes tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}

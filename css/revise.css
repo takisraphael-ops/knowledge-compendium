@@ -9,9 +9,9 @@
   padding: 0 5px;
   border-radius: 999px;
   background: var(--teal);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
   line-height: 1;
 }
 body.revise-open #stage { display: none !important; }
@@ -19,20 +19,13 @@ body.revise-open .search-wrap,
 body.revise-open .util-field,
 body.revise-open #doc-filter,
 body.revise-open #count { display: none; }
-body.revise-open.panel-open header,
-body.revise-open.panel-open #hint {
-  visibility: visible;
-  pointer-events: auto;
-}
-body.revise-open.panel-open #viewport,
-body.revise-open.panel-open .map-controls { visibility: hidden; pointer-events: none; }
 
 #revise {
   flex: 1;
   min-height: 0;
   overflow: auto;
   background:
-    radial-gradient(900px 420px at 50% -20%, rgba(15, 110, 107, 0.06), transparent 60%),
+    radial-gradient(900px 420px at 50% -20%, color-mix(in srgb, var(--teal) 8%, transparent), transparent 60%),
     var(--paper);
   scroll-padding-bottom: 24px;
 }
@@ -51,7 +44,7 @@ body.revise-open.panel-open .map-controls { visibility: hidden; pointer-events: 
   position: sticky;
   top: 0;
   z-index: 2;
-  background: linear-gradient(var(--paper) 70%, rgba(243, 241, 236, 0));
+  background: linear-gradient(var(--paper) 75%, transparent);
   padding: 4px 0 10px;
 }
 .rev-top-title { min-width: 0; flex: 1; }
@@ -312,8 +305,8 @@ body.revise-open.panel-open .map-controls { visibility: hidden; pointer-events: 
   background: color-mix(in srgb, var(--teal) 14%, var(--panel));
 }
 .rev-grade.g-easy {
-  border-color: color-mix(in srgb, #2f8f4e 40%, var(--line));
-  background: color-mix(in srgb, #2f8f4e 14%, var(--panel));
+  border-color: color-mix(in srgb, var(--good) 45%, var(--line));
+  background: color-mix(in srgb, var(--good) 14%, var(--panel));
 }
 .rev-grade:hover { filter: brightness(0.98); }
 .rev-open-topic {

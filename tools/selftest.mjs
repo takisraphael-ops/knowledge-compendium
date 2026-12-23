@@ -3,7 +3,6 @@
 import { getFailedCount } from "../tests/harness.mjs";
 import { runNotes, runNotesExtra } from "../tests/notes.mjs";
 import { runModel, runPrivateCorpus } from "../tests/model.mjs";
-import { runLayout } from "../tests/layout.mjs";
 import { runCrypto } from "../tests/crypto.mjs";
 import { runProgress, runInbox } from "../tests/progress.mjs";
 import { runPbq } from "../tests/pbq.mjs";
@@ -20,7 +19,6 @@ import { runSealedStorage } from "../tests/sealed-storage.mjs";
 await runNotes();
 await runModel();
 await runNotesExtra();
-await runLayout();
 await runCrypto();
 await runPrivateCorpus();
 const progressKey = await runProgress();

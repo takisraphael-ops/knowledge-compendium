@@ -1,4 +1,4 @@
-// Topic reading panel, page rail, mobile reader chrome, panel resize, and table labels.
+// Topic reading panel, page rail, Prev/Next pager, and scrollable table labels.
 
 import { wrapPanelAbbrs } from "./abbr.js";
 import {
@@ -9,11 +9,10 @@ import {
   practiceCardId,
   termCardId,
 } from "./cards.js";
-import { branchInfo } from "./derived.js";
+import { branchColor, branchInfo } from "./derived.js";
 import { addSubtopic, deleteSelected, openMove, saveForm } from "./editor.js";
 import { initExploded } from "./exploded.js";
 import { openGlossary, openRevise } from "./glossary-view.js";
-import { branchColor, draw, fit } from "./map-view.js";
 import { ancestorIds, docLabel, idsPassingDocFilter, safeUrl } from "./model.js";
 import {
   escapeHtml,
@@ -31,6 +30,7 @@ import {
   SHOW_TIDIED,
   YOUR_NOTES_LABEL,
 } from "./notes.js";
+import { draw, prevNextTopics } from "./outline-view.js";
 import { isBookmarked, noteOpenedTopic, toggleBookmark, topicHasRevisionCards } from "./overview-view.js";
 import { flushPersonalNote, notePipHtml, personalNoteHtml } from "./personal-notes.js";
 import { initPuzzles } from "./puzzle.js";
@@ -45,10 +45,10 @@ import {
 import { tierFor, tierLabel } from "./readiness.js";
 import { getReviseStore } from "./revise.js";
 import { subjectOfNode } from "./route.js";
-import { clearSelection, openNode, select, subjectBySlug } from "./router.js";
+import { openNode, select, subjectBySlug } from "./router.js";
 import { statsForCards } from "./schedule.js";
 import { runSearch, searchIsActive } from "./search-ui.js";
-import { $, els, PANEL_DESKTOP, PANEL_WIDTH_KEY, PHONE_READER, state, ui } from "./state.js";
+import { $, els, state, ui } from "./state.js";
 
 export function sectionsOf(node) {
   const ids = node?.sectionIds || [];
@@ -71,10 +71,6 @@ export function fillFullNotes(node) {
   body.innerHTML = renderFullNotes(sectionsOf(node), node, docLabel);
   body.dataset.ready = "1";
   applyAbbrs();
-}
-
-export function isPhoneReader() {
-  return window.matchMedia(PHONE_READER).matches;
 }
 
 export function closeMoreMenu() {
@@ -102,23 +98,16 @@ export function syncPanelStickyHeight() {
   els.panel.style.setProperty("--panel-sticky-h", `${Math.ceil(top.getBoundingClientRect().height)}px`);
 }
 
-export function syncPhoneReaderChrome() {
-  const on = isPhoneReader() && Boolean(state.selected) && els.panel?.classList.contains("open");
-  document.body.classList.toggle("phone-reader", on);
-  const inertTargets = [
-    document.querySelector("#app > header"),
-    els.viewport,
-    els.overviewGrid,
-    els.outlineView,
-    ...document.querySelectorAll(".map-controls, #hint"),
-  ];
-  const concealMap = state.mode === "overview" || (state.mode === "subject" && state.viewMode === "outline");
-  for (const el of inertTargets) {
-    if (!el) continue;
-    const force = el === els.viewport && concealMap;
-    if (on || force) el.setAttribute("inert", "");
-    else el.removeAttribute("inert");
-  }
+export function topicPagerHtml(id) {
+  const { prev, next } = prevNextTopics(id);
+  if (!prev && !next) return "";
+  const prevBtn = prev
+    ? `<button type="button" class="pager-btn pager-prev" data-act="open-pager" data-id="${escapeHtml(prev.id)}"><span class="pager-dir">← Previous</span><span class="pager-title">${escapeHtml(prev.title)}</span></button>`
+    : `<span class="pager-spacer" aria-hidden="true"></span>`;
+  const nextBtn = next
+    ? `<button type="button" class="pager-btn pager-next" data-act="open-pager" data-id="${escapeHtml(next.id)}"><span class="pager-dir">Next →</span><span class="pager-title">${escapeHtml(next.title)}</span></button>`
+    : `<span class="pager-spacer" aria-hidden="true"></span>`;
+  return `<nav class="topic-pager" aria-label="Previous and next topic">${prevBtn}${nextBtn}</nav>`;
 }
 
 export function jumpBarHtml(items) {
@@ -246,12 +235,11 @@ export function renderPanel() {
       <div class="empty-panel">
         <p class="eyebrow">Knowledge compendium</p>
         <h1>${escapeHtml(root?.title || "Compendium")}</h1>
-        <p>${escapeHtml(root?.summary || "Select a topic on the map.")}</p>
-        <p class="muted">${state.index.byId.size} topics. Click a branch to open it. Scroll to zoom, drag to move.</p>
+        <p>${escapeHtml(root?.summary || "Select a topic in the outline.")}</p>
+        <p class="muted">${state.index.byId.size} topics. Pick a topic from the sidebar to read its notes.</p>
         <p><button type="button" class="solid" data-act="open-glossary">A–Z glossary</button></p>
       </div>`;
     syncPanelStickyHeight();
-    syncPhoneReaderChrome();
     return;
   }
   noteOpenedTopic(id);
@@ -280,7 +268,7 @@ export function renderPanel() {
     ? `<p class="banner">Hidden by the current source filter.</p>`
     : "";
   const orphan = !node.parentId && id !== state.index.rootId || (node.parentId && !state.index.byId.has(node.parentId));
-  const orphanNote = orphan ? `<p class="banner">This topic is not on the map because its parent is missing.</p>` : "";
+  const orphanNote = orphan ? `<p class="banner">This topic has a missing parent and is not shown in the outline.</p>` : "";
 
   if (state.editing) {
     els.panel.innerHTML = `
@@ -300,7 +288,6 @@ export function renderPanel() {
       <div class="row-actions"><button type="button" class="solid" data-act="save">Save on this device</button></div>
       </div>`;
     syncPanelStickyHeight();
-    syncPhoneReaderChrome();
     return;
   }
 
@@ -353,10 +340,6 @@ export function renderPanel() {
   els.panel.innerHTML = `
     <div class="panel-top" style="--c:${branchColor(id)}">
       <div class="panel-bar">
-        <button type="button" class="panel-back" data-act="close-panel" aria-label="Back to map">
-          <span class="panel-back-label">Map</span>
-          <span class="panel-back-x" aria-hidden="true">×</span>
-        </button>
         <div class="crumbs">${crumbHtml}</div>
         ${topicReadinessHtml(node)}
         ${panelStudyActions(id)}
@@ -382,6 +365,7 @@ export function renderPanel() {
     ${kidLinks ? `<h2 class="subhead">Subtopics</h2><div class="subtopics">${kidLinks}</div>` : ""}
     ${personalNoteHtml(id)}
     ${backlinksHtml(id)}
+    ${topicPagerHtml(id)}
     </div>
     ${pageRailFor(node, jumpItems)}
     </div>`;
@@ -396,7 +380,6 @@ export function renderPanel() {
   applyAbbrs();
   requestAnimationFrame(() => {
     syncPanelStickyHeight();
-    syncPhoneReaderChrome();
     updateRailCurrent();
   });
 }
@@ -406,6 +389,7 @@ export function onPanelClick(e) {
   if (!btn || !els.panel.contains(btn)) return;
   const act = btn.dataset.act;
   if (act === "open") select(btn.dataset.id, { toggle: true });
+  else if (act === "open-pager") select(btn.dataset.id, { toggle: false, push: true });
   else if (act === "open-ref") openNode(btn.dataset.id, { push: true });
   else if (act === "open-glossary") openGlossary({ push: true });
   else if (act === "bookmark") toggleBookmark(state.selected);
@@ -419,8 +403,6 @@ export function onPanelClick(e) {
         sectionId: id === subject.rootId ? null : id,
       });
     }
-  } else if (act === "close-panel") {
-    clearSelection({ push: true });
   } else if (act === "toggle-more") {
     e.stopPropagation();
     toggleMoreMenu(btn);
@@ -472,115 +454,6 @@ export function onPanelClick(e) {
     draw();
     if (searchIsActive()) runSearch({ focus: false });
   }
-}
-
-export function isDesktopPanel() {
-  return window.matchMedia(PANEL_DESKTOP).matches;
-}
-
-export function panelWidthBounds() {
-  const vw = window.innerWidth;
-  const min = 360;
-  const max = Math.max(min, Math.min(Math.round(vw * 0.75), vw - 280));
-  return { min, max };
-}
-
-export function clampPanelWidth(px) {
-  const { min, max } = panelWidthBounds();
-  return Math.round(Math.min(max, Math.max(min, px)));
-}
-
-export function defaultPanelWidth() {
-  const vw = window.innerWidth;
-  // 1280px matches the side-rail breakpoint in css/reader.css.
-  if (vw >= 1280) return clampPanelWidth(Math.max(Math.min(1040, vw * 0.75), vw * 0.68));
-  return clampPanelWidth(Math.max(640, vw * 0.54));
-}
-
-export function applyPanelWidth(px, { persist = false } = {}) {
-  const width = clampPanelWidth(px);
-  document.documentElement.style.setProperty("--panel-width", `${width}px`);
-  if (els.panelResizer) {
-    els.panelResizer.hidden = !isDesktopPanel();
-    els.panelResizer.setAttribute("aria-valuenow", String(width));
-    els.panelResizer.setAttribute("aria-valuemin", String(panelWidthBounds().min));
-    els.panelResizer.setAttribute("aria-valuemax", String(panelWidthBounds().max));
-  }
-  if (persist) {
-    try { localStorage.setItem(PANEL_WIDTH_KEY, String(width)); } catch { /* ignore */ }
-  }
-  return width;
-}
-
-export function readStoredPanelWidth() {
-  try {
-    const n = Number(localStorage.getItem(PANEL_WIDTH_KEY));
-    if (Number.isFinite(n) && n >= 300) return n;
-  } catch { /* ignore */ }
-  return null;
-}
-
-export function initPanelWidth() {
-  if (!isDesktopPanel()) {
-    if (els.panelResizer) els.panelResizer.hidden = true;
-    return;
-  }
-  const stored = readStoredPanelWidth();
-  applyPanelWidth(stored ?? defaultPanelWidth(), { persist: false });
-}
-
-export function wirePanelResize() {
-  const handle = els.panelResizer;
-  if (!handle) return;
-  handle.setAttribute("aria-valuetext", "Notes panel width");
-  initPanelWidth();
-
-  let drag = null;
-  handle.addEventListener("pointerdown", (e) => {
-    if (!isDesktopPanel() || e.button) return;
-    const startW = els.panel.getBoundingClientRect().width;
-    drag = { x: e.clientX, w: startW, id: e.pointerId };
-    handle.setPointerCapture(e.pointerId);
-    document.body.classList.add("panel-resizing");
-    e.preventDefault();
-  });
-  handle.addEventListener("pointermove", (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    // Handle is on the left edge: dragging left (smaller clientX) widens the panel.
-    applyPanelWidth(drag.w + (drag.x - e.clientX));
-  });
-  const end = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const width = applyPanelWidth(els.panel.getBoundingClientRect().width, { persist: true });
-    drag = null;
-    document.body.classList.remove("panel-resizing");
-    if (!state.userMoved) fit();
-    void width;
-  };
-  handle.addEventListener("pointerup", end);
-  handle.addEventListener("pointercancel", end);
-  handle.addEventListener("keydown", (e) => {
-    if (!isDesktopPanel()) return;
-    const step = e.shiftKey ? 48 : 16;
-    const cur = els.panel.getBoundingClientRect().width;
-    let next = cur;
-    if (e.key === "ArrowLeft") next = cur + step;
-    else if (e.key === "ArrowRight") next = cur - step;
-    else if (e.key === "Home") next = panelWidthBounds().max;
-    else if (e.key === "End") next = panelWidthBounds().min;
-    else return;
-    e.preventDefault();
-    applyPanelWidth(next, { persist: true });
-    if (!state.userMoved) fit();
-  });
-  window.addEventListener("resize", () => {
-    if (!isDesktopPanel()) {
-      handle.hidden = true;
-      return;
-    }
-    const stored = readStoredPanelWidth();
-    applyPanelWidth(stored ?? defaultPanelWidth());
-  });
 }
 
 // Scrollable tables: only a table wider than its column becomes a keyboard

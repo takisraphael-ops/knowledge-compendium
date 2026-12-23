@@ -8,20 +8,18 @@ import { confirmDiscard, confirmImport, discardEdits, exportEdits, openImport } 
 import { renderGistSyncSection } from "./gist-sync.js";
 import { leaveRevise, onGlossaryClick, openGlossary, openRevise } from "./glossary-view.js";
 import { glossarySlug, initGlossary, isGlossaryVisible } from "./glossary.js";
-import {
-  draw,
-  ensureVisible,
-  fit,
-  layoutRoot,
-  revealBranch,
-  setAutoFold,
-  syncAutoFoldButtons,
-  visibleKids,
-  zoomAt,
-} from "./map-view.js";
 import { ancestorIds, editCount, idsPassingDocFilter, orphanIds } from "./model.js";
 import { clearSourceFilter, closeUtilMenu, onBreadcrumbClick, onSubjectSwitch, setUtilMenu } from "./nav.js";
-import { collapseAll, expandAll, onOutlineClick, setViewMode, updateViewSwitch } from "./outline-view.js";
+import {
+  closeOutlineDrawer,
+  collapseAll,
+  draw,
+  expandAll,
+  layoutRoot,
+  onOutlineClick,
+  toggleOutlineSidebar,
+  visibleKids,
+} from "./outline-view.js";
 import { onOverviewClick } from "./overview-view.js";
 import {
   closeInbox,
@@ -46,7 +44,7 @@ import {
 } from "./progress-io.js";
 import { initRevise, isReviseVisible, prepareToLeaveRevise } from "./revise.js";
 import { isUnder } from "./route.js";
-import { applyRoute, clearSelection, onAppLinkClick, openNode, writeRoute } from "./router.js";
+import { applyRoute, onAppLinkClick, openNode, writeRoute } from "./router.js";
 import {
   hideSearchDropdown,
   markCurrentHit,
@@ -56,7 +54,7 @@ import {
   stepHit,
   visibleDropdownHits,
 } from "./search-ui.js";
-import { $, app, els, nodeButtons, state, ui } from "./state.js";
+import { $, app, els, state, ui } from "./state.js";
 import {
   closeMoreMenu,
   fillFullNotes,
@@ -64,9 +62,7 @@ import {
   onPanelClick,
   renderPanel,
   syncPanelStickyHeight,
-  syncPhoneReaderChrome,
   updateRailCurrent,
-  wirePanelResize,
 } from "./topic-panel.js";
 import { closeModal, cssEscape, toast } from "./ui-kit.js";
 
@@ -114,15 +110,13 @@ export function treeKeysAllowed() {
   if (state.mode !== "subject") return false;
   if (isReviseVisible() || isGlossaryVisible()) return false;
   if (!els.modal.hidden || state.editing) return false;
-  const el = document.activeElement;
-  if (el === els.panelResizer) return false;
-  if (isTypingTarget(el)) return false;
+  if (isTypingTarget(document.activeElement)) return false;
   return true;
 }
 
 export function panelKeysAllowed() {
   if (!state.index || els.app?.hidden) return false;
-  if (state.mode !== "subject" && state.mode !== "overview") return false;
+  if (state.mode !== "subject") return false;
   if (isReviseVisible() || isGlossaryVisible()) return false;
   if (!els.modal.hidden || state.editing) return false;
   if (isTypingTarget(document.activeElement)) return false;
@@ -156,24 +150,16 @@ export function moveSelection(id, { push = false } = {}) {
   state.fullNotesOpen = false;
   state.showOriginal = false;
   for (const a of ancestorIds(state.index, id)) state.expanded.add(a);
-  els.hint.hidden = true;
   writeRoute({ push });
-  if (state.mode === "subject" && state.viewMode === "outline") state.outlineScrollTo = id;
+  if (state.mode === "subject") state.outlineScrollTo = id;
   draw();
   renderPanel();
-  if (state.viewMode !== "outline") {
-    revealBranch(id);
-    requestAnimationFrame(() => ensureVisible(id));
-  }
+  if (els.panel) els.panel.scrollTop = 0;
   focusSelectedTopic(id);
 }
 
 export function focusSelectedTopic(id) {
-  if (state.viewMode === "outline") {
-    els.outlineTree?.querySelector(`[data-ol-select="${cssEscape(id)}"]`)?.focus({ preventScroll: true });
-    return;
-  }
-  nodeButtons.get(id)?.focus({ preventScroll: true });
+  els.outlineTree?.querySelector(`[data-ol-select="${cssEscape(id)}"]`)?.focus({ preventScroll: true });
 }
 
 export function expandSelectedNode() {
@@ -231,12 +217,7 @@ export function onTreeArrow(key) {
 }
 
 export function toggleReadingPanel() {
-  if (state.selected) {
-    clearSelection({ push: false });
-    return;
-  }
-  const id = state.lastPanelId;
-  if (id && state.index?.byId.has(id)) openNode(id, { push: false });
+  toggleOutlineSidebar();
 }
 
 export function wireChrome() {
@@ -265,6 +246,7 @@ export function wireChrome() {
   });
   paintInboxBadge();
   els.inboxBtn?.addEventListener("click", () => {
+    closeUtilMenu();
     if (ui.inboxOpen) closeInbox();
     else openInbox();
   });
@@ -288,6 +270,7 @@ export function wireChrome() {
     } else openRevise({ push: true });
   });
   els.glossaryBtn?.addEventListener("click", () => {
+    closeUtilMenu();
     if (state.mode === "glossary" && !state.glossSlug) {
       els.glossary?.querySelector(".gloss-page")?.scrollTo?.(0, 0);
       return;
@@ -296,7 +279,6 @@ export function wireChrome() {
   });
   els.glossary?.addEventListener("click", onGlossaryClick);
   initRailCollapsed();
-  wirePanelResize();
   els.panel.addEventListener("scroll", updateRailCurrent, { passive: true });
   els.panel.addEventListener("click", onPanelClick);
   document.addEventListener("click", onDiagramClick);
@@ -318,14 +300,13 @@ export function wireChrome() {
   });
   window.addEventListener("resize", () => {
     syncPanelStickyHeight();
-    syncPhoneReaderChrome();
   });
   els.breadcrumb?.addEventListener("click", onBreadcrumbClick);
   els.subjectSwitch?.addEventListener("change", onSubjectSwitch);
   window.addEventListener("popstate", (e) => {
     if (!state.index) return;
     const restore = e.state?.kcRestore || null;
-    applyRoute({ fitMap: !restore, restore });
+    applyRoute({ restore });
   });
   els.panel.addEventListener("toggle", (e) => {
     const det = e.target.closest?.("details.full-notes");
@@ -400,33 +381,14 @@ export function wireChrome() {
     state.filter = idsPassingDocFilter(state.index, state.doc);
     draw();
     if (searchIsActive()) runSearch({ focus: false });
-    else fit();
   });
   $("source-empty-clear")?.addEventListener("click", () => clearSourceFilter());
-  $("expand-all").addEventListener("click", expandAll);
-  $("collapse-all").addEventListener("click", collapseAll);
+  els.outlineToggle?.addEventListener("click", toggleOutlineSidebar);
+  els.outlineBackdrop?.addEventListener("click", () => closeOutlineDrawer({ restoreFocus: true }));
   $("outline-expand")?.addEventListener("click", expandAll);
   $("outline-collapse")?.addEventListener("click", collapseAll);
-  $("autofold-btn")?.addEventListener("click", () => setAutoFold(!state.autoFold));
-  $("outline-autofold")?.addEventListener("click", () => setAutoFold(!state.autoFold));
-  els.viewMap?.addEventListener("click", () => setViewMode("map"));
-  els.viewOutline?.addEventListener("click", () => setViewMode("outline"));
   els.overviewGrid?.addEventListener("click", onOverviewClick);
   els.outlineView?.addEventListener("click", onOutlineClick);
-  syncAutoFoldButtons();
-  updateViewSwitch();
-  $("zoom-in").addEventListener("click", () => {
-    const r = els.viewport.getBoundingClientRect();
-    zoomAt(r.width / 2, r.height / 2, state.cam.k * 1.15);
-  });
-  $("zoom-out").addEventListener("click", () => {
-    const r = els.viewport.getBoundingClientRect();
-    zoomAt(r.width / 2, r.height / 2, state.cam.k / 1.15);
-  });
-  $("fit").addEventListener("click", () => {
-    state.userMoved = false;
-    fit();
-  });
   els.editsBtn.addEventListener("click", () => {
     const n = editCount(state.edits);
     const orphans = orphanIds(state.index);
@@ -500,7 +462,6 @@ export function wireChrome() {
   document.addEventListener("keydown", (e) => {
     if (focusSearchFromShortcut(e)) return;
     if (inboxShortcut(e)) return;
-    const typing = isTypingTarget(document.activeElement);
     if (e.key === "Escape") {
       if (ui.inboxOpen) {
         closeInbox();
@@ -510,11 +471,11 @@ export function wireChrome() {
       else if (els.utilMenu && !els.utilMenu.hidden) {
         closeUtilMenu();
         els.utilToggle?.focus();
+      } else if (state.drawerOpen) {
+        closeOutlineDrawer({ restoreFocus: true });
       } else if (state.editing) {
         state.editing = false;
         renderPanel();
-      } else if (state.selected) {
-        clearSelection({ push: true });
       } else if (els.search.value) {
         els.search.value = "";
         state.query = "";
@@ -530,15 +491,6 @@ export function wireChrome() {
       if (!panelKeysAllowed()) return;
       e.preventDefault();
       toggleReadingPanel();
-    } else if (!typing && e.key === "+" ) {
-      const r = els.viewport.getBoundingClientRect();
-      zoomAt(r.width / 2, r.height / 2, state.cam.k * 1.15);
-    } else if (!typing && e.key === "-" ) {
-      const r = els.viewport.getBoundingClientRect();
-      zoomAt(r.width / 2, r.height / 2, state.cam.k / 1.15);
     }
-  });
-  window.addEventListener("resize", () => {
-    if (!state.userMoved) fit();
   });
 }

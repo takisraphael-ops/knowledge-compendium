@@ -57,11 +57,7 @@ export function promptImportProgress() {
 export function applyImportedPrefs(prefs) {
   if (!prefs) return;
   if (prefs.theme === "dark" || prefs.theme === "light") app.applyTheme(prefs.theme);
-  if (prefs.viewMode === "map" || prefs.viewMode === "outline") state.viewMode = prefs.viewMode;
-  if (typeof prefs.autoFold === "boolean") state.autoFold = prefs.autoFold;
   if (prefs.examVersion === "701" || prefs.examVersion === "801") applyImportedExamVersion(prefs.examVersion);
-  app.syncAutoFoldButtons();
-  app.updateViewSwitch();
   if (!state.index || state.mode === "revise" || state.mode === "glossary") return;
   app.syncSurface();
 }

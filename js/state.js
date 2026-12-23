@@ -8,32 +8,30 @@
 
 import { DEFAULT_ITERATIONS } from "./crypto.js";
 import { emptyEdits } from "./model.js";
-import { AUTOFOLD_KEY, VIEW_MODE_KEY } from "./progress.js";
 import { createSealedStorage } from "./sealed-storage.js";
 
 export const PALETTE = [
-  "#1a73e8",
-  "#188038",
-  "#e37400",
-  "#9334e6",
-  "#d01884",
-  "#007b83",
-  "#c5221f",
-  "#7b1fa2",
-  "#0d904f",
-  "#b06000",
-  "#3949ab",
-  "#00838f",
-  "#ad1457",
-  "#558b2f",
+  "#38bdf8",
+  "#34d399",
+  "#fbbf24",
+  "#a78bfa",
+  "#f472b6",
+  "#2dd4bf",
+  "#fb923c",
+  "#60a5fa",
+  "#4ade80",
+  "#facc15",
+  "#818cf8",
+  "#22d3ee",
+  "#f87171",
+  "#a3e635",
 ];
 
 export const LOCK_FLAG = "kc-locked";
 export const DATA_BASE = new URL("../data/", import.meta.url);
 export const NOTE_SAVE_MS = 400;
 export const PHONE_READER = "(max-width: 700px)";
-export const PANEL_WIDTH_KEY = "kc-panel-width";
-export const PANEL_DESKTOP = "(min-width: 701px)";
+export const SIDEBAR_KEY = "kc.sidebar.v1";
 export const LETTER_TITLE_RE = /^(?:glossary|course 1)\s+[–-]/i;
 
 export const DOC_ORDER = {
@@ -52,20 +50,11 @@ export const store = createSealedStorage(localStorage, {
   },
 });
 
-export function readViewMode() {
+export function readSidebarCollapsed() {
   try {
-    const v = localStorage.getItem(VIEW_MODE_KEY);
-    if (v === "map" || v === "outline") return v;
+    return localStorage.getItem(SIDEBAR_KEY) === "1";
   } catch { /* ignore */ }
-  return "map";
-}
-
-export function readAutoFold() {
-  try {
-    const v = localStorage.getItem(AUTOFOLD_KEY);
-    if (v === "0" || v === "false" || v === "off") return false;
-  } catch { /* ignore */ }
-  return true;
+  return false;
 }
 
 export const $ = (id) => document.getElementById(id);
@@ -108,20 +97,12 @@ export const els = {
   revise: $("revise"),
   glossaryBtn: $("glossary-btn"),
   glossary: $("glossary"),
-  viewport: $("viewport"),
-  world: $("world"),
-  edges: $("edges"),
-  nodes: $("nodes"),
   overviewGrid: $("overview-grid"),
+  outlineToggle: $("outline-toggle"),
+  outlineBackdrop: $("outline-backdrop"),
   outlineView: $("outline-view"),
   outlineTree: $("outline-tree"),
-  viewSwitch: $("view-switch"),
-  viewMap: $("view-map"),
-  viewOutline: $("view-outline"),
   panel: $("panel"),
-  panelResizer: $("panel-resizer"),
-  zoomLabel: $("zoom-label"),
-  hint: $("hint"),
   modal: $("modal"),
   toast: $("toast"),
 };
@@ -136,7 +117,6 @@ export const state = {
   index: null,
   searchIndex: null,
   baseById: new Map(),
-  sides: new Map(),
   colors: new Map(),
   expanded: new Set(),
   selected: null,
@@ -154,18 +134,14 @@ export const state = {
   doc: "",
   filter: null,
   hitAncestors: new Set(),
-  cam: { x: 40, y: 40, k: 1 },
-  userMoved: false,
-  positions: new Map(),
   mode: "overview",
   slug: null,
   focusId: null,
   subjects: [],
   nodeBranch: new Map(),
-  viewSides: new Map(),
   redirects: {},
-  viewMode: readViewMode(),
-  autoFold: readAutoFold(),
+  sidebarCollapsed: readSidebarCollapsed(),
+  drawerOpen: false,
   outlineScrollTo: null,
   dueCount: 0,
   lastPanelId: null,
@@ -173,7 +149,6 @@ export const state = {
 };
 
 export const cardScopeCache = new Map();
-export const nodeButtons = new Map();
 export const deferred = { glossary: false, search: false, timer: 0, idle: 0 };
 
 export const ui = {

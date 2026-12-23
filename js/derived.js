@@ -3,7 +3,6 @@
 import { buildAbbrIndex, setAbbrIndex } from "./abbr.js";
 import { buildBacklinkIndex } from "./backlinks.js";
 import { buildGlossary } from "./glossary.js";
-import { assignSides } from "./layout.js";
 import { buildIndex, idsPassingDocFilter, materialize, normalizeNode } from "./model.js";
 import { setTermLinker } from "./notes.js";
 import { getDueCount, getReviseStore } from "./revise.js";
@@ -11,6 +10,21 @@ import { subjectOfNode } from "./route.js";
 import { isDue } from "./schedule.js";
 import { nodeIdFromCardId, warmSearchExtras } from "./search.js";
 import { app, cardScopeCache, deferred, els, LETTER_TITLE_RE, PALETTE, state } from "./state.js";
+
+/** Return the accent color assigned to a node's top-level branch. */
+export function branchColor(id) {
+  if (!state.index || !id) return "var(--teal)";
+  let cur = id;
+  const seen = new Set();
+  while (cur && !seen.has(cur)) {
+    if (state.colors.has(cur)) return state.colors.get(cur);
+    seen.add(cur);
+    const parent = state.index.byId.get(cur)?.parentId;
+    if (!parent || parent === state.index.rootId) break;
+    cur = parent;
+  }
+  return state.colors.get(cur) || "var(--teal)";
+}
 
 export function normTermKey(s) {
   return String(s || "")
@@ -64,13 +78,10 @@ export function rebuildDerived() {
   const nodes = materialize(state.baseNodes, state.edits);
   state.index = buildIndex(nodes);
   state.baseById = new Map(state.baseNodes.map((n) => [String(n.id), normalizeNode(n)]));
-  state.sides = assignSides(state.index.rootId, state.index.children);
   state.colors = new Map();
   const level1 = state.index.children.get(state.index.rootId) || [];
   level1.forEach((id, i) => state.colors.set(id, PALETTE[i % PALETTE.length]));
   app.buildSubjects();
-  const viewRoot = app.layoutRoot() || state.index.rootId;
-  state.viewSides = app.sidesForCurrentView(viewRoot);
   if (state.selected && !state.index.byId.has(state.selected)) {
     state.selected = null;
     state.editing = false;

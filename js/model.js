@@ -260,6 +260,33 @@ export function subtreeIds(index, id) {
   return out;
 }
 
+/** DFS preorder traversal of a subtree, honoring an optional doc-filter Set. */
+export function outlineOrder(index, rootId, filter = null) {
+  const out = [];
+  if (!index || !rootId || !index.byId.has(rootId)) return out;
+  const seen = new Set();
+  const walk = (id) => {
+    if (!id || seen.has(id) || !index.byId.has(id)) return;
+    if (filter && !filter.has(id)) return;
+    seen.add(id);
+    out.push(id);
+    for (const child of index.children.get(id) || []) walk(child);
+  };
+  walk(rootId);
+  return out;
+}
+
+/** Return adjacent topic IDs ({ prevId, nextId }) for currentId inside an ordered list. */
+export function prevNextInOrder(order, currentId) {
+  if (!Array.isArray(order) || !currentId) return { prevId: null, nextId: null };
+  const idx = order.indexOf(currentId);
+  if (idx === -1) return { prevId: null, nextId: null };
+  return {
+    prevId: idx > 0 ? order[idx - 1] : null,
+    nextId: idx + 1 < order.length ? order[idx + 1] : null,
+  };
+}
+
 export function wouldCycle(index, id, newParent) {
   if (!newParent) return false;
   if (newParent === id) return true;

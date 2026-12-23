@@ -135,6 +135,21 @@ function consumePuzzle(lines, i) {
   return { html: renderPuzzleBlock(inner.join("\n"), { sanitizeSvg: diagramSvgHtml }), next: j };
 }
 
+function consumeCodeFence(lines, i) {
+  const open = lines[i].trim().match(/^```([A-Za-z0-9_+-]*)\s*$/);
+  if (!open) return null;
+  const lang = open[1].toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  const inner = [];
+  let j = i + 1;
+  while (j < lines.length && !/^```\s*$/.test(lines[j].trim())) {
+    inner.push(lines[j]);
+    j++;
+  }
+  if (j < lines.length) j++;
+  const cls = lang ? ` class="language-${lang}"` : "";
+  return { html: `<pre><code${cls}>${escapeHtml(inner.join("\n"))}</code></pre>`, next: j };
+}
+
 function renderBlocks(lines, opts = {}) {
   const html = [];
   let i = 0;
@@ -142,6 +157,12 @@ function renderBlocks(lines, opts = {}) {
     const trimmed = lines[i].trim();
     if (!trimmed) {
       i++;
+      continue;
+    }
+    const fence = consumeCodeFence(lines, i);
+    if (fence) {
+      html.push(fence.html);
+      i = fence.next;
       continue;
     }
     if (/^[_—–-]{8,}$/.test(trimmed)) {
@@ -475,6 +496,8 @@ function renderBlocksHighlighted(lines, marks) {
     const raw = lines[i];
     const trimmed = raw.trim();
     if (!trimmed) { i++; continue; }
+    const fence = consumeCodeFence(lines, i);
+    if (fence) { html.push(fence.html); i = fence.next; continue; }
     if (/^[_—–-]{8,}$/.test(trimmed)) { html.push('<hr class="notes-rule" />'); i++; continue; }
     const diagram = consumeDiagram(lines, i);
     if (diagram) { html.push(diagram.html); i = diagram.next; continue; }

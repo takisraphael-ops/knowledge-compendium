@@ -189,21 +189,22 @@ The catalog and ciphertext are public. Security is the passphrase. PBKDF2 with 6
 
 Serve the same folder with any static host. `python3 -m http.server` is enough to preview.
 
-## Map behaviour
+## Reader behaviour
 
-- Only open branches are drawn. Collapsed topics are one pill with a child count. Full note text is turned into HTML the first time **More depth** is opened.
-- Search (two characters or more) opens every branch that leads to a match, highlights those topics, and dims the rest. The arrows step through matches.
-- The source menu hides topics that are not that document and have no descendant from it. Ancestors stay so the path is still there.
-- The heavier top-level branches are balanced to the left and right of the root and stay on that side when you expand them.
+- Subjects open directly into a two-pane outline reader: a collapsible left hierarchy sidebar on desktop (a slide-over drawer on mobile viewports `<= 700px`) beside a centered dark-first reading pane.
+- **← Previous / Next →** buttons at the bottom of each topic walk the active subject in outline order.
+- Search (two characters or more) highlights matching titles across the outline and opens matches straight in the reader.
+- The source menu filters the outline and reader to topics (and their ancestors) belonging to the selected document.
+- Dark mode is the default for new sessions, with a Light / Dark toggle in the top bar.
 
 ## Project layout
 
 | Path | Role |
 | --- | --- |
-| `index.html`, `css/*.css`, `js/` | The site (`css/` holds 19 ordered stylesheets loaded via `<link>` tags). `js/crypto.js` is shared with the encrypt tool. |
+| `index.html`, `css/*.css`, `js/` | The site (`css/` holds 19 ordered stylesheets loaded via `<link>` tags, including `css/overview.css`). `js/crypto.js` is shared with the encrypt tool. |
 | `js/main.js` | Boot wiring, event binding, and service worker registration. |
 | `js/state.js` | Shared app state, DOM references, store handle, and late-bound `app` dispatcher. |
-| `js/theme.js`, `js/ui-kit.js`, `js/derived.js`, `js/edits-overlay.js`, `js/editor.js`, `js/diagram-lightbox.js`, `js/glossary-view.js`, `js/search-ui.js`, `js/progress-io.js`, `js/personal-notes.js`, `js/nav.js`, `js/overview-view.js`, `js/outline-view.js`, `js/router.js`, `js/map-view.js`, `js/topic-panel.js`, `js/chrome.js`, `js/unlock.js` | Feature modules extracted from `main.js` (acyclic DAG; upward calls go through `app.*`). |
+| `js/theme.js`, `js/ui-kit.js`, `js/derived.js`, `js/edits-overlay.js`, `js/editor.js`, `js/diagram-lightbox.js`, `js/glossary-view.js`, `js/search-ui.js`, `js/progress-io.js`, `js/personal-notes.js`, `js/nav.js`, `js/overview-view.js`, `js/outline-view.js`, `js/router.js`, `js/topic-panel.js`, `js/chrome.js`, `js/unlock.js` | Feature modules extracted from `main.js` (acyclic DAG; upward calls go through `app.*`). |
 | `js/revise.js`, `js/revise-state.js`, `js/revise-ui.js`, `js/revise-session.js`, `js/revise-mock.js`, `js/revise-pbq.js`, `js/revise-readiness.js` | Revision facade (`revise.js`) and split modules sharing state via `revise-state.js` / `reviseApi`. |
 | `js/notes-markup.js`, `js/abbr-lists.js` | Note parser/sanitiser extracted from `js/notes.js`; static word lists extracted from `js/abbr.js`. |
 | `js/sealed-storage.js` | Keeps personal notes and inbox captures encrypted in `localStorage`. |

@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v28";
+const CACHE = "kc-app-v29";
 const SHELL = [
   "./",
   "./index.html",
@@ -7,7 +7,7 @@ const SHELL = [
   "./icon-maskable.svg",
   "./css/tokens.css",
   "./css/base.css",
-  "./css/map.css",
+  "./css/overview.css",
   "./css/outline.css",
   "./css/panel.css",
   "./css/notes.css",
@@ -33,7 +33,6 @@ const SHELL = [
   "./js/unlock.js",
   "./js/chrome.js",
   "./js/topic-panel.js",
-  "./js/map-view.js",
   "./js/router.js",
   "./js/outline-view.js",
   "./js/overview-view.js",
@@ -52,7 +51,6 @@ const SHELL = [
   "./js/notes.js",
   "./js/notes-markup.js",
   "./js/crypto.js",
-  "./js/layout.js",
   "./js/route.js",
   "./js/cards.js",
   "./js/revise.js",
