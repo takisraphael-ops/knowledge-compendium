@@ -147,6 +147,123 @@ export function initRailCollapsed() {
   setRailCollapsed(readRailCollapsed(localStorage), { persist: false });
 }
 
+export function setRailCurrentId(targetId) {
+  const links = els.panel?.querySelectorAll(".page-rail [data-act='jump']");
+  if (!links || !links.length) return;
+  for (const link of links) {
+    const on = link.dataset.target === targetId;
+    link.classList.toggle("is-current", on);
+    if (on) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+export function collectPageHeadings(mainEl, fallbackJumpItems = []) {
+  if (!mainEl) return [];
+  const items = [];
+  const seenIds = new Set();
+  const headings = [...mainEl.querySelectorAll("h2, h3")].filter((el) => {
+    if (el.closest("[hidden]")) return false;
+    const det = el.closest("details");
+    if (det && !det.open) return false;
+    return el.textContent.trim().length > 0;
+  });
+  headings.forEach((el, idx) => {
+    if (!el.id) el.id = `sec-h-${idx}`;
+    if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+    if (seenIds.has(el.id)) return;
+    seenIds.add(el.id);
+    items.push({
+      id: el.id,
+      label: el.textContent.replace(/\s+/g, " ").trim(),
+      level: el.tagName === "H3" ? 3 : 2,
+    });
+  });
+
+  if (items.length >= 2) {
+    // Append major study sections when they aren't already listed as h2/h3 headings.
+    for (const sec of fallbackJumpItems) {
+      if (!sec?.id || seenIds.has(sec.id) || sec.id === "panel-explanation") continue;
+      const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
+      if (!el) continue;
+      if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+      seenIds.add(sec.id);
+      items.push({ id: sec.id, label: sec.label, level: 2 });
+    }
+    // Sort in true DOM order.
+    items.sort((a, b) => {
+      const ea = document.getElementById(a.id);
+      const eb = document.getElementById(b.id);
+      if (!ea || !eb || ea === eb) return 0;
+      return (ea.compareDocumentPosition(eb) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1;
+    });
+    return items;
+  }
+
+  if (fallbackJumpItems.length >= 2) {
+    for (const sec of fallbackJumpItems) {
+      const el = document.getElementById(sec.id);
+      if (el && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+    }
+    return fallbackJumpItems;
+  }
+  return [];
+}
+
+export function disconnectRailObserver() {
+  if (ui.railObserver) {
+    ui.railObserver.disconnect();
+    ui.railObserver = null;
+  }
+}
+
+export function setupRailScrollSpy() {
+  disconnectRailObserver();
+  const links = [...(els.panel?.querySelectorAll(".page-rail [data-act='jump']") || [])];
+  if (!links.length || !els.panel || typeof IntersectionObserver !== "function") return;
+  const order = links.map((l) => l.dataset.target);
+  const visible = new Set();
+  ui.railObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visible.add(entry.target.id);
+      else visible.delete(entry.target.id);
+    }
+    const topmost = order.find((id) => visible.has(id));
+    if (topmost) setRailCurrentId(topmost);
+    else updateRailCurrent();
+  }, {
+    root: els.panel,
+    rootMargin: "-88px 0px -65% 0px",
+    threshold: [0, 0.1],
+  });
+  for (const id of order) {
+    const el = document.getElementById(id);
+    if (el) ui.railObserver.observe(el);
+  }
+}
+
+export function rebuildPageRail(node, fallbackJumpItems) {
+  const body = els.panel?.querySelector(".panel-body");
+  const mainEl = els.panel?.querySelector(".panel-main");
+  if (!body || !mainEl || !node) return;
+  const tocItems = collectPageHeadings(mainEl, fallbackJumpItems || []);
+  const existing = body.querySelector(".page-rail-wrap");
+  if (existing) existing.remove();
+  const html = pageRailFor(node, tocItems);
+  if (html) body.insertAdjacentHTML("beforeend", html);
+  setupRailScrollSpy();
+}
+
+export function syncPracticeToggle(sectionEl) {
+  if (!sectionEl) return;
+  const items = [...sectionEl.querySelectorAll("details.practice-item")];
+  const btn = sectionEl.querySelector('[data-act="practice-toggle-all"]');
+  if (!btn || !items.length) return;
+  const allOpen = items.every((d) => d.open);
+  btn.setAttribute("aria-expanded", String(allOpen));
+  btn.textContent = allOpen ? "Hide all" : "Reveal all";
+}
+
 export function updateRailCurrent() {
   const links = els.panel?.querySelectorAll(".page-rail [data-act='jump']");
   if (!links || !links.length || !els.panel) return;
@@ -158,12 +275,7 @@ export function updateRailCurrent() {
     const el = document.getElementById(link.dataset.target);
     if (el && el.getBoundingClientRect().top <= origin + 8) current = link;
   }
-  for (const link of links) {
-    const on = link === current;
-    link.classList.toggle("is-current", on);
-    if (on) link.setAttribute("aria-current", "location");
-    else link.removeAttribute("aria-current");
-  }
+  setRailCurrentId(current.dataset.target);
 }
 
 export function panelStudyActions(id) {
@@ -231,6 +343,7 @@ export function renderPanel() {
   const id = state.selected;
   if (!id || !state.index.byId.has(id)) {
     const root = state.index.byId.get(state.index.rootId);
+    disconnectRailObserver();
     els.panel.innerHTML = `
       <div class="empty-panel">
         <p class="eyebrow">Knowledge compendium</p>
@@ -271,6 +384,7 @@ export function renderPanel() {
   const orphanNote = orphan ? `<p class="banner">This topic has a missing parent and is not shown in the outline.</p>` : "";
 
   if (state.editing) {
+    disconnectRailObserver();
     els.panel.innerHTML = `
       <div class="panel-top">
         <div class="panel-bar"><button type="button" class="textish" data-act="cancel-edit">Cancel</button><span>Edit topic</span><button type="button" class="textish strong" data-act="save">Save</button></div>
@@ -336,6 +450,7 @@ export function renderPanel() {
   if (studyLayers.includes("id=\"panel-memory-aids\"")) jumpItems.push({ id: "panel-memory-aids", label: "Memory aids" });
   if (studyLayers.includes("id=\"panel-practice\"")) jumpItems.push({ id: "panel-practice", label: "Practice" });
   if (keyTermsHtml) jumpItems.push({ id: "panel-key-terms", label: "Key terms" });
+  ui.lastJumpItems = jumpItems;
 
   els.panel.innerHTML = `
     <div class="panel-top" style="--c:${branchColor(id)}">
@@ -367,7 +482,6 @@ export function renderPanel() {
     ${backlinksHtml(id)}
     ${topicPagerHtml(id)}
     </div>
-    ${pageRailFor(node, jumpItems)}
     </div>`;
 
   const notesBody = $("your-notes-body");
@@ -378,6 +492,7 @@ export function renderPanel() {
   }
   if (state.fullNotesOpen && fullSecs.length) fillFullNotes(node);
   applyAbbrs();
+  rebuildPageRail(node, jumpItems);
   requestAnimationFrame(() => {
     syncPanelStickyHeight();
     updateRailCurrent();
@@ -409,13 +524,22 @@ export function onPanelClick(e) {
   } else if (act === "rail-toggle") {
     setRailCollapsed(!isRailCollapsed());
     requestAnimationFrame(updateRailCurrent);
+  } else if (act === "practice-toggle-all") {
+    const sec = btn.closest("#panel-practice");
+    if (!sec) return;
+    const items = [...sec.querySelectorAll("details.practice-item")];
+    const nextOpen = !items.every((d) => d.open);
+    for (const d of items) d.open = nextOpen;
+    syncPracticeToggle(sec);
   } else if (act === "jump") {
     const target = document.getElementById(btn.dataset.target);
     if (target && els.panel) {
       const sticky = els.panel.querySelector(".panel-top")?.getBoundingClientRect().height || 0;
-      const y = target.getBoundingClientRect().top - els.panel.getBoundingClientRect().top + els.panel.scrollTop - sticky - 8;
+      const y = target.getBoundingClientRect().top - els.panel.getBoundingClientRect().top + els.panel.scrollTop - sticky - 10;
       els.panel.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
-      requestAnimationFrame(updateRailCurrent);
+      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
+      setRailCurrentId(btn.dataset.target);
     }
   } else if (act === "wording") {
     state.showOriginal = !state.showOriginal;
@@ -423,6 +547,7 @@ export function onPanelClick(e) {
     const box = $("your-notes-body");
     if (box && node) box.innerHTML = renderYourNotes(node, state.showOriginal);
     applyAbbrs();
+    rebuildPageRail(node, ui.lastJumpItems || []);
     btn.setAttribute("aria-pressed", state.showOriginal ? "true" : "false");
     btn.textContent = state.showOriginal ? SHOW_TIDIED : SHOW_ORIGINAL;
   } else if (act === "depth") {
@@ -435,6 +560,7 @@ export function onPanelClick(e) {
       applyAbbrs();
     }
     if (box) box.hidden = !state.depthOpen;
+    rebuildPageRail(node, ui.lastJumpItems || []);
     btn.setAttribute("aria-expanded", state.depthOpen ? "true" : "false");
     btn.textContent = state.depthOpen ? "Hide depth" : "More depth";
   } else if (act === "edit") {

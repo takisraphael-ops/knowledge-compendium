@@ -82,19 +82,17 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <div class="search-wrap">
-            <input id="search" type="search" role="combobox" placeholder="Search" aria-label="Search topics and notes" aria-keyshortcuts="Meta+K Control+K" aria-controls="search-results" aria-autocomplete="list" aria-expanded="false" autocomplete="off">
+          <button type="button" id="search-trigger" class="search-trigger" aria-label="Search compendium" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="9" cy="9" r="6"/>
+              <line x1="13.5" y1="13.5" x2="17.5" y2="17.5"/>
+            </svg>
+            <span class="search-trigger-label">Search…</span>
             <span class="search-kbd" aria-hidden="true">
               <kbd id="search-kbd-chord" class="search-kbd-chord">⌘K</kbd>
               <kbd>/</kbd>
             </span>
-            <div class="match-nav">
-              <span id="match-label"></span>
-              <button type="button" id="match-prev" aria-label="Previous match">‹</button>
-              <button type="button" id="match-next" aria-label="Next match">›</button>
-            </div>
-            <div id="search-results" class="search-results" hidden></div>
-          </div>
+          </button>
           <button type="button" class="tool top-action" id="revise-btn">Revise</button>
           <button type="button" class="tool top-action theme-toggle" id="theme-btn" aria-label="Switch to light theme">Light</button>
           <div class="util-cluster">
@@ -140,6 +138,7 @@
           <button type="button" id="outline-collapse">Collapse all</button>
           <button type="button" id="outline-close" class="outline-close" data-ol-act="close-drawer" aria-label="Close outline">×</button>
         </div>
+        <div id="outline-filters" class="outline-filters" role="group" aria-label="Filter outline"></div>
         <div id="outline-tree" role="tree" aria-label="Topic outline"></div>
       </div>
       <aside id="panel" aria-label="Topic reader" hidden></aside>
@@ -149,6 +148,23 @@
     <div id="inbox" hidden></div>
   </div>
 
+  <dialog id="command-palette" class="cmd-palette" closedby="any" aria-label="Search compendium">
+    <div class="cmd-head">
+      <svg class="cmd-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <circle cx="9" cy="9" r="6"/>
+        <line x1="13.5" y1="13.5" x2="17.5" y2="17.5"/>
+      </svg>
+      <input id="search" type="search" role="combobox" placeholder="Search topics, PBQs, SY0-801 objectives, glossary…" aria-label="Search topics, PBQs, objectives, and glossary" aria-keyshortcuts="Meta+K Control+K" aria-controls="search-results" aria-autocomplete="list" aria-expanded="true" autocomplete="off">
+      <span id="match-label" class="cmd-match-label" aria-live="polite"></span>
+      <button type="button" id="palette-close" class="cmd-close" aria-label="Close search">Esc</button>
+    </div>
+    <div id="search-results" class="search-results"></div>
+    <div class="cmd-foot" aria-hidden="true">
+      <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+      <span><kbd>↵</kbd> Open</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </dialog>
   <div id="modal" hidden></div>
   <div id="diagram-lightbox" class="diagram-lightbox" hidden>
     <div class="diagram-lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="diagram-lightbox-title">

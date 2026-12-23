@@ -577,3 +577,55 @@ export function sanitizeDiagramSvg(raw) {
   const match = String(raw || "").match(/<svg\b[\s\S]*?<\/svg>/i);
   return match ? sanitizeOneSvg(match[0]) : "";
 }
+
+function parseNumberedItems(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  const intro = [];
+  const items = [];
+  let cur = null;
+  let inFence = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^```/.test(trimmed)) {
+      inFence = !inFence;
+      if (cur) cur.lines.push(line);
+      else intro.push(line);
+      continue;
+    }
+    if (!inFence) {
+      const m = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+      if (m) {
+        if (cur) items.push(cur);
+        cur = { n: Number(m[1]), lines: [m[2]] };
+        continue;
+      }
+    }
+    if (cur) cur.lines.push(line);
+    else intro.push(line);
+  }
+  if (cur) items.push(cur);
+  return {
+    intro: intro.join("\n").trim(),
+    items: items.map((it) => ({ n: it.n, body: it.lines.join("\n").trim() })),
+  };
+}
+
+/**
+ * Pair numbered questions and answers for collapsible Practice accordions.
+ * Returns null when freeform text doesn't cleanly pair so callers can fall back.
+ */
+export function extractPracticePairs(questions, answers) {
+  const qParsed = parseNumberedItems(questions);
+  const aParsed = parseNumberedItems(answers);
+  if (!qParsed.items.length || !aParsed.items.length) return null;
+  const ansByNum = new Map();
+  for (const a of aParsed.items) {
+    if (!ansByNum.has(a.n)) ansByNum.set(a.n, a.body);
+  }
+  const pairs = [];
+  for (const q of qParsed.items) {
+    if (!ansByNum.has(q.n)) return null;
+    pairs.push({ n: q.n, q: q.body, a: ansByNum.get(q.n) });
+  }
+  return { intro: qParsed.intro, pairs };
+}

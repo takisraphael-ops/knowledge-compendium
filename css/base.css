@@ -138,7 +138,8 @@ header {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  flex: 0 1 380px;
+  flex: 1 1 520px;
+  max-width: 760px;
 }
 .identity-text {
   display: flex;
@@ -265,37 +266,6 @@ body.glossary-open #outline-toggle { display: none !important; }
   flex: 1 1 auto;
   justify-content: flex-end;
 }
-.search-wrap {
-  position: relative;
-  flex: 1 1 200px;
-  max-width: 440px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 0 8px 0 12px;
-  min-width: 0;
-}
-.search-wrap:focus-within {
-  border-color: var(--teal);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 20%, transparent);
-}
-.search-wrap #search {
-  border: 0;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  width: auto;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  font-size: 13.5px;
-}
-.search-wrap #search:focus { outline: none; }
-.search-wrap #search::placeholder { color: var(--muted); }
 .search-kbd {
   display: inline-flex;
   align-items: center;
@@ -315,16 +285,10 @@ body.glossary-open #outline-toggle { display: none !important; }
   background: var(--panel);
   color: var(--muted);
 }
-.search-wrap:focus-within .search-kbd,
-.search-wrap:has(#search:not(:placeholder-shown)) .search-kbd { display: none; }
-.match-nav { display: flex; align-items: center; gap: 2px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.match-nav button, .icon-btn {
+.icon-btn {
   width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; padding: 0;
 }
-.match-nav button:hover, .icon-btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-#match-label { min-width: 3.8rem; text-align: center; }
-#match-label:empty { display: none; }
-.search-wrap:has(#match-label:empty) .match-nav { display: none; }
+.icon-btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 
 .top-action {
   flex: none;
@@ -498,7 +462,7 @@ body.glossary-open #outline-toggle { display: none !important; }
   .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
   .topbar-identity { flex: 1 1 100%; }
   .topbar-actions { flex: 1 1 100%; justify-content: flex-start; }
-  .search-wrap { max-width: none; }
+  .search-trigger { max-width: none; }
   .search-kbd-chord { display: none; }
 }
 @media (max-width: 700px) {

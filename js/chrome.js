@@ -46,13 +46,12 @@ import { initRevise, isReviseVisible, prepareToLeaveRevise } from "./revise.js";
 import { isUnder } from "./route.js";
 import { applyRoute, onAppLinkClick, openNode, writeRoute } from "./router.js";
 import {
-  hideSearchDropdown,
-  markCurrentHit,
-  renderSearchDropdown,
+  activatePaletteItem,
+  closePalette,
+  movePaletteCursor,
+  openPalette,
   runSearch,
   searchIsActive,
-  stepHit,
-  visibleDropdownHits,
 } from "./search-ui.js";
 import { $, app, els, state, ui } from "./state.js";
 import {
@@ -62,6 +61,7 @@ import {
   onPanelClick,
   renderPanel,
   syncPanelStickyHeight,
+  syncPracticeToggle,
   updateRailCurrent,
 } from "./topic-panel.js";
 import { closeModal, cssEscape, toast } from "./ui-kit.js";
@@ -90,18 +90,22 @@ export function isTypingTarget(el) {
 }
 
 export function focusSearchFromShortcut(e) {
-  if (!els.search || els.app?.hidden) return false;
-  if (isReviseVisible() || isGlossaryVisible() || !els.modal.hidden) return false;
+  if (!els.palette || !els.search || els.app?.hidden) return false;
+  if (!els.modal.hidden) return false;
   const el = document.activeElement;
   const typing = isTypingTarget(el);
   const chord = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k";
   const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey;
   if (!chord && !slash) return false;
-  if (slash && typing) return false;
+  if (slash && (typing || els.palette.open || isReviseVisible() || isGlossaryVisible())) return false;
   if (chord && typing && el !== els.search) return false;
   e.preventDefault();
-  els.search.focus();
-  els.search.select();
+  if (els.palette.open) {
+    els.search.focus();
+    els.search.select();
+  } else {
+    openPalette();
+  }
   return true;
 }
 
@@ -109,7 +113,7 @@ export function treeKeysAllowed() {
   if (!state.index || els.app?.hidden) return false;
   if (state.mode !== "subject") return false;
   if (isReviseVisible() || isGlossaryVisible()) return false;
-  if (!els.modal.hidden || state.editing) return false;
+  if (!els.modal.hidden || els.palette?.open || state.editing) return false;
   if (isTypingTarget(document.activeElement)) return false;
   return true;
 }
@@ -118,7 +122,7 @@ export function panelKeysAllowed() {
   if (!state.index || els.app?.hidden) return false;
   if (state.mode !== "subject") return false;
   if (isReviseVisible() || isGlossaryVisible()) return false;
-  if (!els.modal.hidden || state.editing) return false;
+  if (!els.modal.hidden || els.palette?.open || state.editing) return false;
   if (isTypingTarget(document.activeElement)) return false;
   return true;
 }
@@ -310,46 +314,48 @@ export function wireChrome() {
   });
   els.panel.addEventListener("toggle", (e) => {
     const det = e.target.closest?.("details.full-notes");
-    if (!det || !els.panel.contains(det)) return;
-    state.fullNotesOpen = det.open;
-    if (det.open) {
-      const node = state.index.byId.get(state.selected);
-      if (node) fillFullNotes(node);
+    if (det && els.panel.contains(det)) {
+      state.fullNotesOpen = det.open;
+      if (det.open) {
+        const node = state.index.byId.get(state.selected);
+        if (node) fillFullNotes(node);
+      }
+      return;
+    }
+    if (e.target.matches?.("details.practice-item")) {
+      syncPracticeToggle(e.target.closest("#panel-practice"));
     }
   }, true);
   els.modal.addEventListener("click", onModalClick);
+  els.searchTrigger?.addEventListener("click", () => openPalette());
+  els.paletteClose?.addEventListener("click", () => closePalette());
+  // Safari fallback for <dialog closedby="any"> light-dismiss on backdrop click.
+  if (els.palette && !("closedBy" in HTMLDialogElement.prototype)) {
+    let downOutside = false;
+    const isOutside = (ev) => {
+      const r = els.palette.getBoundingClientRect();
+      return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    };
+    els.palette.addEventListener("pointerdown", (ev) => {
+      downOutside = els.palette.open && isOutside(ev);
+    });
+    els.palette.addEventListener("pointerup", (ev) => {
+      if (downOutside && els.palette.open && isOutside(ev)) closePalette();
+      downOutside = false;
+    });
+  }
   els.search.addEventListener("input", () => {
     state.query = els.search.value;
     clearTimeout(ui.searchTimer);
-    ui.searchTimer = setTimeout(() => runSearch(), 140);
-  });
-  els.search.addEventListener("focus", () => {
-    renderSearchDropdown();
+    ui.searchTimer = setTimeout(() => runSearch({ focus: false }), 100);
   });
   els.search.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && els.searchResults && !els.searchResults.hidden) {
-      e.stopPropagation();
-      e.preventDefault();
-      hideSearchDropdown();
-      return;
-    }
-    const list = visibleDropdownHits();
-    if (!list.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const dir = e.key === "ArrowDown" ? 1 : -1;
-      state.hitCursor = (state.hitCursor + dir + list.length) % list.length;
-      renderSearchDropdown();
-      els.searchResults.hidden = false;
-      els.searchResults.querySelector(".sr-item.active")?.scrollIntoView({ block: "nearest" });
+      movePaletteCursor(e.key === "ArrowDown" ? 1 : -1);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const hit = list[state.hitCursor] || list[0];
-      if (hit?.id) {
-        openNode(hit.id, { push: true });
-        if (state.hits.length) markCurrentHit();
-      }
-      hideSearchDropdown();
+      activatePaletteItem();
     }
   });
   els.searchResults?.addEventListener("mousedown", (e) => {
@@ -360,22 +366,12 @@ export function wireChrome() {
     if (pill) {
       state.searchFilter = pill.dataset.srFilter || "all";
       runSearch({ focus: false });
-      if (els.searchResults) els.searchResults.hidden = false;
       return;
     }
-    const btn = e.target.closest?.(".sr-item");
+    const btn = e.target.closest?.("[data-pal-index]");
     if (!btn) return;
-    const idx = Number(btn.dataset.srIndex);
-    const id = btn.dataset.srId;
-    if (!Number.isNaN(idx)) state.hitCursor = idx;
-    if (id) {
-      openNode(id, { push: true });
-      if (state.hits.length) markCurrentHit();
-    }
-    hideSearchDropdown();
+    activatePaletteItem(Number(btn.dataset.palIndex));
   });
-  $("match-prev").addEventListener("click", () => stepHit(-1));
-  $("match-next").addEventListener("click", () => stepHit(1));
   els.docFilter.addEventListener("change", () => {
     state.doc = els.docFilter.value;
     state.filter = idsPassingDocFilter(state.index, state.doc);
@@ -446,9 +442,6 @@ export function wireChrome() {
     if (!els.editsMenu.hidden && !e.target.closest("#edits-menu") && e.target !== els.editsBtn) {
       els.editsMenu.hidden = true;
     }
-    if (els.searchResults && !els.searchResults.hidden && !e.target.closest(".search-wrap, .sr-pill, .sr-item")) {
-      hideSearchDropdown();
-    }
   });
   $("util-export-progress")?.addEventListener("click", () => {
     closeUtilMenu();
@@ -463,6 +456,7 @@ export function wireChrome() {
     if (focusSearchFromShortcut(e)) return;
     if (inboxShortcut(e)) return;
     if (e.key === "Escape") {
+      if (els.palette?.open) return;
       if (ui.inboxOpen) {
         closeInbox();
         return;
@@ -476,10 +470,6 @@ export function wireChrome() {
       } else if (state.editing) {
         state.editing = false;
         renderPanel();
-      } else if (els.search.value) {
-        els.search.value = "";
-        state.query = "";
-        runSearch({ focus: false });
       }
     } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && state.editing) {
       saveForm();

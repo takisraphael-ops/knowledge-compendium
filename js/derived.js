@@ -3,12 +3,15 @@
 import { buildAbbrIndex, setAbbrIndex } from "./abbr.js";
 import { buildBacklinkIndex } from "./backlinks.js";
 import { buildGlossary } from "./glossary.js";
+import { loadLenses } from "./lenses.js";
 import { buildIndex, idsPassingDocFilter, materialize, normalizeNode } from "./model.js";
 import { setTermLinker } from "./notes.js";
+import { loadPbqPack } from "./pbq.js";
 import { getDueCount, getReviseStore } from "./revise.js";
 import { subjectOfNode } from "./route.js";
 import { isDue } from "./schedule.js";
 import { nodeIdFromCardId, warmSearchExtras } from "./search.js";
+import { sy0801NodeSet } from "./study-metrics.js";
 import { app, cardScopeCache, deferred, els, LETTER_TITLE_RE, PALETTE, state } from "./state.js";
 
 /** Return the accent color assigned to a node's top-level branch. */
@@ -202,6 +205,27 @@ export function paintDueBadge() {
   else els.reviseBtn.removeAttribute("aria-label");
 }
 
+export async function prefetchExamSidecars() {
+  const key = state.key;
+  if (!key) return;
+  const [lensRes, pbqRes] = await Promise.allSettled([loadLenses(key), loadPbqPack(key)]);
+  if (state.key !== key) return;
+  if (lensRes.status === "fulfilled" && lensRes.value) {
+    state.lensPack = lensRes.value;
+    state.sy0801NodeIds = sy0801NodeSet(lensRes.value).nodeIds;
+  }
+  if (pbqRes.status === "fulfilled" && pbqRes.value) {
+    state.pbqPack = pbqRes.value;
+  }
+  if (els.overviewGrid) els.overviewGrid.dataset.key = "";
+  if (state.mode === "overview") app.renderOverview?.();
+  if (state.mode === "subject") {
+    if (els.outlineTree) els.outlineTree.dataset.key = "";
+    app.renderOutline?.();
+  }
+  if (els.palette?.open) app.refreshPaletteIfOpen?.();
+}
+
 export function refreshDueBadge({ redrawOverview = true } = {}) {
   state.dueCount = getDueCount();
   paintDueBadge();
@@ -210,5 +234,9 @@ export function refreshDueBadge({ redrawOverview = true } = {}) {
   if (redrawOverview && state.mode === "overview" && els.overviewGrid) {
     els.overviewGrid.dataset.key = "";
     app.renderOverview();
+  }
+  if (state.mode === "subject" && els.outlineTree) {
+    els.outlineTree.dataset.key = "";
+    app.renderOutline?.();
   }
 }

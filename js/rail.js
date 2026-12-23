@@ -43,7 +43,10 @@ function railLabel(item) {
 function tocHtml(jumpItems) {
   if (!jumpItems.length) return "";
   const links = jumpItems.map((item, i) => {
-    const current = i === 0 ? ' aria-current="location" class="rail-toc-link is-current"' : ' class="rail-toc-link"';
+    const sub = item.level === 3 ? " rail-toc-sub" : "";
+    const current = i === 0
+      ? ` aria-current="location" class="rail-toc-link${sub} is-current"`
+      : ` class="rail-toc-link${sub}"`;
     return `<li><button type="button"${current} data-act="jump" data-target="${escapeHtml(item.id)}">${escapeHtml(railLabel(item))}</button></li>`;
   }).join("");
   return `<nav class="page-rail-section rail-toc" aria-label="On this page">
