@@ -1,10 +1,6 @@
-import { DEFAULT_ITERATIONS, b64ToBytes, decryptJson, deriveKey } from "./crypto.js";
-import { LEGACY_KEY_STORE, forgetKey, readSavedKey, saveKey } from "./keystore.js";
-import { clearReviseSession } from "./revise.js";
+import { forgetKey, readSavedKey } from "./keystore.js";
 import { THEME_KEY } from "./progress.js";
-import { wireOfflineStatus } from "./offline.js";
-import { clearGlossarySession } from "./glossary.js";
-import { DATA_BASE, LOCK_FLAG, app, deferred, els, nodeButtons, state, store, ui } from "./state.js";
+import { LOCK_FLAG, app, els, state, store } from "./state.js";
 import { clamp, closeModal, cssEscape, downloadText, openModal, toast } from "./ui-kit.js";
 import {
   branchInfo,
@@ -251,230 +247,16 @@ import {
   visibleTopicIds,
   wireChrome,
 } from "./chrome.js";
-
-async function boot() {
-  wireChrome();
-  wireCamera();
-  let index;
-  try {
-    const res = await fetch(new URL("index.json", DATA_BASE), { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    index = await res.json();
-  } catch (err) {
-    els.gateStatus.textContent = "Could not load data/index.json. Serve this folder over HTTP (not as a file).";
-    return;
-  }
-  try {
-    const redirRes = await fetch(new URL("redirects.json", DATA_BASE), { cache: "no-cache" });
-    state.redirects = redirRes.ok ? await redirRes.json() : {};
-  } catch {
-    state.redirects = {};
-  }
-  state.indexFile = index;
-  state.saltB64 = index?.kdf?.salt || "";
-  state.iterations = index?.kdf?.iterations || DEFAULT_ITERATIONS;
-  if (index.demo) els.gateDemo.hidden = false;
-  const locked = sessionStorage.getItem(LOCK_FLAG) === "1";
-  const saved = await readSavedKey(kdfParams());
-  if (saved && !locked) {
-    els.gateStatus.textContent = "Unlocking saved key…";
-    try {
-      await openCompendium(saved);
-      return;
-    } catch (err) {
-      console.error(err);
-      if (!state.key) store.lock();
-      els.gateStatus.textContent = "";
-      els.gateError.textContent = unlockFailureMessage(err, { saved: true });
-    }
-  }
-  if (saved) {
-    els.savedRow.hidden = false;
-    els.remember.checked = true;
-  }
-  els.passphrase.focus();
-}
-
-function kdfParams() {
-  return { salt: state.saltB64, iterations: state.iterations };
-}
-
-/** Error with a `code` so the gate can say what actually went wrong. */
-function unlockError(code, message, cause) {
-  const err = new Error(message, cause ? { cause } : undefined);
-  err.code = code;
-  return err;
-}
-
-function unlockFailureMessage(err, { saved = false } = {}) {
-  switch (err?.code) {
-    case "decrypt":
-      return saved ? "The saved key did not unlock these files." : "That passphrase did not unlock these notes.";
-    case "network":
-      return navigator.onLine === false
-        ? "You appear to be offline, and these notes are not saved on this device yet."
-        : "Could not download the notes. Check the connection and try again.";
-    case "missing":
-      return `A notes file is missing from the site (${err.message}). This is not a passphrase problem.`;
-    case "format":
-      return `A notes file is damaged or in an unexpected format (${err.message}). This is not a passphrase problem.`;
-    default:
-      return "The notes were decrypted but could not be opened. See the browser console for details.";
-  }
-}
-
-/** Save or forget the unlock after a successful passphrase unlock. */
-async function rememberChoice(key) {
-  if (!els.remember.checked) {
-    await forgetKey();
-    return;
-  }
-  try {
-    await saveKey({ key, ...kdfParams() });
-    try { localStorage.removeItem(LEGACY_KEY_STORE); } catch { /* ignore */ }
-  } catch (err) {
-    console.error(err);
-    toast("This browser could not remember the unlock. The passphrase will be asked for next time.");
-  }
-}
-
-async function onPassphrase(event) {
-  event.preventDefault();
-  const passphrase = els.passphrase.value;
-  if (!passphrase) return;
-  els.gateError.textContent = "";
-  els.gateStatus.textContent = "Deriving a key…";
-  els.gateForm.querySelector("button[type=submit]").disabled = true;
-  let key;
-  try {
-    // Non-extractable: the key can decrypt but its raw bytes can never be read back out.
-    key = await deriveKey(passphrase, b64ToBytes(state.saltB64), state.iterations, false);
-    els.gateStatus.textContent = "Decrypting notes…";
-    await openCompendium(key);
-  } catch (err) {
-    console.error(err);
-    if (!state.key) store.lock();
-    els.gateError.textContent = unlockFailureMessage(err);
-    els.gateStatus.textContent = "";
-    return;
-  } finally {
-    const submit = els.gateForm.querySelector("button[type=submit]");
-    if (submit) submit.disabled = false;
-  }
-  sessionStorage.removeItem(LOCK_FLAG);
-  els.passphrase.value = "";
-  await rememberChoice(key);
-}
-
-async function openCompendium(key) {
-  const branches = state.indexFile.branches || [];
-  let done = 0;
-  els.gateStatus.textContent = `Decrypting 0 of ${branches.length}…`;
-  const results = await Promise.all(branches.map(async (branch) => {
-    let res;
-    try {
-      res = await fetch(new URL(branch.file, DATA_BASE), { cache: "no-cache" });
-    } catch (err) {
-      throw unlockError("network", branch.file, err);
-    }
-    if (!res.ok) throw unlockError("missing", `${branch.file}, HTTP ${res.status}`);
-    let payload;
-    try {
-      payload = await res.json();
-    } catch (err) {
-      throw unlockError("format", branch.file, err);
-    }
-    let data;
-    try {
-      data = await decryptJson(key, payload, branch.id);
-    } catch (err) {
-      throw unlockError("decrypt", branch.file, err);
-    }
-    const list = Array.isArray(data) ? data : data?.nodes;
-    if (!Array.isArray(list)) throw unlockError("format", `${branch.file} has no nodes`);
-    done += 1;
-    els.gateStatus.textContent = `Decrypting ${done} of ${branches.length}…`;
-    return { branch, data, list };
-  }));
-  const nodes = [];
-  for (const { branch, data, list } of results) {
-    if (data && !Array.isArray(data) && data.sections && typeof data.sections === "object") {
-      Object.assign(state.sections, data.sections);
-    }
-    for (const node of list) {
-      nodes.push(node);
-      if (node && node.id != null) state.nodeBranch.set(String(node.id), branch.id);
-    }
-  }
-  const sealed = await store.unlock(key);
-  state.key = key;
-  state.baseNodes = nodes;
-  if (sealed.unreadable.length) {
-    toast("Personal notes or inbox saved on this device could not be unlocked with this passphrase. They were set aside, not deleted.");
-  }
-  await loadEdits();
-  rebuildDerived();
-  const root = state.index.byId.get(state.index.rootId);
-  els.brand.textContent = root?.title || "Knowledge Compendium";
-  document.title = root?.title || "Knowledge Compendium";
-  els.gate.hidden = true;
-  els.app.hidden = false;
-  refreshDueBadge({ redrawOverview: false });
-  paintGistSync();
-  ensureGistSync().onUnlock().catch(() => {});
-  wireOfflineStatus(els.offlineStatus, { notify: toast }).catch(() => {});
-  if (!location.hash || location.hash === "#") {
-    history.replaceState(null, "", "#/");
-  }
-  applyRoute({ fitMap: true });
-  if (document.fonts) document.fonts.ready.then(relayoutForFonts);
-}
-
-function lock() {
-  closeUtilMenu();
-  flushPersonalNote();
-  ui.gistSync?.clearMemoryToken();
-  closeInbox({ focus: false });
-  hideSearchDropdown();
-  clearReviseSession();
-  clearGlossarySession();
-  store.lock();
-  state.key = null;
-  cancelDeferredBuild();
-  deferred.glossary = false;
-  deferred.search = false;
-  state.searchIndex = null;
-  state.dropdownHits = [];
-  state.hits = [];
-  state.searchFilter = "all";
-  state.baseNodes = [];
-  state.sections = {};
-  state.index = null;
-  state.selected = null;
-  state.editing = false;
-  state.expanded = new Set();
-  state.positions = new Map();
-  state.mode = "overview";
-  state.slug = null;
-  state.focusId = null;
-  state.subjects = [];
-  state.nodeBranch = new Map();
-  state.backlinks = new Map();
-  state.viewSides = new Map();
-  nodeButtons.clear();
-  els.nodes.innerHTML = "";
-  els.edges.innerHTML = "";
-  sessionStorage.setItem(LOCK_FLAG, "1");
-  els.app.hidden = true;
-  els.gate.hidden = false;
-  if (els.gistStatus) els.gistStatus.hidden = true;
-  els.gateStatus.textContent = "";
-  els.gateError.textContent = "";
-  els.savedRow.hidden = true;
-  readSavedKey(kdfParams()).then((saved) => { els.savedRow.hidden = !saved; }, () => {});
-  els.passphrase.value = "";
-  els.passphrase.focus();
-}
+import {
+  boot,
+  kdfParams,
+  lock,
+  onPassphrase,
+  openCompendium,
+  rememberChoice,
+  unlockError,
+  unlockFailureMessage,
+} from "./unlock.js";
 
 els.gateForm.addEventListener("submit", onPassphrase);
 els.continueBtn.addEventListener("click", async () => {
@@ -516,6 +298,7 @@ Object.assign(app, {
   askImportMode,
   autoFoldAlongPath,
   backlinksHtml,
+  boot,
   branchColor,
   branchInfo,
   buildSubjects,
@@ -593,6 +376,7 @@ Object.assign(app, {
   isRailCollapsed,
   isTypingTarget,
   jumpBarHtml,
+  kdfParams,
   layoutRoot,
   leaveGlossary,
   leaveRevise,
@@ -628,9 +412,11 @@ Object.assign(app, {
   onOutlineClick,
   onOverviewClick,
   onPanelClick,
+  onPassphrase,
   onPersonalNoteInput,
   onSubjectSwitch,
   onTreeArrow,
+  openCompendium,
   openDiagramLightbox,
   openGistSyncDialog,
   openGlossary,
@@ -668,6 +454,7 @@ Object.assign(app, {
   refreshDueNodes,
   refreshSearchIfActive,
   relayoutForFonts,
+  rememberChoice,
   rememberRecent,
   renderInbox,
   renderMoveResults,
@@ -714,6 +501,8 @@ Object.assign(app, {
   topicHasRevisionCards,
   topicReadinessHtml,
   treeKeysAllowed,
+  unlockError,
+  unlockFailureMessage,
   updateHint,
   updateRailCurrent,
   updateViewSwitch,
