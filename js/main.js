@@ -78,7 +78,16 @@ import {
 import { buildAbbrIndex, setAbbrIndex, wrapPanelAbbrs, bindAbbrTooltips, setGlossaryOpener, resolveAbbr } from "./abbr.js";
 import { createGistSyncController, renderGistSyncSection } from "./gist-sync.js";
 import { wireOfflineStatus } from "./offline.js";
-import { buildGlossary, initGlossary, showGlossary, hideGlossary, isGlossaryVisible, clearGlossarySession, glossaryHash, getGlossaryEntry, glossarySlug } from "./glossary.js";
+import {
+  buildGlossary,
+  initGlossary,
+  showGlossary,
+  hideGlossary,
+  isGlossaryVisible,
+  clearGlossarySession,
+  getGlossaryEntry,
+  glossarySlug,
+} from "./glossary.js";
 import {
   $,
   DATA_BASE,
@@ -99,7 +108,7 @@ import {
   store,
   ui,
 } from "./state.js";
-
+import { clamp, closeModal, cssEscape, downloadText, openModal, toast } from "./ui-kit.js";
 
 function layoutRoot() {
   if (!state.index) return null;
@@ -234,8 +243,6 @@ function passes(id) {
   return state.filter.has(id);
 }
 
-
-
 function normTermKey(s) {
   return String(s || "")
     .toLowerCase()
@@ -315,7 +322,6 @@ function rebuildDerived() {
   deferred.search = true;
   scheduleDeferredBuild();
 }
-
 
 function ensureGlossaryBuilt() {
   if (!deferred.glossary) return;
@@ -596,7 +602,6 @@ function drawNodes() {
   }
 }
 
-
 function applyCam() {
   els.world.style.transform = `translate(${state.cam.x}px, ${state.cam.y}px) scale(${state.cam.k})`;
   els.zoomLabel.textContent = `${Math.round(state.cam.k * 100)}%`;
@@ -654,10 +659,6 @@ function ensureVisible(id) {
     state.cam.y = rect.height / 2 - p.y * state.cam.k;
     applyCam();
   }
-}
-
-function clamp(n, a, b) {
-  return Math.max(a, Math.min(b, n));
 }
 
 function captureReturnState() {
@@ -1571,11 +1572,6 @@ function renderOutline() {
   }
 }
 
-function cssEscape(value) {
-  if (window.CSS?.escape) return CSS.escape(value);
-  return String(value).replace(/["\\]/g, "\\$&");
-}
-
 function flushOutlineScroll() {
   const id = state.outlineScrollTo;
   if (!id) return;
@@ -1865,13 +1861,10 @@ function fillDocFilter() {
   }
 }
 
-
-
 function sectionsOf(node) {
   const ids = node?.sectionIds || [];
   return ids.map((id) => state.sections[id]).filter(Boolean);
 }
-
 
 function applyAbbrs() {
   const node = state.index?.byId.get(state.selected);
@@ -1890,8 +1883,6 @@ function fillFullNotes(node) {
   body.dataset.ready = "1";
   applyAbbrs();
 }
-
-
 
 function isPhoneReader() {
   return window.matchMedia(PHONE_READER).matches;
@@ -2583,7 +2574,6 @@ function refresh() {
   renderPanel();
 }
 
-
 function diagramHit(event) {
   if (event.button != null && event.button !== 0) return null;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
@@ -2716,36 +2706,6 @@ function onDiagramLightboxKey(event) {
   }
   event.preventDefault();
   event.stopPropagation();
-}
-
-function openModal(html) {
-  els.modal.innerHTML = `<div class="modal-card" role="dialog" aria-modal="true">${html}</div>`;
-  els.modal.hidden = false;
-}
-
-function closeModal() {
-  els.modal.hidden = true;
-  els.modal.innerHTML = "";
-}
-
-function toast(message) {
-  els.toast.textContent = message;
-  els.toast.hidden = false;
-  clearTimeout(ui.toastTimer);
-  ui.toastTimer = setTimeout(() => {
-    els.toast.hidden = true;
-  }, 3400);
-}
-
-function downloadText(filename, text, type = "application/json") {
-  const blob = new Blob([text], { type });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
 function currentProgressBundle() {
@@ -3262,8 +3222,6 @@ function wireCamera() {
     { passive: false }
   );
 }
-
-
 
 function isDesktopPanel() {
   return window.matchMedia(PANEL_DESKTOP).matches;
@@ -4383,7 +4341,15 @@ els.forgetBtn.addEventListener("click", async () => {
   toast("Saved unlock removed");
 });
 
-app.toast = toast;
+Object.assign(app, {
+  clamp,
+  closeModal,
+  cssEscape,
+  downloadText,
+  openModal,
+  toast,
+});
+
 boot();
 
 function preferredTheme() {
