@@ -2338,7 +2338,7 @@ check(
 );
 check(
   "content tables fill the column and wrap words, and scroll containers are labelled regions",
-  (await readFile(join(root, "js/notes.js"), "utf8")).includes('<div class="table-wrap" role="region" aria-label="Table"><table>') &&
+  ((await readFile(join(root, "js/notes.js"), "utf8")) + "\n" + (await readFile(join(root, "js/notes-markup.js"), "utf8"))).includes('<div class="table-wrap" role="region" aria-label="Table"><table>') &&
   allMainSrc.includes("function markScrollableTables()")
 );
 check(

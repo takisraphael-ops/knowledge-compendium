@@ -32,6 +32,7 @@ const SHELL = [
   "./js/model.js",
   "./js/search.js",
   "./js/notes.js",
+  "./js/notes-markup.js",
   "./js/crypto.js",
   "./js/layout.js",
   "./js/route.js",
