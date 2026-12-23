@@ -2277,7 +2277,7 @@ check(
 const worker = await readFile(join(root, "sw.js"), "utf8");
 check(
   "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
-  worker.includes('const CACHE = "kc-app-v24"') &&
+  worker.includes('const CACHE = "kc-app-v25"') &&
   worker.includes("./js/puzzle.js") &&
   worker.includes("./js/exploded.js") &&
   worker.includes("./js/rail.js") &&
