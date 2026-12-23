@@ -1,0 +1,97 @@
+.outline-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.outline-toolbar button {
+  background: var(--panel-elevated);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  box-shadow: var(--shadow-sm);
+}
+#outline-tree { padding: 8px 10px 48px; }
+.ol-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 1px 0;
+  padding-left: calc(4px + var(--depth, 0) * 18px);
+  border-radius: var(--radius-sm);
+  scroll-margin-top: 52px;
+}
+.ol-accent {
+  width: 3px;
+  align-self: stretch;
+  min-height: 16px;
+  margin: 5px 3px 5px 0;
+  border-radius: 2px;
+  background: var(--c, var(--teal));
+  opacity: 0.8;
+  flex: none;
+}
+.ol-row.selected { background: color-mix(in srgb, var(--c, var(--teal)) 16%, var(--panel)); }
+.ol-chevron, .ol-chevron-spacer {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.ol-chevron {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.ol-chevron:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ol-chevron .chev {
+  display: block;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 6px solid currentColor;
+  transition: transform 120ms ease;
+}
+.ol-chevron[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.ol-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-weight: 600;
+}
+.ol-row.selected .ol-label { font-weight: 750; }
+.ol-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ol-badge {
+  margin-left: auto;
+  background: var(--c, var(--teal));
+  color: #fff;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 1px 6px;
+  flex: none;
+}
