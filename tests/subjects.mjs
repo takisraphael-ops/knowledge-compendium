@@ -254,6 +254,25 @@ export async function runSubjects() {
     return parsePracticePairs(n.expanded).ok;
   });
 
+  const batch2Parents = {
+    c45a: "c1bb",
+    c45b: "c1bb",
+    c45c: "c1bb",
+    c45d: "c1bb",
+    c45e: "c318",
+    c45f: "c318",
+    c460: "c318",
+    c461: "c318",
+    c462: "c162",
+    c463: "c327",
+    c464: "c35f",
+  };
+  const batch2Ok = Object.entries(batch2Parents).every(([id, parentId]) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== parentId) return false;
+    return parsePracticePairs(n.expanded).ok;
+  });
+
   const sy801 = (lenses.lenses || []).find((l) => l.id === "sy0-801");
   const find801 = (objId) => {
     for (const d of sy801?.domains || []) {
@@ -265,14 +284,21 @@ export async function runSubjects() {
   const lensCountsOk =
     (find801("2.6")?.nodeIds?.length || 0) >= 9 &&
     (find801("2.4")?.nodeIds?.length || 0) >= 39 &&
+    (find801("4.2")?.nodeIds?.length || 0) >= 6 &&
+    (find801("4.3")?.nodeIds?.length || 0) >= 7 &&
+    (find801("4.4")?.nodeIds?.length || 0) >= 30 &&
+    (find801("4.8")?.nodeIds?.length || 0) >= 19 &&
+    (find801("5.3")?.nodeIds?.length || 0) >= 6 &&
     (find801("5.5")?.nodeIds?.length || 0) >= 10 &&
+    (find801("1.2")?.pbqIds || []).includes("pbq-14-change-management") &&
     (find801("4.3")?.pbqIds || []).includes("pbq-12-vuln-triage") &&
     (find801("4.5")?.pbqIds || []).includes("pbq-11-iam-hardening") &&
-    (find801("4.6")?.pbqIds || []).includes("pbq-13-soar-ai-guardrails");
+    (find801("4.6")?.pbqIds || []).includes("pbq-13-soar-ai-guardrails") &&
+    (find801("5.6")?.pbqIds || []).includes("pbq-15-security-awareness");
 
   check(
-    "decrypted data preserves all 2,622 unique nodes with valid parents and seven subjects",
-    byId.size === 2622 &&
+    "decrypted data preserves all 2,633 unique nodes with valid parents and seven subjects",
+    byId.size === 2633 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -281,14 +307,17 @@ export async function runSubjects() {
   check("decrypted data has zero non-empty text===tidy duplicates", remainingDups === 0);
   check("every lens nodeId and pbqId resolves cleanly", missingLensIds === 0 && missingLensPbqs === 0);
   check("SY0-801 Batch 1 nodes (c44d-c459) exist under expected parents with valid practice pairs", batch1Ok);
+  check("SY0-801 Batch 2 nodes (c45a-c464) exist under expected parents with valid practice pairs", batch2Ok);
   check(
-    "pbqs.enc.json has 13 valid self-grading scenarios including Batch 1 PBQs",
-    pbqs.scenarios.length === 13 &&
+    "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
+    pbqs.scenarios.length === 15 &&
     missingPbqRefs === 0 &&
     pbqSelfGradeOk &&
     pbqById.has("pbq-11-iam-hardening") &&
     pbqById.has("pbq-12-vuln-triage") &&
-    pbqById.has("pbq-13-soar-ai-guardrails")
+    pbqById.has("pbq-13-soar-ai-guardrails") &&
+    pbqById.has("pbq-14-change-management") &&
+    pbqById.has("pbq-15-security-awareness")
   );
-  check("SY0-801 lens reflects Batch 1 objective node and PBQ mappings", lensCountsOk);
+  check("SY0-801 lens reflects Batch 1 & 2 objective node and PBQ mappings", lensCountsOk);
 }
