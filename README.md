@@ -185,10 +185,17 @@ Serve the same folder with any static host. `python3 -m http.server` is enough t
 
 | Path | Role |
 | --- | --- |
-| `index.html`, `css/app.css`, `js/` | The site. `js/crypto.js` is shared with the encrypt tool. |
-| `tools/encrypt` | Encrypt a directory of plaintext branch files. |
-| `tools/merge_edits` | Fold an exported edit file into the plaintext masters. |
-| `tools/selftest.mjs` | Round-trip, render, layout, and merge checks. |
+| `index.html`, `css/*.css`, `js/` | The site (`css/` holds 19 ordered stylesheets loaded via `<link>` tags). `js/crypto.js` is shared with the encrypt tool. |
+| `js/main.js` | Boot wiring, event binding, and service worker registration. |
+| `js/state.js` | Shared app state, DOM references, store handle, and late-bound `app` dispatcher. |
+| `js/theme.js`, `js/ui-kit.js`, `js/derived.js`, `js/edits-overlay.js`, `js/editor.js`, `js/diagram-lightbox.js`, `js/glossary-view.js`, `js/search-ui.js`, `js/progress-io.js`, `js/personal-notes.js`, `js/nav.js`, `js/overview-view.js`, `js/outline-view.js`, `js/router.js`, `js/map-view.js`, `js/topic-panel.js`, `js/chrome.js`, `js/unlock.js` | Feature modules extracted from `main.js` (acyclic DAG; upward calls go through `app.*`). |
+| `js/revise.js`, `js/revise-state.js`, `js/revise-ui.js`, `js/revise-session.js`, `js/revise-mock.js`, `js/revise-pbq.js`, `js/revise-readiness.js` | Revision facade (`revise.js`) and split modules sharing state via `revise-state.js` / `reviseApi`. |
+| `js/notes-markup.js`, `js/abbr-lists.js` | Note parser/sanitiser extracted from `js/notes.js`; static word lists extracted from `js/abbr.js`. |
 | `js/sealed-storage.js` | Keeps personal notes and inbox captures encrypted in `localStorage`. |
 | `js/keystore.js` | Remembers the unlock as a non-extractable key in IndexedDB. |
+| `tests/` | Area test suites and shared harness (`tests/harness.mjs`). |
+| `tools/encrypt` | Encrypt a directory of plaintext branch files. |
+| `tools/merge_edits` | Fold an exported edit file into the plaintext masters. |
+| `tools/fingerprint.mjs` | Computes a structural/content SHA-256 fingerprint of decrypted data (outputs stay outside git). |
+| `tools/selftest.mjs` | Runs every suite in `tests/` in order. |
 | `.github/workflows/selftest.yml` | Runs the self-test on every push and pull request. |
