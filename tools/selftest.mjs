@@ -2301,15 +2301,44 @@ check(
     offlineStatusText({ total: 14, saved: 0, failed: ["x"] }) === "Not saved for offline yet"
   );
 }
+const MAIN_SPLIT_FILES = [
+  "js/main.js",
+  "js/state.js",
+  "js/ui-kit.js",
+  "js/derived.js",
+  "js/map-view.js",
+  "js/overview-view.js",
+  "js/outline-view.js",
+  "js/nav.js",
+  "js/router.js",
+  "js/search-ui.js",
+  "js/glossary-view.js",
+  "js/topic-panel.js",
+  "js/personal-notes.js",
+  "js/editor.js",
+  "js/edits-overlay.js",
+  "js/progress-io.js",
+  "js/diagram-lightbox.js",
+  "js/chrome.js",
+  "js/unlock.js",
+];
+async function readMainSources() {
+  const parts = [];
+  for (const rel of MAIN_SPLIT_FILES) {
+    try { parts.push(await readFile(join(root, rel), "utf8")); } catch { /* not extracted yet */ }
+  }
+  return parts.join("\n");
+}
+const allMainSrc = await readMainSources();
 check(
   "the utilities menu has a live offline status line and main.js wires it after unlock",
   page.includes('<p class="offline-status" id="offline-status" role="status" hidden></p>') &&
-  (await readFile(join(root, "js/main.js"), "utf8")).includes("wireOfflineStatus(els.offlineStatus, { notify: toast })")
+  allMainSrc.includes("wireOfflineStatus(els.offlineStatus, { notify: toast })")
 );
 check(
   "content tables fill the column and wrap words, and scroll containers are labelled regions",
   (await readFile(join(root, "js/notes.js"), "utf8")).includes('<div class="table-wrap" role="region" aria-label="Table"><table>') &&
-  (await readFile(join(root, "js/main.js"), "utf8")).includes("function markScrollableTables()")
+  allMainSrc.includes("function markScrollableTables()")
 );
 check(
   "service worker keys its cache by path without the query string, and an online unlock refreshes every data file",
@@ -2321,14 +2350,14 @@ check(
   "accessibility: gate and map are main landmarks, search is a combobox, tables get unique labels",
   page.includes('<div id="gate" role="main">') && page.includes('<div id="stage" role="main">') &&
   page.includes('type="search" role="combobox"') &&
-  (await readFile(join(root, "js/main.js"), "utf8")).includes("function tableName(wrap, n)")
+  allMainSrc.includes("function tableName(wrap, n)")
 );
 check(
   "the hidden exam-version radios show a focus ring on their label for keyboard users",
   (await readFile(join(root, "css/app.css"), "utf8")).includes(".rev-ver:has(input:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }")
 );
 {
-  const mainSrc = await readFile(join(root, "js/main.js"), "utf8");
+  const mainSrc = allMainSrc;
   check(
     "the glossary and search index are built after the first draw, and on first use if that comes sooner",
     mainSrc.includes("function ensureGlossaryBuilt()") && mainSrc.includes("function ensureSearchBuilt()") &&
@@ -2478,7 +2507,7 @@ check("highlight escapes when the query is short", highlightTitle("<x>", "x") ==
 
 // --- remembered unlock is never stored as raw key bytes ---------------------
 {
-  const mainSrc = await readFile(join(root, "js/main.js"), "utf8");
+  const mainSrc = allMainSrc;
   check("the unlock key is derived non-extractable and not exported", mainSrc.includes("state.iterations, false)") && !mainSrc.includes("exportRawKey"));
 }
 
