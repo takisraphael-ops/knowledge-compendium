@@ -251,14 +251,22 @@ export const YOUR_NOTES_LABEL = "Your notes";
 export const SHOW_ORIGINAL = "Show original wording";
 export const SHOW_TIDIED = "Show tidied version";
 
+/** Original wording when present; falls back to tidy when text is absent or blank. */
+export function originalWording(node) {
+  const text = String(node?.text || "");
+  const tidy = String(node?.tidy || "");
+  return text.trim() ? text : tidy;
+}
+
 /** Prefer the tidied version when present; otherwise the original wording. */
 export function displayNotes(node, showOriginal = false) {
   const tidy = String(node?.tidy || "");
-  const text = String(node?.text || "");
+  const text = originalWording(node);
   if (showOriginal) return text;
   return tidy.trim() ? tidy : text;
 }
 
+/** Show the "original wording" toggle only when text and tidy both exist and differ. */
 export function hasOriginalToggle(node) {
   const tidy = String(node?.tidy || "").trim();
   const text = String(node?.text || "").trim();
@@ -404,7 +412,7 @@ function normWs(s) {
 }
 
 function ownHaystack(node, doc) {
-  const text = String(node?.text || "");
+  const text = originalWording(node);
   if (!text.trim()) return "";
   const parts = text.replace(/\r\n/g, "\n").split("\n");
   const blocks = [{ doc: "", lines: [] }];

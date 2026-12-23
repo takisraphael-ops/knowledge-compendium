@@ -14,7 +14,19 @@ python3 -m http.server 8734
 
 Open `http://127.0.0.1:8734`. The page must be served over HTTP. Opening the HTML file directly cannot fetch the catalog. Unlock with your passphrase.
 
-The home screen is an overview of the root and each subject branch (Cybersecurity, Networking, Hardware, and the rest), with a topic count on every subject. Click or tap a subject to open it as its own mind map, containing only that branch's topics. Drag to pan, scroll or pinch to zoom. In a subject map, click a topic to open its notes and, when it has children, to expand or collapse that branch. Double-click expands the whole branch. **Expand all** and **Collapse all** sit at the lower left of a subject map.
+The home screen is an overview of the root and each of the seven subject branches (**Cybersecurity**, **Computers & hardware**, **Networking**, **Biology & nutrition**, **Logic, maths & reasoning**, **Humanities**, and **Language & learning**), with a topic count on every subject. Click or tap a subject to open it as its own mind map, containing only that branch's topics. Drag to pan, scroll or pinch to zoom. In a subject map, click a topic to open its notes and, when it has children, to expand or collapse that branch. Double-click expands the whole branch. **Expand all** and **Collapse all** sit at the lower left of a subject map.
+
+### Subjects
+
+| Slug | Title | Sub-branches |
+| --- | --- | --- |
+| `cybersecurity` | Cybersecurity | Unchanged (`cyber`) |
+| `hardware` | Computers & hardware | `p0` Computer hardware, `p1` Computing fundamentals |
+| `networking` | Networking | Unchanged (`net`) |
+| `biology` | Biology & nutrition | Unchanged (`p2`) |
+| `logic` | Logic, maths & reasoning | `p4` Logic, reasoning & rhetoric, `p8` Mathematics |
+| `humanities` | Humanities | `p7` History, philosophy & religion, `p6` Economics & politics |
+| `language` | Language & learning | `p3` Language & vocabulary, `p5` Learning & education |
 
 ### Finding your place
 
@@ -25,6 +37,7 @@ The home screen is an overview of the root and each subject branch (Cybersecurit
   - `#/networking` — that subject's map
   - `#/networking/nrt-ospf` — the same map with that topic selected and the notes panel open
   - `#/networking/nrt/` — a map focused on a sub-branch (note the trailing slash)
+- Retired subject routes still work and redirect to their nested sub-branch: `#/computing` → `#/hardware/p1/`, `#/mathematics` → `#/logic/p8/`, `#/economics` → `#/humanities/p6/`, `#/history` → `#/humanities/p7/`, and `#/learning` → `#/language/p5/`.
 - Older links of the form `#nrt-ospf` or `#c206` still work: they redirect into the subject path.
 - Search looks across every subject, then opens the right map, selects the topic, and shows the notes panel. Title matches are listed first.
 
@@ -46,7 +59,8 @@ private/*.json               your real plaintext (gitignored — do not commit)
 | `title` | Label on the map. |
 | `parentId` | Parent id, or `null` for the root. A branch file may parent its top node at `root`, which lives in `tree.json`. |
 | `summary` | Short text in the side panel. |
-| `text` | Full notes. See the markup below. |
+| `text` | Full original notes. May be omitted when word-for-word identical to `tidy`; the app falls back to `tidy`. See the markup below. |
+| `tidy` | Tidied version of `text`, shown first when present. |
 | `docs` | Source-document codes, used by the filter chips. |
 | `tags` | Free tags. `placeholder` marks a branch that is only a link so far. |
 | `link`, `linkLabel` | Optional external link shown in the panel. |
@@ -113,7 +127,8 @@ What that does:
 - The same Web Crypto calls run in Node and in the browser.
 - Re-running reuses the salt and iteration count already in `data/index.json`, so an unlock remembered in the browser keeps working. `--fresh-salt` rotates the salt and forces every file to be rewritten.
 - Each file is decrypted in memory before it is written. Plaintext is not copied into `data/`.
-- Stale `*.enc.json` files in the output directory are removed.
+- Stale `*.enc.json` files in the output directory are removed. When `lenses.json` / `pbqs.json` plaintext is not in `--input`, encrypt into a scratch output directory (seeded with `data/index.json`) and copy the generated files back into `data/` so `lenses.enc.json` and `pbqs.enc.json` are preserved.
+- After pulling the seven-subject rebalance, refresh any local `private/` masters by decrypting the updated `data/` files before running `tools/merge_edits` or `tools/encrypt`.
 
 Check the round trip, the renderer, layout, and merge tool:
 

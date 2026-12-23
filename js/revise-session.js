@@ -1,6 +1,7 @@
 import { collectCards } from "./cards.js";
 import { loadStore, saveStore, review, buildQueue, setNewPerDay, markIntroduced, resetProgress, sanitizeScope, isDue } from "./schedule.js";
 import { lensExamVersion } from "./readiness.js";
+import { subjectOfNode } from "./route.js";
 import { R, reviseApi, CARD_MODES, EXAM_VER_KEY } from "./revise-state.js";
 
 export function appState() {
@@ -18,9 +19,20 @@ export function restoreScope() {
       mode: saved.mode === "practice" || saved.mode === "keypoints" ? saved.mode : "flashcards",
       examVersion: readExamVersion(),
     };
-    // Drop ids that no longer exist
+    // Remap retired subject roots (e.g. p0/p1/p4...) into their merged subject, then drop unknown ids.
     const known = new Set((st.subjects || []).map((s) => s.rootId));
-    R.scope.branchIds = R.scope.branchIds.filter((id) => known.has(id));
+    const remapped = [];
+    const seen = new Set();
+    for (const id of R.scope.branchIds) {
+      const target = known.has(id)
+        ? id
+        : (st.index ? subjectOfNode(st.index, st.subjects, id)?.rootId : null);
+      if (target && known.has(target) && !seen.has(target)) {
+        seen.add(target);
+        remapped.push(target);
+      }
+    }
+    R.scope.branchIds = remapped;
   }
   if (!R.scope.branchIds.length) {
     const current = st.subjects?.find((s) => s.slug === st.slug);

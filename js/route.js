@@ -6,10 +6,24 @@
  *   #/<slug>/<focusId>/             map rooted at a sub-branch
  *   #/<slug>/<focusId>/<nodeId>     sub-branch map, node selected
  *   #<nodeId>                       legacy deep link (still honoured)
+ *   #/<old-slug>[/...]              retired subject route, redirected into its merged subject
  *   #/glossary                      master A–Z glossary
  *   #/glossary/<term>               one glossary entry
  *   #/glossary/<term>/<branch>      that entry, branch sense highlighted
  */
+
+export const LEGACY_SUBJECTS = Object.freeze({
+  computing: Object.freeze({ slug: "hardware", rootId: "p1" }),
+  mathematics: Object.freeze({ slug: "logic", rootId: "p8" }),
+  economics: Object.freeze({ slug: "humanities", rootId: "p6" }),
+  history: Object.freeze({ slug: "humanities", rootId: "p7" }),
+  learning: Object.freeze({ slug: "language", rootId: "p5" }),
+});
+
+export function legacySubject(slug) {
+  if (!slug || !Object.prototype.hasOwnProperty.call(LEGACY_SUBJECTS, slug)) return null;
+  return LEGACY_SUBJECTS[slug];
+}
 
 export function resolveRedirect(id, redirects) {
   if (!id || !redirects || typeof redirects !== "object") return id;
@@ -31,7 +45,7 @@ export function slugifyTitle(title) {
 }
 
 export function preferredSubjectOrder() {
-  return ["cybersecurity", "networking", "hardware", "computing"];
+  return ["cybersecurity", "hardware", "networking", "biology", "logic", "humanities", "language"];
 }
 
 export function sortSubjects(list) {
@@ -126,41 +140,61 @@ export function parseHash(hash, { index, subjects, redirects } = {}) {
   }
 
   if (parts[0] === "glossary") {
+    const rawBranch = parts[2] || null;
+    const glossBranch = rawBranch ? (legacySubject(rawBranch)?.slug || rawBranch) : null;
     return {
       mode: "glossary",
       slug: null,
       focusId: null,
       selectedId: null,
       glossSlug: parts[1] || null,
-      glossBranch: parts[2] || null,
+      glossBranch,
     };
   }
 
-  const subject = bySlug.get(parts[0]);
+  let subject = bySlug.get(parts[0]);
+  let legacyRoot = null;
+  if (!subject) {
+    const mapped = legacySubject(parts[0]);
+    if (mapped) {
+      const target = bySlug.get(mapped.slug);
+      if (target) {
+        subject = target;
+        legacyRoot = (index?.byId.has(mapped.rootId) && isUnder(index, target.rootId, mapped.rootId))
+          ? mapped.rootId
+          : null;
+      }
+    }
+  }
   if (!subject) {
     // A lone "/<id>" typo, or an old path.
     if (parts.length === 1 && index?.byId.has(resolve(parts[0]))) return asLegacyId(parts[0]);
     return { mode: "overview", slug: null, focusId: null, selectedId: null };
   }
 
+  const baseFocus = legacyRoot || subject.rootId;
+
   if (parts.length === 1) {
-    return { mode: "subject", slug: subject.slug, focusId: subject.rootId, selectedId: null };
+    return { mode: "subject", slug: subject.slug, focusId: baseFocus, selectedId: null };
   }
 
   if (parts.length === 2 && trailing) {
     const focusCand = resolve(parts[1]);
-    const focusId = index?.byId.has(focusCand) ? focusCand : subject.rootId;
+    const focusId = index?.byId.has(focusCand) ? focusCand : baseFocus;
     return { mode: "subject", slug: subject.slug, focusId, selectedId: null };
   }
 
   if (parts.length === 2) {
     const selCand = resolve(parts[1]);
     const selectedId = index?.byId.has(selCand) ? selCand : null;
-    return { mode: "subject", slug: subject.slug, focusId: subject.rootId, selectedId };
+    const focusId = legacyRoot && selectedId && isUnder(index, legacyRoot, selectedId)
+      ? legacyRoot
+      : subject.rootId;
+    return { mode: "subject", slug: subject.slug, focusId, selectedId };
   }
 
   const focusCand = resolve(parts[1]);
-  const focusId = index?.byId.has(focusCand) ? focusCand : subject.rootId;
+  const focusId = index?.byId.has(focusCand) ? focusCand : baseFocus;
   const selCand = parts[2] ? resolve(parts[2]) : null;
   const selectedId = selCand && index?.byId.has(selCand) ? selCand : null;
   return { mode: "subject", slug: subject.slug, focusId, selectedId };
