@@ -2415,7 +2415,7 @@ check(
   css.indexOf(":root.rail-collapsed") > css.indexOf("@container kc-panel (min-width: 940px)") &&
   css.indexOf(":root.rail-collapsed") < css.indexOf(".rail-toggle {\n  display: none;")
 );
-const mainJs = await readFile(join(root, "js/main.js"), "utf8");
+const mainJs = allMainSrc;
 check(
   "wide default panel width leaves room for the rail and stays unchanged below 1280px",
   mainJs.includes("vw >= 1280") &&
