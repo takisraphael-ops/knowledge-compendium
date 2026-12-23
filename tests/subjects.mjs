@@ -2,9 +2,11 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { check, root } from "./harness.mjs";
+import { parsePracticePairs } from "../js/cards.js";
 import { b64ToBytes, decryptJson, deriveKey } from "../js/crypto.js";
 import { buildIndex, diffNode, emptyEdits, materialize, normalizeNode, searchBlob } from "../js/model.js";
 import { displayNotes, hasOriginalToggle, originalWording } from "../js/notes.js";
+import { gradePbq, normalizePbqPack } from "../js/pbq.js";
 import { LEGACY_SUBJECTS, formatHash, legacySubject, parseHash, sortSubjects } from "../js/route.js";
 import { createSearchIndex, searchTopics } from "../js/search.js";
 
@@ -201,27 +203,92 @@ export async function runSubjects() {
   };
   const parentsOk = Object.entries(expectedParents).every(([id, p]) => byId.get(id)?.parentId === p);
 
+  const pbqsEnc = JSON.parse(await readFile(join(dataDir, "pbqs.enc.json"), "utf8"));
+  const pbqs = normalizePbqPack(await decryptJson(key, pbqsEnc, "pbqs"));
+  const pbqById = new Map(pbqs.scenarios.map((s) => [s.id, s]));
+  let missingPbqRefs = 0;
+  let pbqSelfGradeOk = true;
+  for (const s of pbqs.scenarios) {
+    for (const rid of s.relatedNodeIds || []) {
+      if (!byId.has(rid)) missingPbqRefs += 1;
+    }
+    const g = gradePbq(s, s.answer);
+    if (!g.exact || g.score !== g.total) pbqSelfGradeOk = false;
+  }
+
   const lensesEnc = JSON.parse(await readFile(join(dataDir, "lenses.enc.json"), "utf8"));
   const lenses = await decryptJson(key, lensesEnc, "lenses");
   let missingLensIds = 0;
+  let missingLensPbqs = 0;
   for (const lens of lenses.lenses || []) {
     for (const dom of lens.domains || []) {
       for (const obj of dom.objectives || []) {
         for (const nid of obj.nodeIds || []) {
           if (!byId.has(nid)) missingLensIds += 1;
         }
+        for (const pid of obj.pbqIds || []) {
+          if (!pbqById.has(pid)) missingLensPbqs += 1;
+        }
       }
     }
   }
 
+  const batch1Parents = {
+    c44d: "c363",
+    c44e: "c363",
+    c44f: "c363",
+    c450: "c363",
+    c451: "c363",
+    c452: "c365",
+    c453: "c416",
+    c454: "c1",
+    c455: "c1c2",
+    c456: "cdf",
+    c457: "c309",
+    c458: "c254",
+    c459: "c364",
+  };
+  const batch1Ok = Object.entries(batch1Parents).every(([id, parentId]) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== parentId) return false;
+    return parsePracticePairs(n.expanded).ok;
+  });
+
+  const sy801 = (lenses.lenses || []).find((l) => l.id === "sy0-801");
+  const find801 = (objId) => {
+    for (const d of sy801?.domains || []) {
+      const o = (d.objectives || []).find((x) => x.id === objId);
+      if (o) return o;
+    }
+    return null;
+  };
+  const lensCountsOk =
+    (find801("2.6")?.nodeIds?.length || 0) >= 9 &&
+    (find801("2.4")?.nodeIds?.length || 0) >= 39 &&
+    (find801("5.5")?.nodeIds?.length || 0) >= 10 &&
+    (find801("4.3")?.pbqIds || []).includes("pbq-12-vuln-triage") &&
+    (find801("4.5")?.pbqIds || []).includes("pbq-11-iam-hardening") &&
+    (find801("4.6")?.pbqIds || []).includes("pbq-13-soar-ai-guardrails");
+
   check(
-    "decrypted data preserves all 2,609 unique nodes with valid parents and seven subjects",
-    byId.size === 2609 &&
+    "decrypted data preserves all 2,622 unique nodes with valid parents and seven subjects",
+    byId.size === 2622 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
     parentsOk
   );
   check("decrypted data has zero non-empty text===tidy duplicates", remainingDups === 0);
-  check("every lens nodeId resolves in the rebalanced data", missingLensIds === 0);
+  check("every lens nodeId and pbqId resolves cleanly", missingLensIds === 0 && missingLensPbqs === 0);
+  check("SY0-801 Batch 1 nodes (c44d-c459) exist under expected parents with valid practice pairs", batch1Ok);
+  check(
+    "pbqs.enc.json has 13 valid self-grading scenarios including Batch 1 PBQs",
+    pbqs.scenarios.length === 13 &&
+    missingPbqRefs === 0 &&
+    pbqSelfGradeOk &&
+    pbqById.has("pbq-11-iam-hardening") &&
+    pbqById.has("pbq-12-vuln-triage") &&
+    pbqById.has("pbq-13-soar-ai-guardrails")
+  );
+  check("SY0-801 lens reflects Batch 1 objective node and PBQ mappings", lensCountsOk);
 }
