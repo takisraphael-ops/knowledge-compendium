@@ -11,6 +11,7 @@ const SHELL = [
   "./assets/fonts/jetbrains-mono-latin.woff2",
   "./js/main.js",
   "./js/state.js",
+  "./js/outline-view.js",
   "./js/overview-view.js",
   "./js/nav.js",
   "./js/personal-notes.js",

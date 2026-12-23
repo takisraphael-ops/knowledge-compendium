@@ -43,7 +43,7 @@ import {
 import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
 import { statsForCards } from "./schedule.js";
 import { tierFor, tierLabel } from "./readiness.js";
-import { AUTOFOLD_KEY, THEME_KEY, VIEW_MODE_KEY } from "./progress.js";
+import { AUTOFOLD_KEY, THEME_KEY } from "./progress.js";
 import { wrapPanelAbbrs, bindAbbrTooltips, setGlossaryOpener } from "./abbr.js";
 import { renderGistSyncSection } from "./gist-sync.js";
 import { wireOfflineStatus } from "./offline.js";
@@ -212,6 +212,19 @@ import {
   topicHasRevisionCards,
   writeStoredIds,
 } from "./overview-view.js";
+import {
+  collapseAll,
+  expandAll,
+  expandSubtree,
+  flushOutlineScroll,
+  onOutlineClick,
+  outlineRow,
+  renderOutline,
+  setViewMode,
+  syncSurface,
+  toggleExpanded,
+  updateViewSwitch,
+} from "./outline-view.js";
 
 function layoutRoot() {
   if (!state.index) return null;
@@ -956,170 +969,6 @@ function syncAutoFoldButtons() {
     if (!btn) continue;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
   }
-}
-
-function updateViewSwitch() {
-  if (!els.viewSwitch) return;
-  els.viewSwitch.hidden = state.mode !== "subject";
-  const map = state.viewMode !== "outline";
-  els.viewMap?.setAttribute("aria-pressed", map ? "true" : "false");
-  els.viewOutline?.setAttribute("aria-pressed", map ? "false" : "true");
-}
-
-function setViewMode(mode) {
-  if (mode !== "map" && mode !== "outline") return;
-  if (state.viewMode === mode) return;
-  state.viewMode = mode;
-  try { localStorage.setItem(VIEW_MODE_KEY, mode); } catch { /* ignore */ }
-  if (mode === "outline" && state.selected) state.outlineScrollTo = state.selected;
-  updateViewSwitch();
-  draw();
-  if (mode === "map") {
-    state.userMoved = false;
-    requestAnimationFrame(() => fit());
-  }
-}
-
-function syncSurface() {
-  const overview = state.mode === "overview";
-  const outline = state.mode === "subject" && state.viewMode === "outline";
-  const hideMap = overview || outline;
-  if (els.viewport) {
-    els.viewport.hidden = overview;
-    els.viewport.classList.toggle("is-concealed", outline);
-    if (hideMap) els.viewport.setAttribute("aria-hidden", "true");
-    else els.viewport.removeAttribute("aria-hidden");
-  }
-  for (const el of document.querySelectorAll(".map-controls")) el.hidden = hideMap;
-  if (els.hint) els.hint.hidden = hideMap || Boolean(state.selected);
-  if (els.overviewGrid) els.overviewGrid.hidden = !overview;
-  if (els.outlineView) els.outlineView.hidden = !outline;
-  updateViewSwitch();
-  syncAutoFoldButtons();
-  if (overview) renderOverview();
-  if (outline) renderOutline();
-  else if (els.outlineTree) els.outlineTree.dataset.key = "";
-  flushOutlineScroll();
-  syncPhoneReaderChrome();
-}
-
-function outlineRow(id, depth, seen = new Set()) {
-  if (!id || seen.has(id) || depth > 80) return "";
-  seen.add(id);
-  const node = state.index.byId.get(id);
-  if (!node) return "";
-  const kids = visibleKids(id);
-  const isRoot = id === layoutRoot();
-  const open = isRoot || state.expanded.has(id);
-  const color = branchColor(id);
-  const selected = id === state.selected ? " selected" : "";
-  const chevron = !isRoot && kids.length
-    ? `<button type="button" class="ol-chevron" data-ol-toggle="${escapeHtml(id)}" aria-expanded="${open ? "true" : "false"}" aria-label="${open ? "Collapse" : "Expand"}"><span class="chev" aria-hidden="true"></span></button>`
-    : `<span class="ol-chevron-spacer" aria-hidden="true"></span>`;
-  const badge = !open && kids.length ? `<span class="ol-badge">${kids.length}</span>` : "";
-  const row = `<div class="ol-row${selected}" role="treeitem" data-ol-id="${escapeHtml(id)}" aria-selected="${selected ? "true" : "false"}" aria-expanded="${kids.length ? String(open) : "false"}" style="--depth:${depth};--c:${color}"><span class="ol-accent" aria-hidden="true"></span>${chevron}<button type="button" class="ol-label" data-ol-select="${escapeHtml(id)}"><span class="dot" style="--c:${color}" aria-hidden="true"></span><span class="ol-title">${highlightTitle(node.title, state.query)}</span>${badge}</button></div>`;
-  const children = open && kids.length
-    ? `<div class="ol-children" role="group">${kids.map((kid) => outlineRow(kid, depth + 1, seen)).join("")}</div>`
-    : "";
-  return row + children;
-}
-
-function renderOutline() {
-  const tree = els.outlineTree;
-  const root = layoutRoot();
-  if (!tree || !root || !state.index) return;
-  const active = document.activeElement;
-  const focusToggle = active?.dataset?.olToggle || "";
-  const focusSelect = !focusToggle && active?.dataset?.olSelect ? active.dataset.olSelect : "";
-  const html = outlineRow(root, 0);
-  if (tree.dataset.key !== html) {
-    tree.innerHTML = html;
-    tree.dataset.key = html;
-    const restore = focusToggle
-      ? tree.querySelector(`[data-ol-toggle="${cssEscape(focusToggle)}"]`)
-      : focusSelect
-        ? tree.querySelector(`[data-ol-select="${cssEscape(focusSelect)}"]`)
-        : null;
-    restore?.focus({ preventScroll: true });
-  }
-}
-
-function flushOutlineScroll() {
-  const id = state.outlineScrollTo;
-  if (!id) return;
-  state.outlineScrollTo = null;
-  if (state.mode !== "subject" || state.viewMode !== "outline") return;
-  const row = els.outlineTree?.querySelector(`[data-ol-id="${cssEscape(id)}"]`);
-  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  row?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
-}
-
-function toggleExpanded(id) {
-  if (!id || !state.index?.byId.has(id) || id === layoutRoot()) return;
-  if (state.expanded.has(id)) {
-    state.expanded.delete(id);
-  } else {
-    for (const a of ancestorIds(state.index, id)) state.expanded.add(a);
-    state.expanded.add(id);
-    autoFoldAlongPath(id);
-  }
-  draw();
-}
-
-function onOutlineClick(e) {
-  const view = els.outlineView;
-  if (!view || !view.contains(e.target)) return;
-  const toggle = e.target.closest("[data-ol-toggle]");
-  if (toggle && view.contains(toggle)) {
-    e.preventDefault();
-    toggleExpanded(toggle.dataset.olToggle);
-    return;
-  }
-  const sel = e.target.closest("[data-ol-select]");
-  if (sel && view.contains(sel)) select(sel.dataset.olSelect, { toggle: false, push: true });
-}
-
-function expandAll() {
-  if (state.mode === "overview") return;
-  const root = layoutRoot();
-  const allowed = root ? new Set(subtreeIds(state.index, root)) : null;
-  for (const [id, kids] of state.index.children) {
-    if (allowed && !allowed.has(id)) continue;
-    if ((state.filter ? kids.filter((k) => state.filter.has(k)) : kids).length) state.expanded.add(id);
-  }
-  if (root) state.expanded.add(root);
-  draw();
-  state.userMoved = false;
-  fit();
-}
-
-function collapseAll() {
-  if (state.mode === "overview") return;
-  state.expanded = new Set();
-  const root = layoutRoot();
-  if (root) state.expanded.add(root);
-  draw();
-  state.userMoved = false;
-  fit();
-}
-
-function expandSubtree(id) {
-  if (state.mode === "overview" && id !== state.index.rootId) {
-    const subject = subjectOfNode(state.index, state.subjects, id);
-    if (subject) {
-      openSubject(subject.slug, { push: true });
-      return;
-    }
-  }
-  const walk = (cur) => {
-    const kids = visibleKids(cur);
-    if (!kids.length) return;
-    state.expanded.add(cur);
-    for (const kid of kids) walk(kid);
-  };
-  walk(id);
-  autoFoldAlongPath(id);
-  draw();
 }
 
 function sectionsOf(node) {
@@ -2494,6 +2343,7 @@ Object.assign(app, {
   applySyncedBundle,
   applyTheme,
   askImportMode,
+  autoFoldAlongPath,
   branchColor,
   branchInfo,
   buildSubjects,
@@ -2506,6 +2356,7 @@ Object.assign(app, {
   closeInbox,
   closeModal,
   closeUtilMenu,
+  collapseAll,
   commitNode,
   confirmDelete,
   confirmDiscard,
@@ -2531,10 +2382,13 @@ Object.assign(app, {
   ensureGlossaryBuilt,
   ensureSearchBuilt,
   ensureVisible,
+  expandAll,
+  expandSubtree,
   exportEdits,
   exportStudyProgress,
   fillDocFilter,
   fit,
+  flushOutlineScroll,
   flushPersonalNote,
   formatInboxWhen,
   gistWhenLabel,
@@ -2570,6 +2424,7 @@ Object.assign(app, {
   onGlossaryClick,
   onInboxClick,
   onInboxSubmit,
+  onOutlineClick,
   onOverviewClick,
   onPersonalNoteInput,
   onSubjectSwitch,
@@ -2585,6 +2440,7 @@ Object.assign(app, {
   openRevise,
   openSubject,
   openTopicFromGlossary,
+  outlineRow,
   paintDueBadge,
   paintGistSync,
   paintInboxBadge,
@@ -2606,6 +2462,7 @@ Object.assign(app, {
   renderInbox,
   renderMoveResults,
   renderNav,
+  renderOutline,
   renderOverview,
   renderPanel,
   renderSearchDropdown,
@@ -2619,20 +2476,24 @@ Object.assign(app, {
   searchIsActive,
   select,
   setUtilMenu,
+  setViewMode,
   sidesForCurrentView,
   snippetHtml,
   stepHit,
   subjectBySlug,
   syncAutoFoldButtons,
+  syncPhoneReaderChrome,
   syncSourceFilterNotice,
   syncSurface,
   toast,
   toggleBookmark,
+  toggleExpanded,
   topicCountLabel,
   topicHasRevisionCards,
   updateHint,
   updateViewSwitch,
   visibleDropdownHits,
+  visibleKids,
   writeRoute,
   writeStoredIds,
 });
