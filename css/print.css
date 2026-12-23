@@ -6,14 +6,14 @@
     --ink: #111;
     --muted: #444;
     --line: #ccc;
-    --teal: #0f6e6b;
+    --teal: #0284c7;
     --danger: #9f2d2d;
     --amber: #8a5a00;
     background: #fff;
     color: #111;
   }
   html, body { height: auto !important; overflow: visible !important; }
-  header, #gate, #viewport, .map-controls, #hint, #overview-grid, #outline-view, #panel-resizer,
+  header, #gate, #overview-grid, #outline-view, #outline-backdrop, .topic-pager,
   #edits-menu, #modal, #diagram-lightbox, #toast, #inbox, .panel-actions, .panel-close,
   button.edit-btn, .rev-controls { display: none !important; }
   #app, #stage { display: block !important; height: auto !important; overflow: visible !important; position: static !important; }

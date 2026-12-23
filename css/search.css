@@ -52,7 +52,7 @@
   color: var(--ink);
 }
 .sr-item:hover, .sr-item.active {
-  background: rgba(15, 110, 107, 0.1);
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
 }
 .sr-top {
   display: flex;
@@ -67,7 +67,7 @@
   font-size: 11px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(15, 110, 107, 0.12);
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
   color: var(--teal);
   font-weight: 600;
 }

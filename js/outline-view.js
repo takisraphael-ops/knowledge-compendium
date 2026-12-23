@@ -1,56 +1,136 @@
-// Accessible outline view, expand/collapse all, and map/outline mode switch.
+// Sole subject outline view, desktop collapsible sidebar, mobile slide-over drawer,
+// and outline-order previous/next topic resolution.
 
-import { ancestorIds, subtreeIds } from "./model.js";
+import { branchColor } from "./derived.js";
+import { ancestorIds, outlineOrder, prevNextInOrder, subtreeIds } from "./model.js";
 import { escapeHtml, highlightTitle } from "./notes.js";
 import { renderOverview } from "./overview-view.js";
-import { VIEW_MODE_KEY } from "./progress.js";
 import { subjectOfNode } from "./route.js";
-import { app, els, state } from "./state.js";
+import { app, els, PHONE_READER, SIDEBAR_KEY, state } from "./state.js";
 import { cssEscape } from "./ui-kit.js";
 
-export function updateViewSwitch() {
-  if (!els.viewSwitch) return;
-  els.viewSwitch.hidden = state.mode !== "subject";
-  const map = state.viewMode !== "outline";
-  els.viewMap?.setAttribute("aria-pressed", map ? "true" : "false");
-  els.viewOutline?.setAttribute("aria-pressed", map ? "false" : "true");
+let drawerMediaWired = false;
+
+export function layoutRoot() {
+  return state.mode === "subject" && state.focusId ? state.focusId : state.index?.rootId;
 }
 
-export function setViewMode(mode) {
-  if (mode !== "map" && mode !== "outline") return;
-  if (state.viewMode === mode) return;
-  state.viewMode = mode;
-  try { localStorage.setItem(VIEW_MODE_KEY, mode); } catch { /* ignore */ }
-  if (mode === "outline" && state.selected) state.outlineScrollTo = state.selected;
-  updateViewSwitch();
-  app.draw();
-  if (mode === "map") {
-    state.userMoved = false;
-    requestAnimationFrame(() => app.fit());
+export function passes(id) {
+  return !state.filter || state.filter.has(id);
+}
+
+export function visibleKids(id) {
+  return (state.index?.children.get(id) || []).filter(passes);
+}
+
+export function prevNextTopics(id) {
+  const root = layoutRoot();
+  if (!state.index || !root || !id) return { prev: null, next: null };
+  const order = outlineOrder(state.index, root, state.filter);
+  const { prevId, nextId } = prevNextInOrder(order, id);
+  return {
+    prev: prevId ? state.index.byId.get(prevId) || null : null,
+    next: nextId ? state.index.byId.get(nextId) || null : null,
+  };
+}
+
+export function isMobileViewport() {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.(PHONE_READER).matches);
+}
+
+export function syncOutlineDrawerA11y() {
+  const view = els.outlineView;
+  const toggle = els.outlineToggle;
+  const backdrop = els.outlineBackdrop;
+  const panel = els.panel;
+  const subject = state.mode === "subject";
+  const mobile = isMobileViewport();
+
+  if (!mobile || !subject) state.drawerOpen = false;
+  const drawerActive = subject && mobile && state.drawerOpen;
+  const collapsed = subject && !mobile && state.sidebarCollapsed;
+
+  document.body.classList.toggle("drawer-open", drawerActive);
+  document.body.classList.toggle("sidebar-collapsed", collapsed);
+
+  if (view) {
+    if (mobile && subject) view.setAttribute("role", "dialog");
+    else view.removeAttribute("role");
+    if (drawerActive) view.setAttribute("aria-modal", "true");
+    else view.removeAttribute("aria-modal");
   }
+  if (backdrop) backdrop.hidden = !drawerActive;
+  if (panel) panel.inert = drawerActive;
+  if (toggle) {
+    const expanded = mobile ? drawerActive : !collapsed;
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.setAttribute("aria-label", mobile
+      ? (drawerActive ? "Close outline" : "Open outline")
+      : (collapsed ? "Show outline" : "Hide outline"));
+  }
+}
+
+export function openOutlineDrawer() {
+  if (state.mode !== "subject" || !isMobileViewport()) return;
+  state.drawerOpen = true;
+  syncOutlineDrawerA11y();
+  const focusTarget = els.outlineTree?.querySelector(".ol-row.selected [data-ol-select]")
+    || els.outlineView?.querySelector("#outline-close")
+    || els.outlineTree?.querySelector("[data-ol-select]");
+  focusTarget?.focus({ preventScroll: true });
+}
+
+export function closeOutlineDrawer({ restoreFocus = true } = {}) {
+  if (!state.drawerOpen) return;
+  state.drawerOpen = false;
+  syncOutlineDrawerA11y();
+  if (restoreFocus) els.outlineToggle?.focus({ preventScroll: true });
+}
+
+export function toggleOutlineSidebar() {
+  if (state.mode !== "subject") return;
+  if (isMobileViewport()) {
+    if (state.drawerOpen) closeOutlineDrawer({ restoreFocus: true });
+    else openOutlineDrawer();
+    return;
+  }
+  state.sidebarCollapsed = !state.sidebarCollapsed;
+  try { localStorage.setItem(SIDEBAR_KEY, state.sidebarCollapsed ? "1" : "0"); } catch { /* ignore */ }
+  syncOutlineDrawerA11y();
+}
+
+export function wireOutlineDrawer() {
+  if (drawerMediaWired || typeof window === "undefined" || !window.matchMedia) return;
+  drawerMediaWired = true;
+  const mq = window.matchMedia(PHONE_READER);
+  const onChange = () => syncOutlineDrawerA11y();
+  if (typeof mq.addEventListener === "function") mq.addEventListener("change", onChange);
+  else if (typeof mq.addListener === "function") mq.addListener(onChange);
 }
 
 export function syncSurface() {
   const overview = state.mode === "overview";
-  const outline = state.mode === "subject" && state.viewMode === "outline";
-  const hideMap = overview || outline;
-  if (els.viewport) {
-    els.viewport.hidden = overview;
-    els.viewport.classList.toggle("is-concealed", outline);
-    if (hideMap) els.viewport.setAttribute("aria-hidden", "true");
-    else els.viewport.removeAttribute("aria-hidden");
-  }
-  for (const el of document.querySelectorAll(".map-controls")) el.hidden = hideMap;
-  if (els.hint) els.hint.hidden = hideMap || Boolean(state.selected);
+  const subject = state.mode === "subject";
+  document.body.classList.toggle("overview-mode", overview);
+  document.body.classList.toggle("outline-mode", subject);
+  document.body.classList.toggle("panel-open", subject && Boolean(state.selected));
   if (els.overviewGrid) els.overviewGrid.hidden = !overview;
-  if (els.outlineView) els.outlineView.hidden = !outline;
-  updateViewSwitch();
-  app.syncAutoFoldButtons();
+  if (els.outlineView) els.outlineView.hidden = !subject;
+  if (els.panel) els.panel.hidden = !subject;
+  if (els.outlineToggle) els.outlineToggle.hidden = !subject;
+  if (!subject) state.drawerOpen = false;
+  syncOutlineDrawerA11y();
   if (overview) renderOverview();
-  if (outline) renderOutline();
+  if (subject) renderOutline();
   else if (els.outlineTree) els.outlineTree.dataset.key = "";
   flushOutlineScroll();
-  app.syncPhoneReaderChrome();
+}
+
+export function draw() {
+  if (!state.index) return;
+  syncSurface();
+  app.renderNav?.();
+  app.syncSourceFilterNotice?.();
 }
 
 export function outlineRow(id, depth, seen = new Set()) {
@@ -58,16 +138,18 @@ export function outlineRow(id, depth, seen = new Set()) {
   seen.add(id);
   const node = state.index.byId.get(id);
   if (!node) return "";
-  const kids = app.visibleKids(id);
-  const isRoot = id === app.layoutRoot();
+  const kids = visibleKids(id);
+  const isRoot = id === layoutRoot();
   const open = isRoot || state.expanded.has(id);
-  const color = app.branchColor(id);
-  const selected = id === state.selected ? " selected" : "";
+  const color = branchColor(id);
+  const isSelected = id === state.selected;
+  const selected = isSelected ? " selected" : "";
+  const current = isSelected ? ' aria-current="page"' : "";
   const chevron = !isRoot && kids.length
     ? `<button type="button" class="ol-chevron" data-ol-toggle="${escapeHtml(id)}" aria-expanded="${open ? "true" : "false"}" aria-label="${open ? "Collapse" : "Expand"}"><span class="chev" aria-hidden="true"></span></button>`
     : `<span class="ol-chevron-spacer" aria-hidden="true"></span>`;
   const badge = !open && kids.length ? `<span class="ol-badge">${kids.length}</span>` : "";
-  const row = `<div class="ol-row${selected}" role="treeitem" data-ol-id="${escapeHtml(id)}" aria-selected="${selected ? "true" : "false"}" aria-expanded="${kids.length ? String(open) : "false"}" style="--depth:${depth};--c:${color}"><span class="ol-accent" aria-hidden="true"></span>${chevron}<button type="button" class="ol-label" data-ol-select="${escapeHtml(id)}"><span class="dot" style="--c:${color}" aria-hidden="true"></span><span class="ol-title">${highlightTitle(node.title, state.query)}</span>${badge}</button></div>`;
+  const row = `<div class="ol-row${selected}" role="treeitem" data-ol-id="${escapeHtml(id)}" aria-selected="${isSelected ? "true" : "false"}" aria-expanded="${kids.length ? String(open) : "false"}" style="--depth:${depth};--c:${color}"><span class="ol-accent" aria-hidden="true"></span>${chevron}<button type="button" class="ol-label" data-ol-select="${escapeHtml(id)}"${current}><span class="dot" style="--c:${color}" aria-hidden="true"></span><span class="ol-title">${highlightTitle(node.title, state.query)}</span>${badge}</button></div>`;
   const children = open && kids.length
     ? `<div class="ol-children" role="group">${kids.map((kid) => outlineRow(kid, depth + 1, seen)).join("")}</div>`
     : "";
@@ -76,7 +158,7 @@ export function outlineRow(id, depth, seen = new Set()) {
 
 export function renderOutline() {
   const tree = els.outlineTree;
-  const root = app.layoutRoot();
+  const root = layoutRoot();
   if (!tree || !root || !state.index) return;
   const active = document.activeElement;
   const focusToggle = active?.dataset?.olToggle || "";
@@ -98,27 +180,32 @@ export function flushOutlineScroll() {
   const id = state.outlineScrollTo;
   if (!id) return;
   state.outlineScrollTo = null;
-  if (state.mode !== "subject" || state.viewMode !== "outline") return;
+  if (state.mode !== "subject") return;
   const row = els.outlineTree?.querySelector(`[data-ol-id="${cssEscape(id)}"]`);
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   row?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
 }
 
 export function toggleExpanded(id) {
-  if (!id || !state.index?.byId.has(id) || id === app.layoutRoot()) return;
+  if (!id || !state.index?.byId.has(id) || id === layoutRoot()) return;
   if (state.expanded.has(id)) {
     state.expanded.delete(id);
   } else {
     for (const a of ancestorIds(state.index, id)) state.expanded.add(a);
     state.expanded.add(id);
-    app.autoFoldAlongPath(id);
   }
-  app.draw();
+  draw();
 }
 
 export function onOutlineClick(e) {
   const view = els.outlineView;
   if (!view || !view.contains(e.target)) return;
+  const close = e.target.closest('[data-ol-act="close-drawer"]');
+  if (close && view.contains(close)) {
+    e.preventDefault();
+    closeOutlineDrawer({ restoreFocus: true });
+    return;
+  }
   const toggle = e.target.closest("[data-ol-toggle]");
   if (toggle && view.contains(toggle)) {
     e.preventDefault();
@@ -126,31 +213,31 @@ export function onOutlineClick(e) {
     return;
   }
   const sel = e.target.closest("[data-ol-select]");
-  if (sel && view.contains(sel)) app.select(sel.dataset.olSelect, { toggle: false, push: true });
+  if (sel && view.contains(sel)) {
+    const id = sel.dataset.olSelect;
+    app.select(id, { toggle: false, push: true });
+    if (isMobileViewport()) closeOutlineDrawer({ restoreFocus: false });
+  }
 }
 
 export function expandAll() {
   if (state.mode === "overview") return;
-  const root = app.layoutRoot();
+  const root = layoutRoot();
   const allowed = root ? new Set(subtreeIds(state.index, root)) : null;
   for (const [id, kids] of state.index.children) {
     if (allowed && !allowed.has(id)) continue;
     if ((state.filter ? kids.filter((k) => state.filter.has(k)) : kids).length) state.expanded.add(id);
   }
   if (root) state.expanded.add(root);
-  app.draw();
-  state.userMoved = false;
-  app.fit();
+  draw();
 }
 
 export function collapseAll() {
   if (state.mode === "overview") return;
   state.expanded = new Set();
-  const root = app.layoutRoot();
+  const root = layoutRoot();
   if (root) state.expanded.add(root);
-  app.draw();
-  state.userMoved = false;
-  app.fit();
+  draw();
 }
 
 export function expandSubtree(id) {
@@ -162,12 +249,11 @@ export function expandSubtree(id) {
     }
   }
   const walk = (cur) => {
-    const kids = app.visibleKids(cur);
+    const kids = visibleKids(cur);
     if (!kids.length) return;
     state.expanded.add(cur);
     for (const kid of kids) walk(kid);
   };
   walk(id);
-  app.autoFoldAlongPath(id);
-  app.draw();
+  draw();
 }

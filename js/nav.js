@@ -1,4 +1,4 @@
-// Breadcrumbs, subject switcher, source filter, hint line, and utilities menu.
+// Breadcrumbs, subject switcher, source filter, and utilities menu.
 
 import { ensureGlossaryBuilt } from "./derived.js";
 import { openGlossary } from "./glossary-view.js";
@@ -7,13 +7,6 @@ import { ancestorIds, docLabel, filterHidesChildren } from "./model.js";
 import { escapeHtml } from "./notes.js";
 import { runSearch, searchIsActive } from "./search-ui.js";
 import { $, app, DOC_ORDER, els, state } from "./state.js";
-
-export function updateHint() {
-  if (!els.hint) return;
-  els.hint.textContent = state.mode === "overview"
-    ? "Drag to pan. Pinch or scroll to zoom. Tap a subject to open its map."
-    : "Drag to pan. Pinch or scroll to zoom. Tap a topic to open it.";
-}
 
 export function activeSourceLabel() {
   const sel = els.docFilter;
@@ -36,7 +29,6 @@ export function syncSourceFilterNotice() {
     els.sourceEmptyText.textContent = `No topics in this view match the source "${activeSourceLabel()}".`;
   }
   box.hidden = false;
-  if (els.hint) els.hint.hidden = true;
 }
 
 export function clearSourceFilter() {
@@ -45,10 +37,6 @@ export function clearSourceFilter() {
   if (els.docFilter) els.docFilter.value = "";
   app.draw();
   if (searchIsActive()) runSearch({ focus: false });
-  else {
-    state.userMoved = false;
-    app.fit();
-  }
 }
 
 export function renderNav() {
@@ -84,7 +72,7 @@ export function renderNav() {
         trail.push(state.selected);
       }
     }
-    const subjectCurrent = !trail.length && !state.selected;
+    const subjectCurrent = !trail.length && (!state.selected || state.selected === subjectRoot);
     crumbs.push({
       kind: "subject",
       slug: state.slug,
@@ -150,7 +138,6 @@ export function renderNav() {
     const want = (state.mode === "subject" || state.mode === "revise") && state.slug ? state.slug : "";
     if (els.subjectSwitch.value !== want) els.subjectSwitch.value = want;
   }
-  app.updateViewSwitch();
   document.title = state.mode === "revise"
     ? "Revise · Knowledge Compendium"
     : state.mode === "glossary"

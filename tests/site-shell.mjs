@@ -1,4 +1,5 @@
 import { allMainSrc, appCss, check, root } from "./harness.mjs";
+import { buildIndex, outlineOrder, prevNextInOrder } from "../js/model.js";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -12,7 +13,7 @@ export async function runSiteShell() {
   const worker = await readFile(join(root, "sw.js"), "utf8");
   check(
     "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
-    worker.includes('const CACHE = "kc-app-v28"') &&
+    worker.includes('const CACHE = "kc-app-v29"') &&
     worker.includes("./js/puzzle.js") &&
     worker.includes("./js/exploded.js") &&
     worker.includes("./js/rail.js") &&
@@ -83,9 +84,7 @@ export async function runSiteShell() {
   {
     const cssSrc = appCss;
     check(
-      "faded map nodes are dimmed by colour, not opacity, and the exam-version ring has a no-:has() fallback",
-      cssSrc.includes(".node.dim { --fade: 45%; }") && cssSrc.includes(".node.path-dim { --fade: 30%; }") &&
-      !cssSrc.includes(".node.dim { opacity: 0.45; }") &&
+      "the exam-version ring has a no-:has() fallback",
       cssSrc.includes("@supports not selector(:has(*))") && cssSrc.includes(".rev-ver input:focus-visible + span")
     );
   }
@@ -101,8 +100,9 @@ export async function runSiteShell() {
     );
   }
   check(
-    "a printed topic drops the on-screen controls (back, revise, star, menu, jump bar, rail) and keeps title and breadcrumb",
-    (appCss).includes(".panel-back, .panel-revise, .panel-tools, .panel-study-actions, .panel-star")
+    "a printed topic drops the on-screen controls (revise, star, menu, jump bar, rail, pager) and keeps title and breadcrumb",
+    (appCss).includes(".panel-revise, .panel-tools, .panel-study-actions, .panel-star") &&
+    (appCss).includes(".topic-pager")
   );
   check(
     "reduced motion switches off all animations, transitions and smooth scrolling",
@@ -111,31 +111,17 @@ export async function runSiteShell() {
   );
   const css = appCss;
   check(
-    "side rail is hidden by default and only enabled at a 1280px-wide viewport when the pane has spare space",
+    "side rail is hidden by default and enabled via kc-panel container query with 72ch prose measure",
     css.includes(".page-rail,\n.page-rail-wrap { display: none; }") &&
-    css.includes("@media (min-width: 1280px)") &&
-    css.includes("@container kc-panel (min-width: 940px)") &&
-    css.includes("clamp(220px, calc(100cqi - 740px), 280px)") &&
-    /@media \(min-width: 1280px\)[\s\S]*\.page-rail/.test(css)
-  );
-  check(
-    "reading column fills the panel up to the rail, and the collapsed rail shrinks to a slim tab",
-    css.includes(".panel-main { min-width: 0; --measure: 80rem; }") &&
-    !/:root\.rail-collapsed \.panel-main \{/.test(css) &&
-    /:root\.rail-collapsed \.page-rail-wrap \{\s*flex: 0 0 32px;/.test(css) &&
+    css.includes("@container kc-panel (min-width: 960px)") &&
+    css.includes("--measure: 72ch;") &&
+    css.includes(":root.rail-collapsed .page-rail-wrap") &&
     css.includes(".page-rail[hidden] { display: none; }") &&
     /\.rail-toggle:focus-visible \{[^}]*outline: 2px solid/.test(css) &&
-    // The collapsed rules live only inside the wide container query, so narrow layouts never change.
-    css.indexOf(":root.rail-collapsed") > css.indexOf("@container kc-panel (min-width: 940px)") &&
+    css.indexOf(":root.rail-collapsed") > css.indexOf("@container kc-panel (min-width: 960px)") &&
     css.indexOf(":root.rail-collapsed") < css.indexOf(".rail-toggle {\n  display: none;")
   );
   const mainJs = allMainSrc;
-  check(
-    "wide default panel width leaves room for the rail and stays unchanged below 1280px",
-    mainJs.includes("vw >= 1280") &&
-    mainJs.includes("Math.max(Math.min(1040, vw * 0.75), vw * 0.68)") &&
-    mainJs.includes("Math.max(640, vw * 0.54)")
-  );
   check(
     "panel clicks wire the rail toggle and restore the saved collapsed choice on start",
     mainJs.includes('act === "rail-toggle"') &&
@@ -144,6 +130,81 @@ export async function runSiteShell() {
     mainJs.includes("collapsed: isRailCollapsed()")
   );
 
+  // Two-pane outline shell checks
+  const utilMenuStart = page.indexOf('id="util-menu"');
+  const themeBtnPos = page.indexOf('id="theme-btn"');
+  check(
+    "two-pane outline shell: required controls exist, theme toggle sits outside Menu, and map markup is gone",
+    page.includes('id="outline-view"') &&
+    page.includes('id="panel"') &&
+    page.includes('id="outline-toggle"') &&
+    page.includes('id="outline-backdrop"') &&
+    themeBtnPos > -1 && utilMenuStart > -1 && themeBtnPos < utilMenuStart &&
+    !page.includes('id="viewport"') &&
+    !page.includes('id="world"') &&
+    !page.includes('id="edges"') &&
+    !page.includes('id="nodes"') &&
+    !page.includes('id="view-switch"') &&
+    !page.includes('id="panel-resizer"') &&
+    !page.includes("map-controls") &&
+    !page.includes('id="hint"')
+  );
+
+  // No broken references to deleted mind-map files
+  {
+    const jsDir = join(root, "js");
+    const jsFiles = (await readdir(jsDir)).filter((f) => f.endsWith(".js"));
+    const refs = [];
+    const checkText = (label, txt) => {
+      for (const bad of ["map-view.js", "layout.js", "map.css"]) {
+        if (txt.includes(bad)) refs.push(`${label}:${bad}`);
+      }
+    };
+    checkText("index.html", page);
+    checkText("sw.js", worker);
+    for (const f of jsFiles) checkText(`js/${f}`, await readFile(join(jsDir, f), "utf8"));
+    check(
+      `no references to removed map files (map-view.js, layout.js, map.css)${refs.length ? ` (${refs.join(", ")})` : ""}`,
+      refs.length === 0
+    );
+  }
+
+  // Dark-first default check
+  {
+    const themeSrc = await readFile(join(root, "js/theme.js"), "utf8");
+    check(
+      "dark-first default in index.html and js/theme.js",
+      page.includes('<html lang="en" data-theme="dark">') &&
+      !themeSrc.includes("prefers-color-scheme: dark") &&
+      themeSrc.includes('return "dark";')
+    );
+  }
+
+  // Prev/Next outline order checks
+  {
+    const idx = buildIndex([
+      { id: "s", title: "Subject", parentId: null },
+      { id: "a", title: "A", parentId: "s" },
+      { id: "a1", title: "A1", parentId: "a" },
+      { id: "a2", title: "A2", parentId: "a" },
+      { id: "b", title: "B", parentId: "s" },
+    ]);
+    const full = outlineOrder(idx, "s");
+    const filtered = outlineOrder(idx, "s", new Set(["s", "a", "a2", "b"]));
+    const first = prevNextInOrder(full, "s");
+    const mid = prevNextInOrder(full, "a1");
+    const last = prevNextInOrder(full, "b");
+    check(
+      "outlineOrder and prevNextInOrder follow DFS preorder and respect doc filters",
+      full.join(",") === "s,a,a1,a2,b" &&
+      filtered.join(",") === "s,a,a2,b" &&
+      first.prevId === null && first.nextId === "a" &&
+      mid.prevId === "a" && mid.nextId === "a2" &&
+      last.prevId === "a2" && last.nextId === null &&
+      mainJs.includes("topic-pager") &&
+      mainJs.includes('data-act="open-pager"')
+    );
+  }
 }
 export async function runSiteShellFinal() {
   // --- service worker precaches every site module -----------------------------
@@ -243,7 +304,7 @@ export async function runArchitectureChecks() {
     "state.js", "theme.js", "ui-kit.js", "derived.js", "edits-overlay.js", "editor.js",
     "diagram-lightbox.js", "glossary-view.js", "search-ui.js", "progress-io.js",
     "personal-notes.js", "nav.js", "overview-view.js", "outline-view.js", "router.js",
-    "map-view.js", "topic-panel.js", "chrome.js", "unlock.js", "abbr-lists.js",
+    "topic-panel.js", "chrome.js", "unlock.js", "abbr-lists.js",
     "notes-markup.js", "revise-state.js", "revise-ui.js", "revise-session.js",
     "revise-mock.js", "revise-pbq.js", "revise-readiness.js",
   ];

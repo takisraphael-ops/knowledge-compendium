@@ -4,7 +4,7 @@ import { applyTheme, preferredTheme } from "./theme.js";
 import { LOCK_FLAG, app, els, state, store } from "./state.js";
 import { clamp, closeModal, cssEscape, downloadText, openModal, toast } from "./ui-kit.js";
 import {
-  branchInfo, buildTermLinker, cancelDeferredBuild, editedIds, ensureGlossaryBuilt,
+  branchColor, branchInfo, buildTermLinker, cancelDeferredBuild, editedIds, ensureGlossaryBuilt,
   ensureSearchBuilt, normTermKey, paintDueBadge, rebuildBacklinks, rebuildDerived, refresh,
   refreshDueBadge, refreshDueNodes, scheduleDeferredBuild,
 } from "./derived.js";
@@ -42,7 +42,7 @@ import {
 } from "./personal-notes.js";
 import {
   activeSourceLabel, clearSourceFilter, closeUtilMenu, fillDocFilter, onBreadcrumbClick,
-  onSubjectSwitch, paintSearchHint, renderNav, setUtilMenu, syncSourceFilterNotice, updateHint,
+  onSubjectSwitch, paintSearchHint, renderNav, setUtilMenu, syncSourceFilterNotice,
 } from "./nav.js";
 import {
   continuePill, continueStripHtml, isBookmarked, liveStoredIds, mockStatusHtml,
@@ -50,8 +50,10 @@ import {
   renderOverview, toggleBookmark, topicHasRevisionCards, writeStoredIds,
 } from "./overview-view.js";
 import {
-  collapseAll, expandAll, expandSubtree, flushOutlineScroll, onOutlineClick, outlineRow,
-  renderOutline, setViewMode, syncSurface, toggleExpanded, updateViewSwitch,
+  closeOutlineDrawer, collapseAll, draw, expandAll, expandSubtree, flushOutlineScroll,
+  isMobileViewport, layoutRoot, onOutlineClick, openOutlineDrawer, outlineRow, passes,
+  prevNextTopics, renderOutline, syncOutlineDrawerA11y, syncSurface, toggleExpanded,
+  toggleOutlineSidebar, visibleKids, wireOutlineDrawer,
 } from "./outline-view.js";
 import {
   applyRoute, buildSubjects, clearSelection, currentRoute, normalizeHash, onAppLinkClick,
@@ -59,18 +61,10 @@ import {
   topicCountLabel, writeRoute,
 } from "./router.js";
 import {
-  applyCam, autoFoldAlongPath, branchColor, collapseExpandedSubtree, draw, drawEdges, drawNodes,
-  edgePathClass, edgePoint, ensureVisible, fit, foldSiblingsOf, layoutRoot, measureOf, passes,
-  pathKeepSet, relayoutForFonts, revealBranch, setAutoFold, showingMap, sidesForCurrentView,
-  syncAutoFoldButtons, visibleKids, wireCamera, zoomAt,
-} from "./map-view.js";
-import {
-  applyAbbrs, applyPanelWidth, backlinksHtml, clampPanelWidth, closeMoreMenu, defaultPanelWidth,
-  fillFullNotes, initPanelWidth, initRailCollapsed, isDesktopPanel, isPhoneReader,
-  isRailCollapsed, jumpBarHtml, markScrollableTables, moreMenuHtml, onPanelClick, pageRailFor,
-  panelStudyActions, panelWidthBounds, readStoredPanelWidth, renderPanel, scheduleTableMark,
-  sectionsOf, setRailCollapsed, syncPanelStickyHeight, syncPhoneReaderChrome, tableName,
-  toggleMoreMenu, topicReadinessHtml, updateRailCurrent, wirePanelResize,
+  applyAbbrs, backlinksHtml, closeMoreMenu, fillFullNotes, initRailCollapsed, isRailCollapsed,
+  jumpBarHtml, markScrollableTables, moreMenuHtml, onPanelClick, pageRailFor, panelStudyActions,
+  renderPanel, scheduleTableMark, sectionsOf, setRailCollapsed, syncPanelStickyHeight, tableName,
+  toggleMoreMenu, topicPagerHtml, topicReadinessHtml, updateRailCurrent,
 } from "./topic-panel.js";
 import {
   collapseSelectedNode, expandSelectedNode, focusSearchFromShortcut, focusSelectedTopic,
@@ -109,46 +103,42 @@ els.forgetBtn.addEventListener("click", async () => {
 });
 
 Object.assign(app, {
-  SEARCH_FILTERS, activeSourceLabel, addSubtopic, applyAbbrs, applyCam, applyImportedPrefs,
-  applyPanelWidth, applyRoute, applySyncedBundle, applyTheme, askImportMode, autoFoldAlongPath,
-  backlinksHtml, boot, branchColor, branchInfo, buildSubjects, buildTermLinker,
-  cancelDeferredBuild, captureReturnState, clamp, clampPanelWidth, clearSelection,
-  clearSourceFilter, closeDiagramLightbox, closeInbox, closeModal, closeMoreMenu, closeUtilMenu,
-  collapseAll, collapseExpandedSubtree, collapseSelectedNode, commitNode, confirmDelete,
+  SEARCH_FILTERS, activeSourceLabel, addSubtopic, applyAbbrs, applyImportedPrefs,
+  applyRoute, applySyncedBundle, applyTheme, askImportMode, backlinksHtml, boot, branchColor,
+  branchInfo, buildSubjects, buildTermLinker, cancelDeferredBuild, captureReturnState, clamp,
+  clearSelection, clearSourceFilter, closeDiagramLightbox, closeInbox, closeModal, closeMoreMenu,
+  closeOutlineDrawer, closeUtilMenu, collapseAll, collapseSelectedNode, commitNode, confirmDelete,
   confirmDiscard, confirmImport, continuePill, continueStripHtml, copyInboxExport, cssEscape,
-  currentProgressBundle, currentRoute, defaultPanelWidth, deleteSelected, diagramHit, diagramSvg,
-  discardEdits, discardPersonalNoteDraft, downloadInboxExport, downloadText, draw, drawEdges,
-  drawNodes, dropdownLimit, edgePathClass, edgePoint, editedIds, editsKey, ensureGistSync,
-  ensureGlossaryBuilt, ensureSearchBuilt, ensureVisible, expandAll, expandSelectedNode,
-  expandSubtree, exportEdits, exportStudyProgress, fillDocFilter, fillFullNotes, fit,
-  flushOutlineScroll, flushPersonalNote, focusSearchFromShortcut, focusSelectedTopic,
-  foldSiblingsOf, formatInboxWhen, gistWhenLabel, hideSearchDropdown, importStudyProgressFile,
-  inboxLinkHtml, inboxShortcut, inboxTitleMap, initPanelWidth, initRailCollapsed, isBookmarked,
-  isDesktopPanel, isDiagramShown, isPhoneReader, isRailCollapsed, isTypingTarget, jumpBarHtml,
-  kdfParams, layoutRoot, leaveGlossary, leaveRevise, lightboxFocusables, liveStoredIds, loadEdits,
-  lock, markCurrentHit, markScrollableTables, measureOf, mockStatusHtml, moreMenuHtml,
-  moveSelection, moveTo, newId, nodeHasRevisionCards, normTermKey, normalizeHash, noteOpenedTopic,
-  notePipHtml, noteProgressTouched, onAppLinkClick, onBreadcrumbClick, onDiagramClick,
-  onDiagramLightboxClick, onDiagramLightboxKey, onGistAction, onGistChange, onGlossaryClick,
-  onInboxClick, onInboxSubmit, onModalClick, onOutlineClick, onOverviewClick, onPanelClick,
-  onPassphrase, onPersonalNoteInput, onSubjectSwitch, onTreeArrow, openCompendium,
-  openDiagramLightbox, openGistSyncDialog, openGlossary, openImport, openInbox, openModal,
-  openMove, openNode, openOverview, openRevise, openSubject, openTopicFromGlossary, outlineRow,
-  pageRailFor, paintDueBadge, paintGistSync, paintInboxBadge, paintSearchHint, panelKeysAllowed,
-  panelStudyActions, panelWidthBounds, passes, pathKeepSet, persistEdits, personalNoteHtml,
-  promptImportProgress, readList, readStoredIds, readStoredPanelWidth, rebuildBacklinks,
-  rebuildDerived, rebuildSearchIndex, refresh, refreshDueBadge, refreshDueNodes,
-  refreshSearchIfActive, relayoutForFonts, rememberChoice, rememberRecent, renderInbox,
-  renderMoveResults, renderNav, renderOutline, renderOverview, renderPanel, renderSearchDropdown,
-  restorePanelUi, revealBranch, runSearch, sameAppUrl, saveForm, savedNote, scheduleDeferredBuild,
-  schedulePersonalNote, scheduleTableMark, searchAbbrExpansions, searchIsActive, sectionsOf,
-  select, setAutoFold, setRailCollapsed, setUtilMenu, setViewMode, showingMap,
-  sidesForCurrentView, snippetHtml, stepHit, subjectBySlug, subjectCountFor, syncAutoFoldButtons,
-  syncPanelStickyHeight, syncPhoneReaderChrome, syncSourceFilterNotice, syncSurface, tableName,
-  toast, toggleBookmark, toggleExpanded, toggleMoreMenu, toggleReadingPanel, topicCountLabel,
-  topicHasRevisionCards, topicReadinessHtml, treeKeysAllowed, unlockError, unlockFailureMessage,
-  updateHint, updateRailCurrent, updateViewSwitch, visibleDropdownHits, visibleKids,
-  visibleTopicIds, wireCamera, wireChrome, wirePanelResize, writeRoute, writeStoredIds, zoomAt,
+  currentProgressBundle, currentRoute, deleteSelected, diagramHit, diagramSvg, discardEdits,
+  discardPersonalNoteDraft, downloadInboxExport, downloadText, draw, dropdownLimit, editedIds,
+  editsKey, ensureGistSync, ensureGlossaryBuilt, ensureSearchBuilt, expandAll, expandSelectedNode,
+  expandSubtree, exportEdits, exportStudyProgress, fillDocFilter, fillFullNotes, flushOutlineScroll,
+  flushPersonalNote, focusSearchFromShortcut, focusSelectedTopic, formatInboxWhen, gistWhenLabel,
+  hideSearchDropdown, importStudyProgressFile, inboxLinkHtml, inboxShortcut, inboxTitleMap,
+  initRailCollapsed, isBookmarked, isDiagramShown, isMobileViewport, isRailCollapsed,
+  isTypingTarget, jumpBarHtml, kdfParams, layoutRoot, leaveGlossary, leaveRevise,
+  lightboxFocusables, liveStoredIds, loadEdits, lock, markCurrentHit, markScrollableTables,
+  mockStatusHtml, moreMenuHtml, moveSelection, moveTo, newId, nodeHasRevisionCards, normTermKey,
+  normalizeHash, noteOpenedTopic, notePipHtml, noteProgressTouched, onAppLinkClick,
+  onBreadcrumbClick, onDiagramClick, onDiagramLightboxClick, onDiagramLightboxKey, onGistAction,
+  onGistChange, onGlossaryClick, onInboxClick, onInboxSubmit, onModalClick, onOutlineClick,
+  onOverviewClick, onPanelClick, onPassphrase, onPersonalNoteInput, onSubjectSwitch, onTreeArrow,
+  openCompendium, openDiagramLightbox, openGistSyncDialog, openGlossary, openImport, openInbox,
+  openModal, openMove, openNode, openOutlineDrawer, openOverview, openRevise, openSubject,
+  openTopicFromGlossary, outlineRow, pageRailFor, paintDueBadge, paintGistSync, paintInboxBadge,
+  paintSearchHint, panelKeysAllowed, panelStudyActions, passes, persistEdits, personalNoteHtml,
+  prevNextTopics, promptImportProgress, readList, readStoredIds, rebuildBacklinks, rebuildDerived,
+  rebuildSearchIndex, refresh, refreshDueBadge, refreshDueNodes, refreshSearchIfActive,
+  rememberChoice, rememberRecent, renderInbox, renderMoveResults, renderNav, renderOutline,
+  renderOverview, renderPanel, renderSearchDropdown, restorePanelUi, runSearch, sameAppUrl,
+  saveForm, savedNote, scheduleDeferredBuild, schedulePersonalNote, scheduleTableMark,
+  searchAbbrExpansions, searchIsActive, sectionsOf, select, setRailCollapsed, setUtilMenu,
+  snippetHtml, stepHit, subjectBySlug, subjectCountFor, syncOutlineDrawerA11y,
+  syncPanelStickyHeight, syncSourceFilterNotice, syncSurface, tableName, toast, toggleBookmark,
+  toggleExpanded, toggleMoreMenu, toggleOutlineSidebar, toggleReadingPanel, topicCountLabel,
+  topicHasRevisionCards, topicPagerHtml, topicReadinessHtml, treeKeysAllowed, unlockError,
+  unlockFailureMessage, updateRailCurrent, visibleDropdownHits, visibleKids, visibleTopicIds,
+  wireChrome, wireOutlineDrawer, writeRoute, writeStoredIds,
 });
 
 boot();
@@ -159,10 +149,6 @@ els.themeBtn?.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
   applyTheme(next);
-});
-window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", (e) => {
-  try { if (localStorage.getItem(THEME_KEY)) return; } catch { /* ignore */ }
-  applyTheme(e.matches ? "dark" : "light");
 });
 
 if (typeof MutationObserver === "function") {

@@ -7,7 +7,7 @@ import { escapeHtml, highlightTitle } from "./notes.js";
 import { BOOKMARKS_KEY, loadNotes } from "./progress.js";
 import { subjectOfNode } from "./route.js";
 import { createSearchIndex, searchTopics } from "./search.js";
-import { app, deferred, els, nodeButtons, state, store, ui } from "./state.js";
+import { app, deferred, els, state, store, ui } from "./state.js";
 
 export function searchIsActive() {
   return state.query.trim().length >= 2 || state.searchFilter !== "all";
@@ -74,10 +74,6 @@ export function runSearch(options = {}) {
   els.matchLabel.textContent = !textSearch ? "" : n ? `1 / ${n}` : "No matches";
   if (n && options.focus !== false) {
     app.openNode(state.hits[0], { push: true });
-    if (state.cam.k < 0.72) {
-      state.cam.k = 0.72;
-      app.applyCam();
-    }
     markCurrentHit();
   } else {
     app.draw();
@@ -96,8 +92,8 @@ export function markCurrentHit() {
   const id = state.hits[state.hitCursor];
   if (!id) return;
   els.matchLabel.textContent = `${state.hitCursor + 1} / ${state.hits.length}`;
-  for (const btn of nodeButtons.values()) btn.classList.toggle("current", btn.dataset.id === id);
-  app.ensureVisible(id);
+  state.outlineScrollTo = id;
+  app.flushOutlineScroll?.();
 }
 
 export function hideSearchDropdown() {
@@ -171,7 +167,7 @@ export function stepHit(dir) {
   if (!state.hits.length) return;
   state.hitCursor = (state.hitCursor + dir + state.hits.length) % state.hits.length;
   const id = state.hits[state.hitCursor];
-  app.select(id, { toggle: false });
+  app.openNode(id, { push: false });
   markCurrentHit();
   renderSearchDropdown();
 }

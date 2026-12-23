@@ -155,6 +155,6 @@ export function moveTo(parentId) {
   commitNode(node);
   closeModal();
   toast("Moved on this device");
+  state.outlineScrollTo = id;
   refresh();
-  app.ensureVisible(id);
 }

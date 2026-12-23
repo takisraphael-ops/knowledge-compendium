@@ -6,20 +6,20 @@ import { cancelDeferredBuild, rebuildDerived, refreshDueBadge } from "./derived.
 import { loadEdits } from "./edits-overlay.js";
 import { clearGlossarySession } from "./glossary.js";
 import { forgetKey, LEGACY_KEY_STORE, readSavedKey, saveKey } from "./keystore.js";
-import { relayoutForFonts, wireCamera } from "./map-view.js";
 import { closeUtilMenu } from "./nav.js";
 import { wireOfflineStatus } from "./offline.js";
+import { wireOutlineDrawer } from "./outline-view.js";
 import { closeInbox, flushPersonalNote } from "./personal-notes.js";
 import { ensureGistSync, paintGistSync } from "./progress-io.js";
 import { clearReviseSession } from "./revise.js";
 import { applyRoute } from "./router.js";
 import { hideSearchDropdown } from "./search-ui.js";
-import { DATA_BASE, deferred, els, LOCK_FLAG, nodeButtons, state, store, ui } from "./state.js";
+import { DATA_BASE, deferred, els, LOCK_FLAG, state, store, ui } from "./state.js";
 import { toast } from "./ui-kit.js";
 
 export async function boot() {
   wireChrome();
-  wireCamera();
+  wireOutlineDrawer();
   let index;
   try {
     const res = await fetch(new URL("index.json", DATA_BASE), { cache: "no-cache" });
@@ -191,8 +191,7 @@ export async function openCompendium(key) {
   if (!location.hash || location.hash === "#") {
     history.replaceState(null, "", "#/");
   }
-  applyRoute({ fitMap: true });
-  if (document.fonts) document.fonts.ready.then(relayoutForFonts);
+  applyRoute();
 }
 
 export function lock() {
@@ -218,17 +217,17 @@ export function lock() {
   state.selected = null;
   state.editing = false;
   state.expanded = new Set();
-  state.positions = new Map();
   state.mode = "overview";
   state.slug = null;
   state.focusId = null;
   state.subjects = [];
   state.nodeBranch = new Map();
   state.backlinks = new Map();
-  state.viewSides = new Map();
-  nodeButtons.clear();
-  els.nodes.innerHTML = "";
-  els.edges.innerHTML = "";
+  state.drawerOpen = false;
+  if (els.outlineTree) {
+    els.outlineTree.innerHTML = "";
+    els.outlineTree.dataset.key = "";
+  }
   sessionStorage.setItem(LOCK_FLAG, "1");
   els.app.hidden = true;
   els.gate.hidden = false;

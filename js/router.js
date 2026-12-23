@@ -82,7 +82,7 @@ export function buildSubjects() {
   state.subjects = sortSubjects(list);
 }
 
-export function applyRoute({ fitMap = false, restore = null } = {}) {
+export function applyRoute({ restore = null } = {}) {
   if (!state.index) return;
   const parsed = parseHash(location.hash, { index: state.index, subjects: state.subjects, redirects: state.redirects });
   const canonical = formatHash({
@@ -126,9 +126,6 @@ export function applyRoute({ fitMap = false, restore = null } = {}) {
   state.glossSlug = null;
   state.glossBranch = null;
 
-  const prevMode = state.mode;
-  const prevFocus = state.focusId;
-  const prevSlug = state.slug;
   state.mode = parsed.mode;
   state.slug = parsed.slug;
   let focusId = parsed.mode === "overview"
@@ -144,6 +141,9 @@ export function applyRoute({ fitMap = false, restore = null } = {}) {
     state.focusId = subject?.rootId || state.focusId;
     if (!isUnder(state.index, state.focusId, selected)) selected = null;
   }
+  if (state.mode === "subject" && !selected && state.focusId && state.index.byId.has(state.focusId)) {
+    selected = state.focusId;
+  }
   state.selected = selected;
   state.editing = false;
   if (restore?.kind === "topic") {
@@ -155,32 +155,22 @@ export function applyRoute({ fitMap = false, restore = null } = {}) {
     state.fullNotesOpen = false;
     state.showOriginal = false;
   }
+  if (state.mode === "subject" && state.focusId) state.expanded.add(state.focusId);
   if (state.selected) {
     for (const a of ancestorIds(state.index, state.selected)) state.expanded.add(a);
-    app.autoFoldAlongPath(state.selected);
-    els.hint.hidden = true;
-    if (state.mode === "subject" && state.viewMode === "outline") state.outlineScrollTo = state.selected;
-  }
-  const viewChanged = prevMode !== state.mode || prevFocus !== state.focusId || prevSlug !== state.slug;
-  if (viewChanged) {
-    state.viewSides = app.sidesForCurrentView(state.focusId || state.index.rootId);
-    state.userMoved = false;
+    if (state.mode === "subject") state.outlineScrollTo = state.selected;
   }
   app.draw();
   app.renderPanel();
-  if (restore?.kind === "topic") restorePanelUi(restore);
-  const shouldFit = (fitMap || viewChanged) && restore?.kind !== "topic";
-  requestAnimationFrame(() => {
-    if (shouldFit) app.fit();
-    if (state.selected) {
-      app.revealBranch(state.selected);
-      if (!shouldFit) app.ensureVisible(state.selected);
-    }
-    if (restore?.kind === "topic") restorePanelUi(restore);
-  });
+  if (restore?.kind === "topic") {
+    restorePanelUi(restore);
+    requestAnimationFrame(() => restorePanelUi(restore));
+  } else if (els.panel && state.mode === "subject") {
+    els.panel.scrollTop = 0;
+  }
 }
 
-export function openOverview({ push = true, fitMap = true } = {}) {
+export function openOverview({ push = true } = {}) {
   if (isReviseVisible()) hideRevise();
   if (isGlossaryVisible()) hideGlossary();
   state.glossSlug = null;
@@ -194,15 +184,12 @@ export function openOverview({ push = true, fitMap = true } = {}) {
   state.depthOpen = false;
   state.fullNotesOpen = false;
   state.showOriginal = false;
-  state.viewSides = app.sidesForCurrentView(state.index.rootId);
-  state.userMoved = false;
   writeRoute({ push });
   app.draw();
   app.renderPanel();
-  if (fitMap) requestAnimationFrame(() => app.fit());
 }
 
-export function openSubject(slug, { focusId = null, selectedId = null, push = true, fitMap = true } = {}) {
+export function openSubject(slug, { focusId = null, selectedId = null, push = true } = {}) {
   if (isReviseVisible()) hideRevise();
   if (isGlossaryVisible()) hideGlossary();
   state.glossSlug = null;
@@ -210,42 +197,28 @@ export function openSubject(slug, { focusId = null, selectedId = null, push = tr
 
   const subject = subjectBySlug(slug);
   if (!subject) {
-    openOverview({ push, fitMap });
+    openOverview({ push });
     return;
   }
   const nextFocus = focusId && isUnder(state.index, subject.rootId, focusId) ? focusId : subject.rootId;
-  const viewChanged = state.mode !== "subject" || state.slug !== slug || state.focusId !== nextFocus;
   state.mode = "subject";
   state.slug = slug;
   state.focusId = nextFocus;
-  const nextSelected = selectedId && isUnder(state.index, nextFocus, selectedId) ? selectedId : null;
+  const nextSelected = selectedId && isUnder(state.index, nextFocus, selectedId) ? selectedId : nextFocus;
   state.selected = nextSelected;
   state.editing = false;
   state.depthOpen = false;
   state.fullNotesOpen = false;
   state.showOriginal = false;
+  state.expanded.add(nextFocus);
   if (state.selected) {
     for (const a of ancestorIds(state.index, state.selected)) state.expanded.add(a);
-    app.autoFoldAlongPath(state.selected);
-    els.hint.hidden = true;
-    if (state.viewMode === "outline") state.outlineScrollTo = state.selected;
-  }
-  if (viewChanged) {
-    state.viewSides = app.sidesForCurrentView(state.focusId);
-    state.userMoved = false;
+    state.outlineScrollTo = state.selected;
   }
   writeRoute({ push });
   app.draw();
   app.renderPanel();
-  if (fitMap || viewChanged) {
-    requestAnimationFrame(() => {
-      app.fit();
-      if (state.selected) app.revealBranch(state.selected);
-    });
-  } else if (state.selected) {
-    app.revealBranch(state.selected);
-    requestAnimationFrame(() => app.ensureVisible(state.selected));
-  }
+  if (els.panel) els.panel.scrollTop = 0;
 }
 
 export function openNode(id, { push = true } = {}) {
@@ -263,10 +236,11 @@ export function openNode(id, { push = true } = {}) {
   }
   const keepFocus = state.mode === "subject" && state.slug === subject.slug && isUnder(state.index, state.focusId, id);
   const focusId = keepFocus ? state.focusId : subject.rootId;
-  openSubject(subject.slug, { focusId, selectedId: id, push, fitMap: !keepFocus });
+  openSubject(subject.slug, { focusId, selectedId: id, push });
 }
 
 export function clearSelection({ push = true } = {}) {
+  if (state.mode === "subject") return;
   if (!state.selected) return;
   state.lastPanelId = state.selected;
   state.selected = null;
@@ -297,7 +271,6 @@ export function select(id, { toggle = false, push = true } = {}) {
     state.depthOpen = false;
     state.fullNotesOpen = false;
     state.showOriginal = false;
-    els.hint.hidden = true;
     writeRoute({ push });
     app.draw();
     app.renderPanel();
@@ -316,15 +289,12 @@ export function select(id, { toggle = false, push = true } = {}) {
   } else {
     for (const a of ancestorIds(state.index, id)) state.expanded.add(a);
     if (canToggle) state.expanded.add(id);
-    app.autoFoldAlongPath(id);
   }
-  els.hint.hidden = true;
   writeRoute({ push });
-  if (state.mode === "subject" && state.viewMode === "outline") state.outlineScrollTo = id;
+  if (state.mode === "subject") state.outlineScrollTo = id;
   app.draw();
   app.renderPanel();
-  app.revealBranch(id);
-  requestAnimationFrame(() => app.ensureVisible(id));
+  if (els.panel) els.panel.scrollTop = 0;
 }
 
 export function sameAppUrl(href) {
@@ -350,5 +320,5 @@ export function onAppLinkClick(e) {
   ui.routeApplying = false;
   const target = normalizeHash(url.hash);
   if (normalizeHash(location.hash) !== target) history.pushState(null, "", target);
-  applyRoute({ fitMap: true });
+  applyRoute();
 }

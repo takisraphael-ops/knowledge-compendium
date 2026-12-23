@@ -166,7 +166,7 @@ figure.kc-puzzle.is-picking .kc-puzzle-bucket-body .kc-puzzle-target,
   width: 1.35rem;
   height: 1.35rem;
   font-size: 11.5px;
-  background: #0f6e6b;
+  background: #0284c7;
   color: #fff;
   box-shadow: 0 0 0 2px var(--diagram-bg);
 }
@@ -179,8 +179,8 @@ figure.kc-puzzle.is-picking .kc-puzzle-bucket-body .kc-puzzle-target,
   padding: 2px 6px;
   font-size: clamp(10.5px, 2.1cqi, 14px);
 }
-.kc-puzzle-anchor-zone .kc-puzzle-target { background: rgba(255, 255, 255, 0.72); border-color: #9fb3ae; color: #4d5b66; }
-.kc-puzzle-anchor-zone .kc-puzzle-tile:not(.is-right):not(.is-wrong) { background: #ffffff; color: #1c2430; border-color: #4d7370; }
+.kc-puzzle-anchor-zone .kc-puzzle-target { background: rgba(255, 255, 255, 0.82); border-color: #64748b; color: #334155; }
+.kc-puzzle-anchor-zone .kc-puzzle-tile:not(.is-right):not(.is-wrong) { background: #ffffff; color: #0f172a; border-color: #0284c7; }
 
 /* Sort buckets */
 .kc-puzzle-buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
@@ -195,7 +195,7 @@ figure.kc-puzzle.is-picking .kc-puzzle-bucket-body .kc-puzzle-target,
 .kc-puzzle-bucket-label {
   padding: 8px 10px;
   border-bottom: 1px solid var(--line);
-  font-weight: 750;
+  font-weight: 700;
   font-size: 14px;
   color: var(--ink-soft);
 }
@@ -204,7 +204,7 @@ figure.kc-puzzle.is-picking .kc-puzzle-bucket-body .kc-puzzle-target,
 
 /* Tray */
 .kc-puzzle-tray-wrap { margin-top: 12px; }
-.kc-puzzle-tray-label { font-size: 12px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.kc-puzzle-tray-label { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
 .kc-puzzle-tray {
   display: flex;
   flex-wrap: wrap;
@@ -231,19 +231,18 @@ figure.kc-puzzle.is-picking .kc-puzzle-bucket-body .kc-puzzle-target,
   box-shadow: var(--shadow-sm);
   cursor: pointer;
 }
-.kc-puzzle-btn:hover { border-color: color-mix(in srgb, var(--teal) 45%, var(--line-strong)); color: var(--teal); }
-.kc-puzzle-btn.kc-puzzle-check { background: var(--teal); border-color: var(--teal); color: #fff; box-shadow: none; }
-:root[data-theme="dark"] .kc-puzzle-btn.kc-puzzle-check { color: #06221f; }
+.kc-puzzle-btn:hover { border-color: var(--teal); color: var(--teal); }
+.kc-puzzle-btn.kc-puzzle-check { background: var(--teal); border-color: var(--teal); color: var(--on-accent); box-shadow: none; }
 .kc-puzzle-status { min-height: 1.2em; margin: 10px 0 0; font-weight: 650; font-size: 14px; color: var(--ink-soft); }
-figure.kc-puzzle.is-solved .kc-puzzle-status { color: var(--tint-mint-ink); }
+figure.kc-puzzle.is-solved .kc-puzzle-status { color: var(--good); }
 .kc-puzzle-feedback { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5; }
 .kc-puzzle-feedback li, .kc-puzzle-slotlist > li { margin: 0; }
 .kc-puzzle-feedback li { display: flex; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--paper); }
 .kc-puzzle-feedback li.is-right { border-color: var(--tint-mint-border); background: var(--tint-mint-bg); }
-.kc-puzzle-feedback li.is-wrong { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); background: color-mix(in srgb, var(--danger) 6%, var(--paper)); }
+.kc-puzzle-feedback li.is-wrong { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); background: color-mix(in srgb, var(--danger) 10%, var(--paper)); }
 .kc-puzzle-feedback li.kc-puzzle-debrief { border-color: var(--tint-gold-border); background: var(--tint-gold-bg); color: var(--tint-gold-ink); }
 .kc-puzzle-mark { flex: none; font-weight: 800; width: 1em; }
-li.is-right > .kc-puzzle-mark { color: var(--tint-mint-ink); }
+li.is-right > .kc-puzzle-mark { color: var(--good); }
 li.is-wrong > .kc-puzzle-mark { color: var(--danger); }
 .kc-puzzle-fb { min-width: 0; }
 .kc-puzzle-fb-head { font-weight: 650; }
@@ -251,9 +250,9 @@ li.is-wrong > .kc-puzzle-mark { color: var(--danger); }
 .kc-puzzle-error {
   margin: 1em 0;
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line));
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--danger) 6%, var(--panel));
+  background: color-mix(in srgb, var(--danger) 10%, var(--panel));
   color: var(--danger);
   font: 14px/1.45 var(--sans);
 }
@@ -265,13 +264,11 @@ li.is-wrong > .kc-puzzle-mark { color: var(--danger); }
   font-size: clamp(12px, 4.2cqi, 14px);
 }
 
-/* Narrow, no phone SVG: the wide map keeps numbered markers; tiles go into the list below it.
-   Narrow with a phone SVG: drop tiles straight onto the narrow map instead. */
 @container (max-width: 520px) {
   .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-slotlist { display: flex; margin-top: 10px; }
   .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor-zone { display: none; }
-  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor { border: 1.5px dashed #9fb3ae; border-radius: 6px; background: rgba(255, 255, 255, 0.55); }
-  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor.is-filled { border-style: solid; border-color: #0f6e6b; background: rgba(15, 110, 107, 0.14); }
+  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor { border: 1.5px dashed #64748b; border-radius: 6px; background: rgba(255, 255, 255, 0.7); }
+  .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor.is-filled { border-style: solid; border-color: #0284c7; background: rgba(2, 132, 199, 0.16); }
   .kc-puzzle-board.kc-puzzle-has-map:not(.kc-puzzle-has-narrow) .kc-puzzle-anchor > .kc-puzzle-num { top: 50%; left: 50%; transform: translate(-50%, -50%); }
   .kc-puzzle-board.kc-puzzle-has-narrow .kc-puzzle-map-wide { display: none; }
   .kc-puzzle-board.kc-puzzle-has-narrow .kc-puzzle-map-narrow { display: block; }
@@ -285,8 +282,8 @@ li.is-wrong > .kc-puzzle-mark { color: var(--danger); }
 @media print {
   .kc-puzzle-actions, .kc-puzzle-help { display: none !important; }
   /* A printed topic keeps its title and breadcrumb, not the on-screen controls. */
-  .panel-back, .panel-revise, .panel-tools, .panel-study-actions, .panel-star, .panel-more-btn, .panel-more-menu,
-  .jump-bar, .readiness-pill, .page-rail, .page-rail-wrap, .depth-btn, .map-controls,
+  .panel-revise, .panel-tools, .panel-study-actions, .panel-star, .panel-more-btn, .panel-more-menu,
+  .jump-bar, .readiness-pill, .page-rail, .page-rail-wrap, .depth-btn, .topic-pager,
   .offline-status, .util-cluster { display: none !important; }
   .panel-bar .crumbs { margin: 0; }
 }

@@ -4,20 +4,13 @@ body.glossary-open .search-wrap,
 body.glossary-open .util-field,
 body.glossary-open #doc-filter,
 body.glossary-open #count { display: none; }
-body.glossary-open.panel-open header,
-body.glossary-open.panel-open #hint {
-  visibility: visible;
-  pointer-events: auto;
-}
-body.glossary-open.panel-open #viewport,
-body.glossary-open.panel-open .map-controls { visibility: hidden; pointer-events: none; }
 
 #glossary {
   flex: 1;
   min-height: 0;
   overflow: auto;
   background:
-    radial-gradient(900px 420px at 50% -20%, rgba(15, 110, 107, 0.06), transparent 60%),
+    radial-gradient(900px 420px at 50% -20%, color-mix(in srgb, var(--teal) 8%, transparent), transparent 60%),
     var(--paper);
   scroll-padding-top: 12rem;
   scroll-padding-bottom: 24px;
