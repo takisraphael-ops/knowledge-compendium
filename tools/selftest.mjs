@@ -2304,6 +2304,7 @@ check(
 const MAIN_SPLIT_FILES = [
   "js/main.js",
   "js/state.js",
+  "js/theme.js",
   "js/ui-kit.js",
   "js/derived.js",
   "js/map-view.js",
