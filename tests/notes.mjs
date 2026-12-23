@@ -122,4 +122,38 @@ export async function runNotesExtra() {
     firewallRefs.map((r) => r.id).join() === "c362,networking" && firewallRefs.every((r) => r.branchTitle === "Networking")
   );
 
+  // Practice accordions + parsePracticePairs parity
+  const { renderStudyLayers } = await import("../js/notes.js");
+  const { parsePracticePairs } = await import("../js/cards.js");
+  const sampleExpanded = [
+    "Lead text.",
+    "",
+    "### Practice",
+    "1. Which Windows Event ID logs a cleared Security log?",
+    "2. Which Event ID logs a failed logon?",
+    "3. Which Event ID logs a new process creation?",
+    "",
+    "**Answers**",
+    "1. Event ID `1102` (Audit log was cleared).",
+    "2. Event ID `4625` (An account failed to log on).",
+    "3. Event ID `4688` (A new process has been created).",
+  ].join("\n");
+  const pracHtml = renderStudyLayers({ expanded: sampleExpanded });
+  const pracPairs = parsePracticePairs(sampleExpanded);
+  check(
+    "practice renders 3 collapsed accordions with Reveal all button and preserves parsePracticePairs",
+    (pracHtml.match(/<details class="practice-item">/g) || []).length === 3 &&
+    !pracHtml.includes('<details class="practice-item" open') &&
+    pracHtml.includes('data-act="practice-toggle-all"') &&
+    pracHtml.includes("Reveal all") &&
+    pracPairs.items.length === 3 &&
+    pracPairs.items[0].a.includes("1102")
+  );
+
+  const fallbackExpanded = "### Practice\nRead the logs and note any anomalies.\n\n**Answers**\nLook for repeated 4625s followed by a 4624.";
+  const fallbackHtml = renderStudyLayers({ expanded: fallbackExpanded });
+  check(
+    "freeform practice falls back to legacy Show answers disclosure",
+    fallbackHtml.includes('<details class="practice-answers"><summary>Show answers</summary>')
+  );
 }

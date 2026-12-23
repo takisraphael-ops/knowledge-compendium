@@ -1,7 +1,7 @@
 import { renderPuzzleBlock } from "./puzzle.js";
 import { hasExplodedParts } from "./exploded.js";
 import {
-  SITE, collectUntilHeading, escapeHtml, formatInlineBold, inline,
+  SITE, collectUntilHeading, escapeHtml, extractPracticePairs, formatInlineBold, inline,
   renderParagraph, renderTable, sanitizeOneSvg, splitRow, studyCalloutKind, wrapStudyCallout,
 } from "./notes-markup.js";
 export {
@@ -384,6 +384,15 @@ function peelSeeAlso(body) {
 function renderPractice(body) {
   if (!String(body || "").trim()) return { html: "", seeAlso: "" };
   const { questions, answers, after } = splitPractice(body);
+  const parsed = answers.trim() ? extractPracticePairs(questions, answers) : null;
+  if (parsed && parsed.pairs.length) {
+    const introHtml = parsed.intro ? renderNotes(parsed.intro) : "";
+    const itemsHtml = parsed.pairs.map((pair) => (
+      `<details class="practice-item"><summary class="practice-q"><span class="practice-num">${pair.n}.</span><span class="practice-q-text">${inline(pair.q)}</span></summary><div class="practice-a notes">${renderNotes(pair.a)}</div></details>`
+    )).join("");
+    const html = `<section id="panel-practice" class="study-callout study-callout-practice"><div class="practice-head"><div class="study-callout-label">Practice</div><button type="button" class="practice-toggle-all" data-act="practice-toggle-all" aria-expanded="false">Reveal all</button></div>${introHtml}<div class="practice-list">${itemsHtml}</div></section>`;
+    return { html, seeAlso: after };
+  }
   const qHtml = questions.trim() ? renderNotes(questions) : "";
   const aHtml = answers.trim()
     ? `<details class="practice-answers"><summary>Show answers</summary><div class="practice-answers-body">${renderNotes(answers)}</div></details>`

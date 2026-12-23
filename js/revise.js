@@ -168,6 +168,48 @@ export function openReviseForScope({ branchId, sectionId, dueOnly = false } = {}
   reviseApi.render();
 }
 
+/** Open Revise directly on the Readiness tab, optionally focusing a lens or objective. */
+export function openReviseReadiness({ examVersion = "801", lensId = null, objectiveId = null } = {}) {
+  if (!R.hooks) return;
+  R.store = loadStore();
+  reviseApi.restoreScope();
+  reviseApi.stopMockTimer();
+  reviseApi.stopDrillTimer();
+  R.mock = null;
+  R.scope.examVersion = examVersion === "701" ? "701" : "801";
+  const st = R.hooks.getState?.();
+  if (!R.lensPack && st?.lensPack) R.lensPack = st.lensPack;
+  if (!R.pbqPack && st?.pbqPack) R.pbqPack = st.pbqPack;
+  R.lensChoice = lensId || null;
+  R.readyFocus = objectiveId || null;
+  R.hubTab = "readiness";
+  R.view = "hub";
+  reviseApi.persistScope();
+  reviseApi.render();
+  if (objectiveId && typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => {
+      R.hooks?.els?.revise?.querySelector(".ready-detail")?.scrollIntoView({ block: "nearest" });
+    });
+  }
+}
+
+/** Open Revise directly into a specific PBQ scenario (loading the pack if needed). */
+export function openRevisePbq(pbqId) {
+  if (!R.hooks || !pbqId) return;
+  R.store = loadStore();
+  reviseApi.stopMockTimer();
+  reviseApi.stopDrillTimer();
+  R.mock = null;
+  R.hubTab = "pbq";
+  const st = R.hooks.getState?.();
+  if (!R.pbqPack && st?.pbqPack) R.pbqPack = st.pbqPack;
+  if ((R.pbqPack?.scenarios || []).some((item) => item.id === pbqId)) {
+    reviseApi.openPbq(pbqId);
+    return;
+  }
+  void reviseApi.openPbqFromReadiness(pbqId);
+}
+
 /** How many loaded cards are due today, across every branch and card kind. */
 export function getDueCount(now = Date.now()) {
   if (!R.hooks?.getState) return 0;
@@ -201,7 +243,7 @@ Object.assign(reviseApi, {
   gradedDisabled, hideRevise, initRevise, isReviseVisible, lensNodeIds, lensSwitcher,
   markCurrentIntroduced, mockDomainStats, mockItem, mockScore, mockTopicStats, movePbqItem,
   nextPbq, nodeStatusLabel, onChange, onClick, onInput, onKey, onMockKey, openPbq,
-  openPbqFromReadiness, openReviseForScope, pbqKicker, pbqPickRow, pbqSelect, pbqStatusText,
+  openPbqFromReadiness, openReviseForScope, openRevisePbq, openReviseReadiness, pbqKicker, pbqPickRow, pbqSelect, pbqStatusText,
   pbqSvgHtml, persistScope, prepareToLeaveRevise, readExamVersion, readinessPhrase,
   readinessShell, readyPct, reloadReviseFromStorage, render, renderDomainCard, renderHub,
   renderMock, renderMockAttempt, renderMockHistory, renderMockLauncher, renderMockReview,

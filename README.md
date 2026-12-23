@@ -14,7 +14,7 @@ python3 -m http.server 8734
 
 Open `http://127.0.0.1:8734`. The page must be served over HTTP. Opening the HTML file directly cannot fetch the catalog. Unlock with your passphrase.
 
-The home screen is an overview of the root and each of the seven subject branches (**Cybersecurity**, **Computers & hardware**, **Networking**, **Biology & nutrition**, **Logic, maths & reasoning**, **Humanities**, and **Language & learning**), with a topic count on every subject. Click or tap a subject to open it as its own mind map, containing only that branch's topics. Drag to pan, scroll or pinch to zoom. In a subject map, click a topic to open its notes and, when it has children, to expand or collapse that branch. Double-click expands the whole branch. **Expand all** and **Collapse all** sit at the lower left of a subject map.
+The home screen is a **Tactical Study Hub** with a live status strip (**Continue**, **Due today**, and **SY0-801 Readiness**) above the seven subject cards (**Cybersecurity**, **Computers & hardware**, **Networking**, **Biology & nutrition**, **Logic, maths & reasoning**, **Humanities**, and **Language & learning**), each showing topic counts and a mastery progress bar. Click or tap a subject to open the two-pane outline reader with mastery dots, personal-note indicators, **All / SY0-801 / Noted** sidebar filters, a sticky **On This Page** TOC on wide desktops (`≥ 1280px`), click-to-reveal **Practice** accordions, and **← Previous / Next →** topic navigation.
 
 ### Subjects
 
@@ -30,18 +30,18 @@ The home screen is an overview of the root and each of the seven subject branche
 
 ### Finding your place
 
-- The breadcrumb **Home › Subject › …** steps back to the overview or to a parent. A heading with children can also be opened as its own focused map from the breadcrumb.
+- The breadcrumb **Home › Subject › …** steps back to the overview or to a parent.
 - The subject menu in the header jumps between subjects, or back to the overview.
 - Deep links use the URL hash, so the browser back button and a refresh keep your place:
   - `#/` — overview
-  - `#/networking` — that subject's map
-  - `#/networking/nrt-ospf` — the same map with that topic selected and the notes panel open
-  - `#/networking/nrt/` — a map focused on a sub-branch (note the trailing slash)
+  - `#/networking` — that subject's outline reader
+  - `#/networking/nrt-ospf` — the same outline reader with that topic selected
+  - `#/networking/nrt/` — focused on a sub-branch (note the trailing slash)
 - Retired subject routes still work and redirect to their nested sub-branch: `#/computing` → `#/hardware/p1/`, `#/mathematics` → `#/logic/p8/`, `#/economics` → `#/humanities/p6/`, `#/history` → `#/humanities/p7/`, and `#/learning` → `#/language/p5/`.
 - Older links of the form `#nrt-ospf` or `#c206` still work: they redirect into the subject path.
-- Search looks across every subject, then opens the right map, selects the topic, and shows the notes panel. Title matches are listed first.
+- Press `Ctrl+K` / `Cmd+K` / `/` (or click **Search…**) to open the **Command Palette** across **Topics**, **PBQs**, **SY0-801 Objectives**, and **Glossary** terms, with arrow-key navigation and `Enter` to jump directly.
 
-The browser decrypts the catalog once so search can run across everything, but only the active map's nodes are drawn.
+The browser decrypts the catalog once so search and readiness run across everything without shipping plaintext.
 
 ## How a catalog is laid out
 

@@ -157,6 +157,80 @@ body.sidebar-collapsed #outline-view {
   border-radius: 3px;
   padding: 0 2px;
 }
+.outline-filters {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.ol-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 11px;
+  min-width: 40px;
+  min-height: 28px;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ol-filter-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.ol-filter-pill.on,
+.ol-filter-pill[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 14%, var(--panel));
+  color: var(--teal);
+}
+.ol-filter-pill:focus-visible,
+.ol-empty-reset:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.ol-status {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.ol-status.st-unseen {
+  border: 1.5px solid color-mix(in srgb, var(--muted) 42%, transparent);
+  background: transparent;
+}
+.ol-status.st-learning,
+.ol-status.st-due,
+.ol-status.st-lapsed {
+  background: var(--amber);
+}
+.ol-status.st-mature {
+  background: var(--good);
+}
+
+.ol-note-ind {
+  flex: none;
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--teal);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 35%, transparent);
+}
+.ol-note-ind + .ol-badge {
+  margin-left: 4px;
+}
+
 .ol-badge {
   margin-left: auto;
   background: var(--surface);
@@ -168,6 +242,29 @@ body.sidebar-collapsed #outline-view {
   line-height: 1.35;
   padding: 0 6px;
   flex: none;
+}
+
+.ol-empty {
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ol-empty p { margin: 0 0 12px; }
+.ol-empty-reset {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--teal);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ol-empty-reset:hover {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 12%, var(--surface));
 }
 
 @media (max-width: 700px) {

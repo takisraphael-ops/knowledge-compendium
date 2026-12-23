@@ -13,7 +13,7 @@ export async function runSiteShell() {
   const worker = await readFile(join(root, "sw.js"), "utf8");
   check(
     "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
-    worker.includes('const CACHE = "kc-app-v29"') &&
+    worker.includes('const CACHE = "kc-app-v30"') &&
     worker.includes("./js/puzzle.js") &&
     worker.includes("./js/exploded.js") &&
     worker.includes("./js/rail.js") &&
@@ -307,6 +307,7 @@ export async function runArchitectureChecks() {
     "topic-panel.js", "chrome.js", "unlock.js", "abbr-lists.js",
     "notes-markup.js", "revise-state.js", "revise-ui.js", "revise-session.js",
     "revise-mock.js", "revise-pbq.js", "revise-readiness.js",
+    "study-metrics.js", "palette-search.js",
   ];
   const lineCount = async (file) => {
     const text = await readFile(join(jsDir, file), "utf8");

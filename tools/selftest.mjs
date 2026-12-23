@@ -15,6 +15,7 @@ import { runPuzzle } from "../tests/puzzle.mjs";
 import { runRail } from "../tests/rail.mjs";
 import { runSiteShell, runSiteShellFinal, runArchitectureChecks } from "../tests/site-shell.mjs";
 import { runSealedStorage } from "../tests/sealed-storage.mjs";
+import { runUxPart2 } from "../tests/ux-part2.mjs";
 
 await runNotes();
 await runModel();
@@ -34,6 +35,7 @@ await runRail();
 await runSiteShell();
 await runHighlight();
 await runSealedStorage();
+await runUxPart2();
 await runSiteShellFinal();
 await runArchitectureChecks();
 

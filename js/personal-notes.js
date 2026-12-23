@@ -53,6 +53,10 @@ export function flushPersonalNote({ touch = true } = {}) {
   }
   ui.noteDraft = null;
   if (touch) noteProgressTouched();
+  if (state.mode === "subject" && els.outlineTree) {
+    els.outlineTree.dataset.key = "";
+    app.renderOutline?.();
+  }
   if (state.selected !== id) return;
   const status = $("my-notes-status");
   if (status) status.textContent = "Saved";

@@ -5,8 +5,11 @@ import { branchColor } from "./derived.js";
 import { ancestorIds, outlineOrder, prevNextInOrder, subtreeIds } from "./model.js";
 import { escapeHtml, highlightTitle } from "./notes.js";
 import { renderOverview } from "./overview-view.js";
+import { loadNotes } from "./progress.js";
+import { getReviseStore } from "./revise.js";
 import { subjectOfNode } from "./route.js";
-import { app, els, PHONE_READER, SIDEBAR_KEY, state } from "./state.js";
+import { app, els, PHONE_READER, SIDEBAR_KEY, state, store, ui } from "./state.js";
+import { filterOutlineIds, nodeMasteryMap } from "./study-metrics.js";
 import { cssEscape } from "./ui-kit.js";
 
 let drawerMediaWired = false;
@@ -15,12 +18,59 @@ export function layoutRoot() {
   return state.mode === "subject" && state.focusId ? state.focusId : state.index?.rootId;
 }
 
+export function notedIdSet() {
+  const out = new Set();
+  let notes = {};
+  try { notes = loadNotes(store) || {}; } catch { notes = {}; }
+  for (const [id, rec] of Object.entries(notes)) {
+    if (String(rec?.text || "").trim()) out.add(id);
+  }
+  if (ui.noteDraft?.id) {
+    if (String(ui.noteDraft.text || "").trim()) out.add(ui.noteDraft.id);
+    else out.delete(ui.noteDraft.id);
+  }
+  return out;
+}
+
+export function subjectHasSy0801(rootId) {
+  if (!state.index || !rootId || !state.sy0801NodeIds?.size) return false;
+  for (const id of subtreeIds(state.index, rootId)) {
+    if (state.sy0801NodeIds.has(id)) return true;
+  }
+  return false;
+}
+
+export function effectiveOutlineFilter() {
+  const root = layoutRoot();
+  if (state.mode !== "subject" || !root || !state.index) {
+    return { keep: state.filter, matchedCount: null, active: "all", notedSet: new Set() };
+  }
+  const hasSy = subjectHasSy0801(root);
+  let active = state.outlineFilter || "all";
+  if (active === "sy0-801" && !hasSy) {
+    active = "all";
+    state.outlineFilter = "all";
+  }
+  const notedSet = notedIdSet();
+  if (active === "all") {
+    return { keep: state.filter, matchedCount: null, active, notedSet };
+  }
+  const rawMatch = active === "sy0-801" ? state.sy0801NodeIds : notedSet;
+  const scoped = new Set();
+  for (const id of rawMatch) {
+    if (!state.filter || state.filter.has(id)) scoped.add(id);
+  }
+  const { keep, matchedCount } = filterOutlineIds(state.index, root, scoped);
+  return { keep, matchedCount, active, notedSet };
+}
+
 export function passes(id) {
   return !state.filter || state.filter.has(id);
 }
 
-export function visibleKids(id) {
-  return (state.index?.children.get(id) || []).filter(passes);
+export function visibleKids(id, keep = null) {
+  const filter = keep || (state.mode === "subject" ? effectiveOutlineFilter().keep : state.filter);
+  return (state.index?.children.get(id) || []).filter((kid) => !filter || filter.has(kid));
 }
 
 export function prevNextTopics(id) {
@@ -133,14 +183,25 @@ export function draw() {
   app.syncSourceFilterNotice?.();
 }
 
-export function outlineRow(id, depth, seen = new Set()) {
+function statusDotHtml(status) {
+  if (status === "mature") {
+    return `<span class="ol-status st-mature" title="Mastered" aria-hidden="true"></span>`;
+  }
+  if (status === "learning" || status === "due" || status === "lapsed") {
+    const label = status === "due" ? "Due for review" : status === "lapsed" ? "Needs review" : "Learning";
+    return `<span class="ol-status st-${status}" title="${label}" aria-hidden="true"></span>`;
+  }
+  return `<span class="ol-status st-unseen" aria-hidden="true"></span>`;
+}
+
+export function outlineRow(id, depth, seen = new Set(), ctx = null) {
   if (!id || seen.has(id) || depth > 80) return "";
   seen.add(id);
   const node = state.index.byId.get(id);
   if (!node) return "";
-  const kids = visibleKids(id);
+  const kids = visibleKids(id, ctx?.keep || null);
   const isRoot = id === layoutRoot();
-  const open = isRoot || state.expanded.has(id);
+  const open = isRoot || Boolean(ctx?.forceExpand) || state.expanded.has(id);
   const color = branchColor(id);
   const isSelected = id === state.selected;
   const selected = isSelected ? " selected" : "";
@@ -149,21 +210,71 @@ export function outlineRow(id, depth, seen = new Set()) {
     ? `<button type="button" class="ol-chevron" data-ol-toggle="${escapeHtml(id)}" aria-expanded="${open ? "true" : "false"}" aria-label="${open ? "Collapse" : "Expand"}"><span class="chev" aria-hidden="true"></span></button>`
     : `<span class="ol-chevron-spacer" aria-hidden="true"></span>`;
   const badge = !open && kids.length ? `<span class="ol-badge">${kids.length}</span>` : "";
-  const row = `<div class="ol-row${selected}" role="treeitem" data-ol-id="${escapeHtml(id)}" aria-selected="${isSelected ? "true" : "false"}" aria-expanded="${kids.length ? String(open) : "false"}" style="--depth:${depth};--c:${color}"><span class="ol-accent" aria-hidden="true"></span>${chevron}<button type="button" class="ol-label" data-ol-select="${escapeHtml(id)}"${current}><span class="dot" style="--c:${color}" aria-hidden="true"></span><span class="ol-title">${highlightTitle(node.title, state.query)}</span>${badge}</button></div>`;
+  const status = ctx?.masteryMap?.get(id) || "unseen";
+  const noteInd = ctx?.notedSet?.has(id)
+    ? `<span class="ol-note-ind" title="Personal note saved" aria-label="Has personal note"></span>`
+    : "";
+  const row = `<div class="ol-row${selected}" role="treeitem" data-ol-id="${escapeHtml(id)}" aria-selected="${isSelected ? "true" : "false"}" aria-expanded="${kids.length ? String(open) : "false"}" style="--depth:${depth};--c:${color}"><span class="ol-accent" aria-hidden="true"></span>${chevron}<button type="button" class="ol-label" data-ol-select="${escapeHtml(id)}"${current}>${statusDotHtml(status)}<span class="ol-title">${highlightTitle(node.title, state.query)}</span>${noteInd}${badge}</button></div>`;
   const children = open && kids.length
-    ? `<div class="ol-children" role="group">${kids.map((kid) => outlineRow(kid, depth + 1, seen)).join("")}</div>`
+    ? `<div class="ol-children" role="group">${kids.map((kid) => outlineRow(kid, depth + 1, seen, ctx)).join("")}</div>`
     : "";
   return row + children;
+}
+
+export function renderOutlineFilters(root, active, notedSet) {
+  const bar = els.outlineFilters;
+  if (!bar || !root || !state.index) return;
+  const hasSy = subjectHasSy0801(root);
+  let notedInSubject = 0;
+  for (const id of subtreeIds(state.index, root)) {
+    if (id !== root && notedSet.has(id)) notedInSubject += 1;
+  }
+  const pills = [{ id: "all", label: "All" }];
+  if (hasSy) pills.push({ id: "sy0-801", label: "SY0-801" });
+  pills.push({ id: "noted", label: notedInSubject ? `Noted (${notedInSubject})` : "Noted" });
+  const html = pills.map((p) => {
+    const on = active === p.id;
+    return `<button type="button" class="ol-filter-pill${on ? " on" : ""}" data-ol-filter="${p.id}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(p.label)}</button>`;
+  }).join("");
+  if (bar.dataset.key !== html) {
+    bar.innerHTML = html;
+    bar.dataset.key = html;
+  }
 }
 
 export function renderOutline() {
   const tree = els.outlineTree;
   const root = layoutRoot();
   if (!tree || !root || !state.index) return;
-  const active = document.activeElement;
-  const focusToggle = active?.dataset?.olToggle || "";
-  const focusSelect = !focusToggle && active?.dataset?.olSelect ? active.dataset.olSelect : "";
-  const html = outlineRow(root, 0);
+  const { keep, matchedCount, active, notedSet } = effectiveOutlineFilter();
+  renderOutlineFilters(root, active, notedSet);
+
+  if (active !== "all" && matchedCount === 0) {
+    const msg = active === "noted"
+      ? "No personal notes in this subject yet. Add a note at the bottom of any topic."
+      : "No SY0-801 mapped topics match the current source filter.";
+    const emptyHtml = `<div class="ol-empty" role="status"><p>${msg}</p><button type="button" class="ol-empty-reset" data-ol-filter="all">Show all topics</button></div>`;
+    if (tree.dataset.key !== emptyHtml) {
+      tree.innerHTML = emptyHtml;
+      tree.dataset.key = emptyHtml;
+    }
+    return;
+  }
+
+  let records = {};
+  try { records = getReviseStore()?.cards || {}; } catch { records = {}; }
+  const masteryMap = nodeMasteryMap(state.index, root, records);
+  const ctx = {
+    keep,
+    forceExpand: active !== "all",
+    masteryMap,
+    notedSet,
+  };
+
+  const activeEl = document.activeElement;
+  const focusToggle = activeEl?.dataset?.olToggle || "";
+  const focusSelect = !focusToggle && activeEl?.dataset?.olSelect ? activeEl.dataset.olSelect : "";
+  const html = outlineRow(root, 0, new Set(), ctx);
   if (tree.dataset.key !== html) {
     tree.innerHTML = html;
     tree.dataset.key = html;
@@ -200,6 +311,14 @@ export function toggleExpanded(id) {
 export function onOutlineClick(e) {
   const view = els.outlineView;
   if (!view || !view.contains(e.target)) return;
+  const filterBtn = e.target.closest("[data-ol-filter]");
+  if (filterBtn && view.contains(filterBtn)) {
+    e.preventDefault();
+    state.outlineFilter = filterBtn.dataset.olFilter || "all";
+    if (els.outlineTree) els.outlineTree.dataset.key = "";
+    draw();
+    return;
+  }
   const close = e.target.closest('[data-ol-act="close-drawer"]');
   if (close && view.contains(close)) {
     e.preventDefault();

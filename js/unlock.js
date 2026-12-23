@@ -2,7 +2,7 @@
 
 import { wireChrome } from "./chrome.js";
 import { b64ToBytes, decryptJson, DEFAULT_ITERATIONS, deriveKey } from "./crypto.js";
-import { cancelDeferredBuild, rebuildDerived, refreshDueBadge } from "./derived.js";
+import { cancelDeferredBuild, prefetchExamSidecars, rebuildDerived, refreshDueBadge } from "./derived.js";
 import { loadEdits } from "./edits-overlay.js";
 import { clearGlossarySession } from "./glossary.js";
 import { forgetKey, LEGACY_KEY_STORE, readSavedKey, saveKey } from "./keystore.js";
@@ -192,6 +192,7 @@ export async function openCompendium(key) {
     history.replaceState(null, "", "#/");
   }
   applyRoute();
+  prefetchExamSidecars();
 }
 
 export function lock() {
@@ -204,13 +205,21 @@ export function lock() {
   clearGlossarySession();
   store.lock();
   state.key = null;
+  ui.railObserver?.disconnect?.();
+  ui.railObserver = null;
   cancelDeferredBuild();
   deferred.glossary = false;
   deferred.search = false;
   state.searchIndex = null;
   state.dropdownHits = [];
+  state.paletteFlat = [];
+  state.paletteCursor = 0;
   state.hits = [];
   state.searchFilter = "all";
+  state.outlineFilter = "all";
+  state.lensPack = null;
+  state.pbqPack = null;
+  state.sy0801NodeIds = new Set();
   state.baseNodes = [];
   state.sections = {};
   state.index = null;
@@ -227,6 +236,10 @@ export function lock() {
   if (els.outlineTree) {
     els.outlineTree.innerHTML = "";
     els.outlineTree.dataset.key = "";
+  }
+  if (els.outlineFilters) {
+    els.outlineFilters.innerHTML = "";
+    els.outlineFilters.dataset.key = "";
   }
   sessionStorage.setItem(LOCK_FLAG, "1");
   els.app.hidden = true;
