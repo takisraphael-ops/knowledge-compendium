@@ -1,0 +1,227 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { check, root } from "./harness.mjs";
+import { b64ToBytes, decryptJson, deriveKey } from "../js/crypto.js";
+import { buildIndex, diffNode, emptyEdits, materialize, normalizeNode, searchBlob } from "../js/model.js";
+import { displayNotes, hasOriginalToggle, originalWording } from "../js/notes.js";
+import { LEGACY_SUBJECTS, formatHash, legacySubject, parseHash, sortSubjects } from "../js/route.js";
+import { createSearchIndex, searchTopics } from "../js/search.js";
+
+function searchFixture(nodes) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  return createSearchIndex({ byId, order: nodes.map((node) => node.id) }, {});
+}
+
+export async function runSubjects() {
+  // --- Redirects & subject ordering ---
+  const fixtureNodes = [
+    { id: "root", title: "Root", parentId: null },
+    { id: "cyber", title: "Cybersecurity", parentId: "root" },
+    { id: "s-computers", title: "Computers & hardware", parentId: "root" },
+    { id: "net", title: "Networking", parentId: "root" },
+    { id: "p2", title: "Biology & nutrition", parentId: "root" },
+    { id: "s-logic", title: "Logic, maths & reasoning", parentId: "root" },
+    { id: "s-humanities", title: "Humanities", parentId: "root" },
+    { id: "s-language", title: "Language & learning", parentId: "root" },
+    { id: "p0", title: "Computer hardware", parentId: "s-computers" },
+    { id: "p1", title: "Computing fundamentals", parentId: "s-computers" },
+    { id: "p4", title: "Logic, reasoning & rhetoric", parentId: "s-logic" },
+    { id: "p8", title: "Mathematics", parentId: "s-logic" },
+    { id: "p7", title: "History, philosophy & religion", parentId: "s-humanities" },
+    { id: "p6", title: "Economics & politics", parentId: "s-humanities" },
+    { id: "p3", title: "Language & vocabulary", parentId: "s-language" },
+    { id: "p5", title: "Learning & education", parentId: "s-language" },
+    { id: "hw-leaf", title: "CPU", parentId: "p0" },
+    { id: "cp-leaf", title: "Binary", parentId: "p1" },
+    { id: "ma-leaf", title: "Algebra", parentId: "p8" },
+    { id: "ec-leaf", title: "Inflation", parentId: "p6" },
+    { id: "hi-leaf", title: "Rome", parentId: "p7" },
+    { id: "le-leaf", title: "Spaced repetition", parentId: "p5" },
+  ];
+  const index = buildIndex(fixtureNodes);
+  const subjects = [
+    { slug: "biology", rootId: "p2", title: "Biology & nutrition" },
+    { slug: "language", rootId: "s-language", title: "Language & learning" },
+    { slug: "humanities", rootId: "s-humanities", title: "Humanities" },
+    { slug: "logic", rootId: "s-logic", title: "Logic, maths & reasoning" },
+    { slug: "networking", rootId: "net", title: "Networking" },
+    { slug: "hardware", rootId: "s-computers", title: "Computers & hardware" },
+    { slug: "cybersecurity", rootId: "cyber", title: "Cybersecurity" },
+  ];
+  const ctx = { index, subjects, redirects: {} };
+  const rootBySlug = (slug) => subjects.find((s) => s.slug === slug)?.rootId || null;
+  const canonical = (hash) => {
+    const p = parseHash(hash, ctx);
+    return formatHash({ ...p, subjectRootId: rootBySlug(p.slug) });
+  };
+
+  const computingRoot = parseHash("#/computing", ctx);
+  check(
+    "legacy #/computing redirects to hardware focused on p1",
+    computingRoot.mode === "subject" &&
+    computingRoot.slug === "hardware" &&
+    computingRoot.focusId === "p1" &&
+    computingRoot.selectedId === null &&
+    formatHash({ ...computingRoot, subjectRootId: "s-computers" }) === "#/hardware/p1/"
+  );
+  check(
+    "legacy #/computing/<leaf> preserves sub-branch focus",
+    canonical("#/computing/cp-leaf") === "#/hardware/p1/cp-leaf"
+  );
+  check(
+    "legacy #/computing/p1/<leaf> resolves into hardware/p1",
+    canonical("#/computing/p1/cp-leaf") === "#/hardware/p1/cp-leaf"
+  );
+  check(
+    "all other retired subjects redirect to their nested sub-branch",
+    canonical("#/mathematics") === "#/logic/p8/" &&
+    canonical("#/mathematics/ma-leaf") === "#/logic/p8/ma-leaf" &&
+    canonical("#/economics") === "#/humanities/p6/" &&
+    canonical("#/economics/ec-leaf") === "#/humanities/p6/ec-leaf" &&
+    canonical("#/history") === "#/humanities/p7/" &&
+    canonical("#/history/hi-leaf") === "#/humanities/p7/hi-leaf" &&
+    canonical("#/learning") === "#/language/p5/" &&
+    canonical("#/learning/le-leaf") === "#/language/p5/le-leaf"
+  );
+  const hw = parseHash("#/hardware", ctx);
+  check("subject #/hardware focuses s-computers", hw.mode === "subject" && hw.slug === "hardware" && hw.focusId === "s-computers");
+  check("#/hardware/<p0leaf> still works", canonical("#/hardware/hw-leaf") === "#/hardware/hw-leaf");
+  check("legacy #<p1leaf> resolves to hardware", parseHash("#cp-leaf", ctx).slug === "hardware" && parseHash("#cp-leaf", ctx).selectedId === "cp-leaf");
+  check("unknown #/nope falls back to overview", parseHash("#/nope", ctx).mode === "overview");
+  check(
+    "glossary branch sense maps retired slug to merged slug",
+    parseHash("#/glossary/x/computing", ctx).glossBranch === "hardware" &&
+    legacySubject("toString") === null
+  );
+  check(
+    "sortSubjects orders the seven subjects canonically",
+    sortSubjects(subjects).map((s) => s.slug).join() === "cybersecurity,hardware,networking,biology,logic,humanities,language"
+  );
+
+  // --- Catalog integrity ---
+  const dataDir = join(root, "data");
+  const catalog = JSON.parse(await readFile(join(dataDir, "index.json"), "utf8"));
+  const branchIds = (catalog.branches || []).map((b) => b.id);
+  const expectedBranches = ["tree", "biology", "cybersecurity", "hardware", "humanities", "language", "logic", "networking"];
+  check(
+    "data/index.json lists exactly the eight branch files",
+    branchIds.join() === expectedBranches.join()
+  );
+  const retired = Object.keys(LEGACY_SUBJECTS);
+  check(
+    "retired subject .enc.json files are absent and lenses/pbqs exist",
+    retired.every((slug) => !existsSync(join(dataDir, `${slug}.enc.json`))) &&
+    existsSync(join(dataDir, "lenses.enc.json")) &&
+    existsSync(join(dataDir, "pbqs.enc.json"))
+  );
+  check(
+    "every LEGACY_SUBJECTS target slug exists in data/index.json",
+    Object.values(LEGACY_SUBJECTS).every((m) => branchIds.includes(m.slug))
+  );
+
+  // --- text -> tidy fallback ---
+  check("normalizeNode fills absent text from tidy", normalizeNode({ id: "a", tidy: "T" }).text === "T");
+  check("normalizeNode fills empty text from tidy", normalizeNode({ id: "a", text: "", tidy: "T" }).text === "T");
+  check("normalizeNode keeps distinct original text", normalizeNode({ id: "a", text: "O", tidy: "T" }).text === "O");
+  check(
+    "displayNotes and originalWording fall back to tidy when text is absent",
+    displayNotes({ tidy: "T" }, false) === "T" &&
+    displayNotes({ tidy: "T" }, true) === "T" &&
+    originalWording({ tidy: "T" }) === "T"
+  );
+  check(
+    "hasOriginalToggle hides when text is absent or identical and shows when distinct",
+    hasOriginalToggle({ tidy: "T" }) === false &&
+    hasOriginalToggle({ text: "T", tidy: "T" }) === false &&
+    hasOriginalToggle({ text: "O", tidy: "T" }) === true
+  );
+  check(
+    "diffNode treats omitted text and identical text as unchanged",
+    Object.keys(diffNode(normalizeNode({ id: "a", tidy: "T" }), normalizeNode({ id: "a", text: "T", tidy: "T" }))).length === 0
+  );
+  const mat = materialize(
+    [{ id: "root", title: "Root", parentId: null }, { id: "a", title: "A", parentId: "root", tidy: "X" }],
+    { ...emptyEdits(), changed: { a: { tidy: "Y" } } }
+  );
+  const matA = mat.find((n) => n.id === "a");
+  check(
+    "editing tidy on a deduped node preserves original X and enables toggle",
+    matA.text === "X" && matA.tidy === "Y" && hasOriginalToggle(matA) === true
+  );
+  const tidyOnlyHits = searchTopics(searchFixture([{ id: "n1", title: "Topic", summary: "", tidy: "quasarword" }]), { query: "quasarword" });
+  const bothHits = searchTopics(searchFixture([{ id: "n1", title: "Topic", summary: "", text: "quasarword", tidy: "quasarword" }]), { query: "quasarword" });
+  check(
+    "search finds tidy-only wording identically to duplicated text+tidy",
+    tidyOnlyHits.length === 1 &&
+    bothHits.length === 1 &&
+    tidyOnlyHits[0].id === bothHits[0].id &&
+    tidyOnlyHits[0].field === bothHits[0].field &&
+    tidyOnlyHits[0].rank === bothHits[0].rank &&
+    searchBlob({ title: "", summary: "", tidy: "quasarword" }).includes("quasarword")
+  );
+
+  // --- Full decrypted topic preservation (skipped in CI without passphrase) ---
+  const pass = process.env.KC_PASSPHRASE1;
+  if (!pass) {
+    console.log("skip: decrypted topic preservation check (KC_PASSPHRASE1 not set)");
+    return;
+  }
+  const key = await deriveKey(pass, b64ToBytes(catalog.kdf.salt), catalog.kdf.iterations, false);
+  const byId = new Map();
+  let duplicateIds = 0;
+  let remainingDups = 0;
+  for (const b of catalog.branches) {
+    const enc = JSON.parse(await readFile(join(dataDir, b.file), "utf8"));
+    const decoded = await decryptJson(key, enc, b.id);
+    const list = Array.isArray(decoded) ? decoded : decoded.nodes;
+    for (const node of list) {
+      if (byId.has(node.id)) duplicateIds += 1;
+      byId.set(node.id, node);
+      if (typeof node.text === "string" && node.text.length > 0 && node.text === node.tidy) {
+        remainingDups += 1;
+      }
+    }
+  }
+  let unresolvedParents = 0;
+  for (const node of byId.values()) {
+    if (node.id === "root") continue;
+    if (!byId.has(node.parentId)) unresolvedParents += 1;
+  }
+  const rootKids = [...byId.values()].filter((n) => n.parentId === "root").map((n) => n.id).sort();
+  const expectedParents = {
+    p0: "s-computers",
+    p1: "s-computers",
+    p4: "s-logic",
+    p8: "s-logic",
+    p7: "s-humanities",
+    p6: "s-humanities",
+    p3: "s-language",
+    p5: "s-language",
+  };
+  const parentsOk = Object.entries(expectedParents).every(([id, p]) => byId.get(id)?.parentId === p);
+
+  const lensesEnc = JSON.parse(await readFile(join(dataDir, "lenses.enc.json"), "utf8"));
+  const lenses = await decryptJson(key, lensesEnc, "lenses");
+  let missingLensIds = 0;
+  for (const lens of lenses.lenses || []) {
+    for (const dom of lens.domains || []) {
+      for (const obj of dom.objectives || []) {
+        for (const nid of obj.nodeIds || []) {
+          if (!byId.has(nid)) missingLensIds += 1;
+        }
+      }
+    }
+  }
+
+  check(
+    "decrypted data preserves all 2,609 unique nodes with valid parents and seven subjects",
+    byId.size === 2609 &&
+    duplicateIds === 0 &&
+    unresolvedParents === 0 &&
+    rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
+    parentsOk
+  );
+  check("decrypted data has zero non-empty text===tidy duplicates", remainingDups === 0);
+  check("every lens nodeId resolves in the rebalanced data", missingLensIds === 0);
+}
