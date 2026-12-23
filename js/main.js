@@ -6,7 +6,7 @@ import { clamp, closeModal, cssEscape, downloadText, openModal, toast } from "./
 import {
   branchColor, branchInfo, buildTermLinker, cancelDeferredBuild, editedIds, ensureGlossaryBuilt,
   ensureSearchBuilt, normTermKey, paintDueBadge, prefetchExamSidecars, rebuildBacklinks,
-  rebuildDerived, refresh, refreshDueBadge, refreshDueNodes, scheduleDeferredBuild,
+  rebuildDerived, refresh, refreshDueBadge, refreshDueNodes, scheduleDeferredBuild, syncActiveLens,
 } from "./derived.js";
 import {
   confirmDiscard, confirmImport, discardEdits, editsKey, exportEdits, loadEdits, openImport,
@@ -142,7 +142,7 @@ Object.assign(app, {
   scheduleDeferredBuild, schedulePersonalNote, scheduleTableMark, searchAbbrExpansions,
   searchIsActive, sectionsOf, select, setRailCollapsed, setRailCurrentId, setUtilMenu,
   setupRailScrollSpy, snippetHtml, stepHit, studyStatusStripHtml, subjectBySlug, subjectCountFor,
-  subjectHasSy0801, sy0801ReadinessSummary, syncOutlineDrawerA11y, syncPanelStickyHeight,
+  subjectHasSy0801, sy0801ReadinessSummary, syncActiveLens, syncOutlineDrawerA11y, syncPanelStickyHeight,
   syncPracticeToggle, syncSourceFilterNotice, syncSurface, tableName, toast, toggleBookmark,
   toggleExpanded, toggleMoreMenu, toggleOutlineSidebar, toggleReadingPanel, topicCountLabel,
   topicHasRevisionCards, topicPagerHtml, topicReadinessHtml, treeKeysAllowed, unlockError,

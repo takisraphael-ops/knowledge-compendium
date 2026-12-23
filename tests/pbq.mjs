@@ -2,7 +2,7 @@ import { check, memoryStorage, root } from "./harness.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { decryptJson, deriveKey, encryptJson, randomBytes } from "../js/crypto.js";
-import { PBQ_AAD, PBQ_STORAGE_KEY, clearPbqCache, formatPbqScore, gradePbq, loadPbqPack, mergePbqProgress, normalizePbqPack, recordPbqAttempt, scenarioMatches } from "../js/pbq.js";
+import { PBQ_AAD, PBQ_STORAGE_KEY, clearPbqCache, formatPbqScore, gradePbq, loadPbqPack, mergePbqProgress, normalizeExams, normalizePbqPack, recordPbqAttempt, scenarioMatches } from "../js/pbq.js";
 import { buildProgressBundle, collectProgress, encryptProgress, mergeProgress, readProgressPayload } from "../js/progress.js";
 
 export async function runPbq(progressKey) {
@@ -242,5 +242,12 @@ export async function runPbq(progressKey) {
     fetchImpl: async () => ({ ok: true, json: async () => otherAadEnv }),
   });
   check("loader ignores an envelope whose AAD is not pbqs", rejectedPack.scenarios.length === 0 && rejectedPack.missing === true);
+
+  check(
+    "CS0-003 exam tag normalizes and filters independently of Security+ domain filters",
+    normalizeExams(["cs0-003", "CS0003", "SY0-801", "003"]).join() === "CS0-003,SY0-801" &&
+    scenarioMatches({ exams: ["SY0-801", "CS0-003"], domain: "4.0" }, { examVersion: "CS0-003", domainIds: ["sy0-d1"] }) &&
+    !scenarioMatches({ exams: ["SY0-801"], domain: "4.0" }, { examVersion: "CS0-003", domainIds: [] })
+  );
 
 }

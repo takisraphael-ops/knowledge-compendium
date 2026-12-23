@@ -7,7 +7,7 @@ import { b64ToBytes, decryptJson, deriveKey } from "../js/crypto.js";
 import { buildIndex } from "../js/model.js";
 import { renderStudyLayers } from "../js/notes.js";
 import { queryPalette } from "../js/palette-search.js";
-import { filterOutlineIds, nodeMasteryMap, subjectMastery, sy0801NodeSet } from "../js/study-metrics.js";
+import { filterOutlineIds, lensNodeSet, nodeMasteryMap, resolveActiveLens, subjectMastery, sy0801NodeSet } from "../js/study-metrics.js";
 
 export async function runUxPart2() {
   // 1. Command Palette multi-source matching
@@ -135,7 +135,47 @@ export async function runUxPart2() {
   const sy = sy0801NodeSet(sampleLensPack);
   check("sy0801NodeSet collects mapped nodeIds across domains", sy.nodeIds.has("c44c") && sy.nodeIds.has("c123"));
 
-  // 4. Real corpus check on c45a when KC_PASSPHRASE is available
+  // 3b. 3-lens switching helpers & multi-lens Command Palette
+  const multiLensPack = {
+    version: 1,
+    lenses: [
+      ...sampleLensPack.lenses,
+      {
+        id: "sy0-701",
+        exam: "SY0-701",
+        title: "Security+ SY0-701",
+        domains: [{ id: "1.0", title: "General Security Concepts", weight: 12, objectives: [{ id: "1.1", title: "Security controls", nodeIds: ["c10"], pbqIds: [] }] }],
+      },
+      {
+        id: "cs0-003",
+        exam: "CS0-003",
+        title: "CompTIA CySA+ CS0-003",
+        domains: [
+          { id: "1.0", title: "Security Operations", weight: 33, objectives: [{ id: "1.4", title: "Compare and contrast threat-intelligence and threat-hunting concepts.", nodeIds: ["c310"], pbqIds: [] }] },
+          { id: "3.0", title: "Incident Response and Management", weight: 20, objectives: [{ id: "3.1", title: "Attack methodology frameworks", nodeIds: ["c311"], pbqIds: [] }] },
+        ],
+      },
+    ],
+  };
+  check(
+    "resolveActiveLens defaults to SY0-801 when unset and honors explicit cs0-003 preference",
+    resolveActiveLens(multiLensPack, "", "801")?.id === "sy0-801" &&
+    resolveActiveLens(multiLensPack, "cs0-003", "801")?.id === "cs0-003" &&
+    resolveActiveLens(multiLensPack, "sy0-701", "801")?.id === "sy0-701" &&
+    lensNodeSet(multiLensPack, "cs0-003", "801").code === "CS0-003" &&
+    lensNodeSet(multiLensPack, "cs0-003", "801").nodeIds.has("c310")
+  );
+  const palCysa = queryPalette({ query: "threat hunting", lensPack: multiLensPack, activeLensId: "sy0-801" });
+  const palCysaId = queryPalette({ query: "cs0-003 3.1", lensPack: multiLensPack, activeLensId: "sy0-801" });
+  check(
+    "command palette finds CS0-003 objectives even while SY0-801 is active",
+    palCysa.flat.some((x) => x.kind === "objective" && x.lensId === "cs0-003" && x.id === "1.4" && x.badge === "CS0-003") &&
+    palCysaId.flat[0]?.kind === "objective" &&
+    palCysaId.flat[0]?.lensId === "cs0-003" &&
+    palCysaId.flat[0]?.id === "3.1"
+  );
+
+  // 4. Real corpus check on c45a, cs0-003 lens, and pbqs.enc.json when KC_PASSPHRASE is available
   const pass = process.env.KC_PASSPHRASE || "";
   if (pass) {
     const idxFile = JSON.parse(await readFile(join(root, "data/index.json"), "utf8"));
@@ -153,6 +193,38 @@ export async function runUxPart2() {
       c45aPairs.items.length === 3 &&
       (c45aHtml.match(/<details class="practice-item">/g) || []).length === 3 &&
       !c45aHtml.includes('<details class="practice-item" open')
+    );
+
+    const allNodeIds = new Set();
+    for (const branch of idxFile.branches) {
+      const bEnc = JSON.parse(await readFile(join(root, "data", branch.file), "utf8"));
+      const bData = await decryptJson(key, bEnc, branch.id);
+      for (const n of Array.isArray(bData) ? bData : bData.nodes) allNodeIds.add(n.id);
+    }
+    const lensEnc = JSON.parse(await readFile(join(root, "data/lenses.enc.json"), "utf8"));
+    const lensPack = await decryptJson(key, lensEnc, "lenses");
+    const pbqEnc = JSON.parse(await readFile(join(root, "data/pbqs.enc.json"), "utf8"));
+    const pbqPack = await decryptJson(key, pbqEnc, "pbqs");
+    const pbqIds = new Set((pbqPack.scenarios || []).map((s) => s.id));
+    const lensIds = (lensPack.lenses || []).map((l) => l.id);
+    const cysa = (lensPack.lenses || []).find((l) => l.id === "cs0-003");
+    const cysaWeights = (cysa?.domains || []).map((d) => d.weight);
+    const cysaObjs = (cysa?.domains || []).flatMap((d) => d.objectives || []);
+    const cysaMissingNodes = cysaObjs.flatMap((o) => o.nodeIds || []).filter((id) => !allNodeIds.has(id));
+    const cysaMissingPbqs = cysaObjs.flatMap((o) => o.pbqIds || []).filter((id) => !pbqIds.has(id));
+    const cysaPbqTagged = (pbqPack.scenarios || []).filter((s) => Array.isArray(s.exams) && s.exams.includes("CS0-003")).length;
+    check(
+      "real corpus has sy0-801, sy0-701, and valid cs0-003 lens (33/30/20/17, 15 objs, 14 CS0-003 PBQs)",
+      lensIds.includes("sy0-801") &&
+      lensIds.includes("sy0-701") &&
+      Boolean(cysa) &&
+      cysaWeights.join(",") === "33,30,20,17" &&
+      cysaObjs.length === 15 &&
+      cysaObjs.every((o) => (o.nodeIds || []).length >= 5) &&
+      cysaMissingNodes.length === 0 &&
+      cysaMissingPbqs.length === 0 &&
+      (pbqPack.scenarios || []).length === 15 &&
+      cysaPbqTagged === 14
     );
   }
 }

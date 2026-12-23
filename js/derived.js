@@ -7,11 +7,11 @@ import { loadLenses } from "./lenses.js";
 import { buildIndex, idsPassingDocFilter, materialize, normalizeNode } from "./model.js";
 import { setTermLinker } from "./notes.js";
 import { loadPbqPack } from "./pbq.js";
-import { getDueCount, getReviseStore } from "./revise.js";
+import { getDueCount, getReviseStore, currentExamVersion } from "./revise.js";
 import { subjectOfNode } from "./route.js";
 import { isDue } from "./schedule.js";
 import { nodeIdFromCardId, warmSearchExtras } from "./search.js";
-import { sy0801NodeSet } from "./study-metrics.js";
+import { lensNodeSet, readActiveLensId, sy0801NodeSet } from "./study-metrics.js";
 import { app, cardScopeCache, deferred, els, LETTER_TITLE_RE, PALETTE, state } from "./state.js";
 
 /** Return the accent color assigned to a node's top-level branch. */
@@ -205,6 +205,24 @@ export function paintDueBadge() {
   else els.reviseBtn.removeAttribute("aria-label");
 }
 
+export function syncActiveLens(preferredId = undefined) {
+  let saved = "";
+  try { saved = readActiveLensId(localStorage); } catch { saved = ""; }
+  const nextId = preferredId !== undefined ? String(preferredId || "").trim() : (state.activeLensId || saved);
+  state.activeLensId = nextId;
+  const ver = currentExamVersion();
+  state.sy0801NodeIds = sy0801NodeSet(state.lensPack).nodeIds;
+  state.activeLensNodeIds = lensNodeSet(state.lensPack, state.activeLensId, ver).nodeIds;
+  if (els.overviewGrid) els.overviewGrid.dataset.key = "";
+  if (state.mode === "overview") app.renderOverview?.();
+  if (state.mode === "subject") {
+    if (els.outlineTree) els.outlineTree.dataset.key = "";
+    if (els.outlineFilters) els.outlineFilters.dataset.key = "";
+    app.renderOutline?.();
+  }
+  if (els.palette?.open) app.refreshPaletteIfOpen?.();
+}
+
 export async function prefetchExamSidecars() {
   const key = state.key;
   if (!key) return;
@@ -217,13 +235,7 @@ export async function prefetchExamSidecars() {
   if (pbqRes.status === "fulfilled" && pbqRes.value) {
     state.pbqPack = pbqRes.value;
   }
-  if (els.overviewGrid) els.overviewGrid.dataset.key = "";
-  if (state.mode === "overview") app.renderOverview?.();
-  if (state.mode === "subject") {
-    if (els.outlineTree) els.outlineTree.dataset.key = "";
-    app.renderOutline?.();
-  }
-  if (els.palette?.open) app.refreshPaletteIfOpen?.();
+  syncActiveLens();
 }
 
 export function refreshDueBadge({ redrawOverview = true } = {}) {

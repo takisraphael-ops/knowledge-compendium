@@ -220,6 +220,8 @@ export function lock() {
   state.lensPack = null;
   state.pbqPack = null;
   state.sy0801NodeIds = new Set();
+  state.activeLensId = "";
+  state.activeLensNodeIds = new Set();
   state.baseNodes = [];
   state.sections = {};
   state.index = null;

@@ -115,9 +115,47 @@ export function filterOutlineIds(index, rootId, matchSet) {
   return { keep, matchedCount };
 }
 
-/** Extract the SY0-801 lens and the Set of all node IDs mapped across its objectives. */
-export function sy0801NodeSet(lensPack) {
-  const lens = selectLens(lensPack?.lenses || [], "801");
+export const LENS_CHOICE_KEY = "kc-lens-choice-v1";
+
+/** Read the persisted exam-lens id, or "" when unset/unavailable. */
+export function readActiveLensId(storage) {
+  try {
+    const raw = storage?.getItem?.(LENS_CHOICE_KEY);
+    return typeof raw === "string" ? raw.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Persist or clear the active exam-lens id. */
+export function writeActiveLensId(storage, lensId) {
+  try {
+    const id = String(lensId || "").trim();
+    if (id) storage?.setItem?.(LENS_CHOICE_KEY, id);
+    else storage?.removeItem?.(LENS_CHOICE_KEY);
+  } catch { /* ignore */ }
+}
+
+/** Display code for a lens (e.g. "SY0-801", "SY0-701", "CS0-003"). */
+export function lensShortCode(lens) {
+  return String(lens?.exam || lens?.id || "SY0-801").trim().toUpperCase() || "SY0-801";
+}
+
+/** Resolve the active lens, defaulting cleanly to SY0-801 when unset. */
+export function resolveActiveLens(lensPack, preferredId = "", examVersion = "801") {
+  const lenses = Array.isArray(lensPack?.lenses) ? lensPack.lenses : [];
+  if (!lenses.length) return null;
+  const pref = String(preferredId || "").trim();
+  if (pref) {
+    const exact = lenses.find((lens) => lens.id === pref);
+    if (exact) return exact;
+  }
+  return selectLens(lenses, examVersion) || selectLens(lenses, "801") || lenses[0] || null;
+}
+
+/** Extract the resolved lens, its display code, and all mapped nodeIds. */
+export function lensNodeSet(lensPack, preferredId = "", examVersion = "801") {
+  const lens = resolveActiveLens(lensPack, preferredId, examVersion);
   const nodeIds = new Set();
   for (const domain of lens?.domains || []) {
     for (const obj of domain.objectives || []) {
@@ -126,5 +164,11 @@ export function sy0801NodeSet(lensPack) {
       }
     }
   }
+  return { lens, code: lens ? lensShortCode(lens) : "SY0-801", nodeIds };
+}
+
+/** Extract the SY0-801 lens and the Set of all node IDs mapped across its objectives. */
+export function sy0801NodeSet(lensPack) {
+  const { lens, nodeIds } = lensNodeSet(lensPack, "sy0-801", "801");
   return { lens, nodeIds };
 }
