@@ -109,7 +109,8 @@ function addPart(parts, text) {
 function bodyParts(node) {
   const parts = [];
   addPart(parts, node?.summary);
-  addPart(parts, node?.text);
+  const primaryText = String(node?.text ?? "").trim() ? node.text : node?.tidy;
+  addPart(parts, primaryText);
   addPart(parts, node?.tidy);
   addPart(parts, node?.expanded);
   if (Array.isArray(node?.keyPoints) && node.keyPoints.length) {

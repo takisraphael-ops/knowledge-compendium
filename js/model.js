@@ -89,13 +89,17 @@ export function emptyEdits() {
 
 export function normalizeNode(raw) {
   const n = raw && typeof raw === "object" ? raw : {};
+  // `text` is omitted in data when word-for-word identical to `tidy`; fall back so
+  // renderers, search, editor, and diffNode see the same text as before.
+  const text = String(n.text ?? "");
+  const tidy = String(n.tidy ?? "");
   const node = {
     id: String(n.id ?? ""),
     title: String(n.title ?? "Untitled"),
     parentId: n.parentId == null || n.parentId === "" ? null : String(n.parentId),
     summary: String(n.summary ?? ""),
-    text: String(n.text ?? ""),
-    tidy: String(n.tidy ?? ""),
+    text: (text.trim() || !tidy.trim()) ? text : tidy,
+    tidy,
     expanded: String(n.expanded ?? ""),
     docs: Array.isArray(n.docs) ? n.docs.map(String) : [],
     tags: Array.isArray(n.tags) ? n.tags.map(String) : [],
@@ -318,7 +322,10 @@ export function searchBlob(node) {
     ? node.keyTerms.flatMap((item) => [item.term || "", item.def || "", item.link || ""])
     : [];
   const keyPoints = Array.isArray(node.keyPoints) ? node.keyPoints : [];
-  return [node.title, node.summary, node.text, node.tidy || "", node.expanded || "", ...(node.docs || []), ...(node.tags || []), ...keyTerms, ...keyPoints]
+  const text = String(node.text ?? "");
+  const tidy = String(node.tidy ?? "");
+  const primaryText = text.trim() ? text : tidy;
+  return [node.title, node.summary, primaryText, tidy, node.expanded || "", ...(node.docs || []), ...(node.tags || []), ...keyTerms, ...keyPoints]
     .join("\n")
     .toLowerCase();
 }
