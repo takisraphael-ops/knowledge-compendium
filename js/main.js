@@ -8,7 +8,7 @@ import {
   encryptUtf8,
 } from "./crypto.js";
 import { LEGACY_KEY_STORE, forgetKey, readSavedKey, saveKey } from "./keystore.js";
-import { layoutMap, assignSides, assignSidesEven, assignSidesRight } from "./layout.js";
+import { layoutMap, assignSidesEven, assignSidesRight } from "./layout.js";
 import {
   formatHash,
   parseHash,
@@ -19,14 +19,12 @@ import {
 } from "./route.js";
 import {
   ancestorIds,
-  buildIndex,
   diffNode,
   docLabel,
   editCount,
   emptyEdits,
   filterHidesChildren,
   idsPassingDocFilter,
-  materialize,
   normalizeEdits,
   normalizeNode,
   orphanIds,
@@ -34,22 +32,46 @@ import {
   subtreeIds,
   wouldCycle,
 } from "./model.js";
-import { escapeHtml, highlightTitle, initDiagramZoom, renderDepth, renderFullNotes, renderYourNotes, renderKeyTerms, renderKeyPoints, renderStudyLayers, renderLead, hasOriginalToggle, setTermLinker, YOUR_NOTES_LABEL, SHOW_ORIGINAL, SHOW_TIDIED, FULL_NOTES_LABEL } from "./notes.js";
-import { buildBacklinkIndex } from "./backlinks.js";
+import {
+  escapeHtml,
+  highlightTitle,
+  initDiagramZoom,
+  renderDepth,
+  renderFullNotes,
+  renderYourNotes,
+  renderKeyTerms,
+  renderKeyPoints,
+  renderStudyLayers,
+  renderLead,
+  hasOriginalToggle,
+  YOUR_NOTES_LABEL,
+  SHOW_ORIGINAL,
+  SHOW_TIDIED,
+  FULL_NOTES_LABEL,
+} from "./notes.js";
 import { initPuzzles } from "./puzzle.js";
 import { initExploded, inertExplodedClone } from "./exploded.js";
 import { RAIL_COLLAPSED_CLASS, applyRailToggle, readRailCollapsed, relatedPages, renderPageRail, writeRailCollapsed } from "./rail.js";
-import { initRevise, showRevise, hideRevise, isReviseVisible, clearReviseSession, getReviseSnapshot, restoreRevise, openReviseForScope, getDueCount, prepareToLeaveRevise, getReviseStore, reloadReviseFromStorage, adoptExternalProgress, applyImportedExamVersion, currentExamVersion } from "./revise.js";
-import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
-import { isDue, statsForCards } from "./schedule.js";
-import { tierFor, tierLabel } from "./readiness.js";
 import {
-  createSearchIndex,
-  nodeIdFromCardId,
-  patchSearchNote,
-  searchTopics,
-  warmSearchExtras,
-} from "./search.js";
+  initRevise,
+  showRevise,
+  hideRevise,
+  isReviseVisible,
+  clearReviseSession,
+  getReviseSnapshot,
+  restoreRevise,
+  openReviseForScope,
+  prepareToLeaveRevise,
+  getReviseStore,
+  reloadReviseFromStorage,
+  adoptExternalProgress,
+  applyImportedExamVersion,
+  currentExamVersion,
+} from "./revise.js";
+import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
+import { statsForCards } from "./schedule.js";
+import { tierFor, tierLabel } from "./readiness.js";
+import { createSearchIndex, patchSearchNote, searchTopics } from "./search.js";
 import {
   AUTOFOLD_KEY,
   BOOKMARKS_KEY,
@@ -75,11 +97,10 @@ import {
   upsertNote,
   writeProgress,
 } from "./progress.js";
-import { buildAbbrIndex, setAbbrIndex, wrapPanelAbbrs, bindAbbrTooltips, setGlossaryOpener, resolveAbbr } from "./abbr.js";
+import { wrapPanelAbbrs, bindAbbrTooltips, setGlossaryOpener, resolveAbbr } from "./abbr.js";
 import { createGistSyncController, renderGistSyncSection } from "./gist-sync.js";
 import { wireOfflineStatus } from "./offline.js";
 import {
-  buildGlossary,
   initGlossary,
   showGlossary,
   hideGlossary,
@@ -92,7 +113,6 @@ import {
   $,
   DATA_BASE,
   DOC_ORDER,
-  LETTER_TITLE_RE,
   LOCK_FLAG,
   NOTE_SAVE_MS,
   PALETTE,
@@ -109,6 +129,22 @@ import {
   ui,
 } from "./state.js";
 import { clamp, closeModal, cssEscape, downloadText, openModal, toast } from "./ui-kit.js";
+import {
+  branchInfo,
+  buildTermLinker,
+  cancelDeferredBuild,
+  editedIds,
+  ensureGlossaryBuilt,
+  ensureSearchBuilt,
+  normTermKey,
+  paintDueBadge,
+  rebuildBacklinks,
+  rebuildDerived,
+  refresh,
+  refreshDueBadge,
+  refreshDueNodes,
+  scheduleDeferredBuild,
+} from "./derived.js";
 
 function layoutRoot() {
   if (!state.index) return null;
@@ -243,143 +279,6 @@ function passes(id) {
   return state.filter.has(id);
 }
 
-function normTermKey(s) {
-  return String(s || "")
-    .toLowerCase()
-    .replace(/[™®©]/g, "")
-    .replace(/[’']/g, "'")
-    .replace(/\s+/g, " ")
-    .replace(/[.:]+$/, "")
-    .trim();
-}
-
-function buildTermLinker(index) {
-  const map = new Map();
-  const add = (key, id, weight) => {
-    const k = normTermKey(key);
-    if (!k) return;
-    if (k.length < 3 && !/^[a-z0-9]{2,5}$/.test(k)) return;
-    if (LETTER_TITLE_RE.test(k)) return;
-    const prev = map.get(k);
-    if (prev && prev.weight >= weight) return;
-    map.set(k, { id, weight });
-  };
-  for (const [id, node] of index.byId) {
-    const title = node?.title || "";
-    if (LETTER_TITLE_RE.test(title)) continue;
-    add(title, id, 3);
-    const m = title.match(/^(.+?)\s+\(([^)]+)\)\s*$/);
-    if (m) {
-      add(m[1], id, 2);
-      const acr = m[2].trim();
-      if (/^[A-Za-z0-9][A-Za-z0-9+./-]{1,15}$/.test(acr)) add(acr, id, 2);
-    }
-  }
-  return (term) => {
-    const k = normTermKey(term);
-    if (!k) return "";
-    if (map.has(k)) return map.get(k).id;
-    const m = String(term || "").match(/^(.+?)\s+\(([^)]+)\)\s*$/);
-    if (m) {
-      const k1 = normTermKey(m[1]);
-      const k2 = normTermKey(m[2]);
-      if (map.has(k1)) return map.get(k1).id;
-      if (k2.length >= 2 && map.has(k2)) return map.get(k2).id;
-    }
-    return "";
-  };
-}
-
-function rebuildDerived() {
-  cardScopeCache.clear();
-  const nodes = materialize(state.baseNodes, state.edits);
-  state.index = buildIndex(nodes);
-  state.baseById = new Map(state.baseNodes.map((n) => [String(n.id), normalizeNode(n)]));
-  state.sides = assignSides(state.index.rootId, state.index.children);
-  state.colors = new Map();
-  const level1 = state.index.children.get(state.index.rootId) || [];
-  level1.forEach((id, i) => state.colors.set(id, PALETTE[i % PALETTE.length]));
-  buildSubjects();
-  const viewRoot = layoutRoot() || state.index.rootId;
-  state.viewSides = sidesForCurrentView(viewRoot);
-  if (state.selected && !state.index.byId.has(state.selected)) {
-    state.selected = null;
-    state.editing = false;
-  }
-  const alive = state.index.byId;
-  for (const id of [...state.expanded]) if (!alive.has(id)) state.expanded.delete(id);
-  state.filter = idsPassingDocFilter(state.index, state.doc);
-  fillDocFilter();
-  setTermLinker(state.index ? buildTermLinker(state.index) : null);
-  setAbbrIndex(buildAbbrIndex(state.index, { subjects: state.subjects, nodeBranch: state.nodeBranch }));
-  rebuildBacklinks();
-  // The glossary and the search index are only needed when someone opens the
-  // glossary or searches, so they are built just after the first draw (or at
-  // once, on first use, if that comes sooner). Same inputs, same results.
-  state.searchIndex = null;
-  refreshDueNodes();
-  deferred.glossary = true;
-  deferred.search = true;
-  scheduleDeferredBuild();
-}
-
-function ensureGlossaryBuilt() {
-  if (!deferred.glossary) return;
-  deferred.glossary = false;
-  if (state.index) buildGlossary(state.index, { subjects: state.subjects, nodeBranch: state.nodeBranch });
-}
-
-function ensureSearchBuilt() {
-  if (!deferred.search) return;
-  rebuildSearchIndex();
-}
-
-function cancelDeferredBuild() {
-  clearTimeout(deferred.timer);
-  if (deferred.idle && typeof cancelIdleCallback === "function") cancelIdleCallback(deferred.idle);
-  deferred.timer = 0;
-  deferred.idle = 0;
-}
-
-function scheduleDeferredBuild() {
-  cancelDeferredBuild();
-  const later = (fn) => {
-    if (typeof requestIdleCallback === "function") deferred.idle = requestIdleCallback(fn, { timeout: 1500 });
-    else deferred.timer = setTimeout(fn, 50);
-  };
-  // Let the first frame paint, then do one piece per idle slot.
-  deferred.timer = setTimeout(() => later(() => {
-    ensureGlossaryBuilt();
-    later(() => {
-      ensureSearchBuilt();
-      later(() => warmSearchExtras(state.searchIndex));
-    });
-  }), 0);
-}
-
-function branchInfo(nodeId) {
-  if (!state.index) return { branchId: "", branchTitle: "" };
-  const subject = subjectOfNode(state.index, state.subjects, nodeId);
-  if (subject) {
-    return {
-      branchId: subject.branchId || subject.slug || "",
-      branchTitle: subject.title || subject.slug || "",
-    };
-  }
-  const branchId = state.nodeBranch.get(nodeId) || "";
-  const root = state.index.byId.get(state.index.rootId);
-  return { branchId, branchTitle: root?.title || "" };
-}
-
-function rebuildBacklinks() {
-  if (!state.index) {
-    state.backlinks = new Map();
-    return;
-  }
-  const nodes = state.index.order.map((id) => state.index.byId.get(id));
-  state.backlinks = buildBacklinkIndex(nodes, (node) => branchInfo(node.id));
-}
-
 function branchColor(id) {
   if (!state.index || id === state.index.rootId) return "#1f2a2e";
   let cur = id;
@@ -390,12 +289,6 @@ function branchColor(id) {
     cur = state.index.byId.get(cur)?.parentId;
   }
   return PALETTE[0];
-}
-
-function editedIds() {
-  const ids = new Set(state.edits.added.map((n) => n.id));
-  for (const id of Object.keys(state.edits.changed)) ids.add(id);
-  return ids;
 }
 
 function draw() {
@@ -1654,23 +1547,6 @@ function searchIsActive() {
   return state.query.trim().length >= 2 || state.searchFilter !== "all";
 }
 
-function refreshDueNodes() {
-  const ids = new Set();
-  if (!state.index) {
-    state.dueNodeIds = ids;
-    return;
-  }
-  let store = null;
-  try { store = getReviseStore(); } catch { store = null; }
-  const now = Date.now();
-  for (const [cardId, rec] of Object.entries(store?.cards || {})) {
-    if (!isDue(rec, now)) continue;
-    const nodeId = nodeIdFromCardId(cardId);
-    if (nodeId && state.index.byId.has(nodeId)) ids.add(nodeId);
-  }
-  state.dueNodeIds = ids;
-}
-
 function rebuildSearchIndex() {
   deferred.search = false;
   if (!state.index) {
@@ -2561,17 +2437,6 @@ async function confirmDiscard() {
   closeModal();
   toast("Edits discarded");
   refresh();
-}
-
-function refresh() {
-  rebuildDerived();
-  if (searchIsActive()) runSearch({ focus: false });
-  else {
-    state.hits = [];
-    state.dropdownHits = [];
-    draw();
-  }
-  renderPanel();
 }
 
 function diagramHit(event) {
@@ -3486,25 +3351,6 @@ function toggleReadingPanel() {
   if (id && state.index?.byId.has(id)) openNode(id, { push: false });
 }
 
-function paintDueBadge() {
-  const n = state.dueCount || 0;
-  if (!els.reviseBtn) return;
-  els.reviseBtn.textContent = n > 0 ? `Revise · ${n} due` : "Revise";
-  if (n > 0) els.reviseBtn.setAttribute("aria-label", `Revise, ${n} due`);
-  else els.reviseBtn.removeAttribute("aria-label");
-}
-
-function refreshDueBadge({ redrawOverview = true } = {}) {
-  state.dueCount = getDueCount();
-  paintDueBadge();
-  refreshDueNodes();
-  if (state.searchFilter === "due") refreshSearchIfActive();
-  if (redrawOverview && state.mode === "overview" && els.overviewGrid) {
-    els.overviewGrid.dataset.key = "";
-    renderOverview();
-  }
-}
-
 function paintInboxBadge() {
   const badge = els.inboxCount;
   const btn = els.inboxBtn;
@@ -4342,11 +4188,36 @@ els.forgetBtn.addEventListener("click", async () => {
 });
 
 Object.assign(app, {
+  branchInfo,
+  buildSubjects,
+  buildTermLinker,
+  cancelDeferredBuild,
   clamp,
   closeModal,
   cssEscape,
   downloadText,
+  draw,
+  editedIds,
+  ensureGlossaryBuilt,
+  ensureSearchBuilt,
+  fillDocFilter,
+  layoutRoot,
+  normTermKey,
   openModal,
+  paintDueBadge,
+  rebuildBacklinks,
+  rebuildDerived,
+  rebuildSearchIndex,
+  refresh,
+  refreshDueBadge,
+  refreshDueNodes,
+  refreshSearchIfActive,
+  renderOverview,
+  renderPanel,
+  runSearch,
+  scheduleDeferredBuild,
+  searchIsActive,
+  sidesForCurrentView,
   toast,
 });
 
