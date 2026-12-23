@@ -1,0 +1,76 @@
+/* Accessible acronym tooltips (hover, focus, tap). */
+a.kc-abbr, abbr.kc-abbr {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: from-font;
+  text-decoration-color: #5c6560;
+  cursor: pointer;
+  font-style: inherit;
+  letter-spacing: inherit;
+  border-bottom: none;
+}
+a.kc-abbr:focus, abbr.kc-abbr:focus {
+  outline: none;
+}
+a.kc-abbr:focus-visible, abbr.kc-abbr:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+#kc-abbr-tip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(20rem, calc(100vw - 24px));
+  padding: 8px 12px;
+  background: #1b2420;
+  color: #f7f4ee;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#kc-abbr-tip[hidden] { display: none; }
+.kc-abbr-tip-link {
+  color: #b7e3df;
+  font-weight: 650;
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  align-self: flex-start;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+.kc-abbr-tip-link:hover { color: #fff; }
+a.kc-abbr { color: inherit; }
+
+/* Diagram SVG acronyms: same tooltip affordance, no layout shift. */
+figure.kc-diagram svg a.kc-abbr {
+  color: inherit;
+  fill: inherit;
+  cursor: pointer;
+  outline: none;
+  text-decoration: none;
+  pointer-events: auto;
+}
+figure.kc-diagram svg a.kc-abbr text,
+figure.kc-diagram svg a.kc-abbr tspan {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: from-font;
+  text-decoration-color: #5c6560;
+  cursor: pointer;
+}
+figure.kc-diagram svg a.kc-abbr:focus,
+figure.kc-diagram svg a.kc-abbr:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+
+

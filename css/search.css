@@ -1,0 +1,102 @@
+/* === Search results dropdown === */
+.search-wrap { position: relative; }
+.search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  max-height: min(440px, 70vh);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  padding: 4px;
+}
+.sr-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 6px 8px;
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.sr-pill {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  min-height: 28px;
+}
+.sr-pill.on, .sr-pill[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--teal) 14%, var(--panel));
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.sr-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+}
+.sr-item:hover, .sr-item.active {
+  background: rgba(15, 110, 107, 0.1);
+}
+.sr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sr-badges { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.sr-title { font-weight: 650; font-size: 13.5px; }
+.sr-badge {
+  flex: 0 0 auto;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(15, 110, 107, 0.12);
+  color: var(--teal);
+  font-weight: 600;
+}
+.sr-snip {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr-more, .sr-empty {
+  padding: 6px 10px 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+}
+.sr-more { border-top: 1px solid var(--line); margin-top: 2px; }
+.sr-alt { margin: 0; padding: 4px 10px 6px; font-size: 12px; color: var(--muted); }
+.sr-alt b { color: var(--ink); font-weight: 600; }
+.sr-mark, .sr-title mark {
+  background: color-mix(in srgb, var(--amber) 35%, var(--panel));
+  color: var(--ink);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.sr-badge.sr-note {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 650;
+}
+

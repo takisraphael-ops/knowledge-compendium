@@ -1,0 +1,57 @@
+/* === Print / PDF study sheet === */
+@media print {
+  :root, :root[data-theme="dark"] {
+    --paper: #fff;
+    --panel: #fff;
+    --ink: #111;
+    --muted: #444;
+    --line: #ccc;
+    --teal: #0f6e6b;
+    --danger: #9f2d2d;
+    --amber: #8a5a00;
+    background: #fff;
+    color: #111;
+  }
+  html, body { height: auto !important; overflow: visible !important; }
+  header, #gate, #viewport, .map-controls, #hint, #overview-grid, #outline-view, #panel-resizer,
+  #edits-menu, #modal, #diagram-lightbox, #toast, #inbox, .panel-actions, .panel-close,
+  button.edit-btn, .rev-controls { display: none !important; }
+  #app, #stage { display: block !important; height: auto !important; overflow: visible !important; position: static !important; }
+  #panel {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  figure.kc-diagram, table, .src-block, .panel-key-points,
+  .my-notes, .backlinks, .pbq-item, .pbq-row, .pbq-option, .pbq-explain {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .rev-tabs, .pbq-moves, .rev-pbq-actions, .ready-drill, .ready-clock, .ready-timeup, .ready-actions { display: none !important; }
+  #revise { overflow: visible !important; height: auto !important; background: #fff !important; }
+  .rev-top { position: static !important; background: none !important; }
+  .ready-domain, .ready-tile { break-inside: avoid; page-break-inside: avoid; }
+  .pbq-pick { border: 0; background: transparent; padding-left: 0; padding-right: 0; }
+  .my-notes.is-empty,
+  .my-notes-status,
+  .note-pip { display: none !important; }
+  .my-notes textarea {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    resize: none;
+    min-height: 0;
+    color: #111;
+  }
+  .backlink-chip {
+    border-color: #ccc;
+    background: #fff;
+    color: #111;
+  }
+}
+

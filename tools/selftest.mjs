@@ -128,6 +128,14 @@ import {
 } from "../js/readiness.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+async function readAppCss() {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const hrefs = [...html.matchAll(/<link\s+rel="stylesheet"\s+href="(css\/[^"]+)"/g)].map((m) => m[1]);
+  const parts = [];
+  for (const href of hrefs) parts.push(await readFile(join(root, href), "utf8"));
+  return parts.join("");
+}
+const appCss = await readAppCss();
 let failed = 0;
 function check(name, cond) {
   if (!cond) {
@@ -2355,7 +2363,7 @@ check(
 );
 check(
   "the hidden exam-version radios show a focus ring on their label for keyboard users",
-  (await readFile(join(root, "css/app.css"), "utf8")).includes(".rev-ver:has(input:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }")
+  (appCss).includes(".rev-ver:has(input:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }")
 );
 {
   const mainSrc = allMainSrc;
@@ -2368,7 +2376,7 @@ check(
   );
 }
 {
-  const cssSrc = await readFile(join(root, "css/app.css"), "utf8");
+  const cssSrc = appCss;
   check(
     "faded map nodes are dimmed by colour, not opacity, and the exam-version ring has a no-:has() fallback",
     cssSrc.includes(".node.dim { --fade: 45%; }") && cssSrc.includes(".node.path-dim { --fade: 30%; }") &&
@@ -2389,14 +2397,14 @@ check(
 }
 check(
   "a printed topic drops the on-screen controls (back, revise, star, menu, jump bar, rail) and keeps title and breadcrumb",
-  (await readFile(join(root, "css/app.css"), "utf8")).includes(".panel-back, .panel-revise, .panel-tools, .panel-study-actions, .panel-star")
+  (appCss).includes(".panel-back, .panel-revise, .panel-tools, .panel-study-actions, .panel-star")
 );
 check(
   "reduced motion switches off all animations, transitions and smooth scrolling",
-  (await readFile(join(root, "css/app.css"), "utf8")).includes("animation-duration: 0.01ms !important;") &&
-  (await readFile(join(root, "css/app.css"), "utf8")).includes("html { scroll-behavior: auto !important; }")
+  (appCss).includes("animation-duration: 0.01ms !important;") &&
+  (appCss).includes("html { scroll-behavior: auto !important; }")
 );
-const css = await readFile(join(root, "css/app.css"), "utf8");
+const css = appCss;
 check(
   "side rail is hidden by default and only enabled at a 1280px-wide viewport when the pane has spare space",
   css.includes(".page-rail,\n.page-rail-wrap { display: none; }") &&

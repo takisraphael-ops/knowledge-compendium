@@ -492,7 +492,7 @@ export function clampPanelWidth(px) {
 
 export function defaultPanelWidth() {
   const vw = window.innerWidth;
-  // 1280px matches the side-rail breakpoint in css/app.css.
+  // 1280px matches the side-rail breakpoint in css/reader.css.
   if (vw >= 1280) return clampPanelWidth(Math.max(Math.min(1040, vw * 0.75), vw * 0.68));
   return clampPanelWidth(Math.max(640, vw * 0.54));
 }
