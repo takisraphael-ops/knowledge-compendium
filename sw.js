@@ -10,6 +10,7 @@ const SHELL = [
   "./assets/fonts/newsreader-latin.woff2",
   "./assets/fonts/jetbrains-mono-latin.woff2",
   "./js/main.js",
+  "./js/state.js",
   "./js/model.js",
   "./js/search.js",
   "./js/notes.js",

@@ -7,7 +7,6 @@ import {
   deriveKey,
   encryptUtf8,
 } from "./crypto.js";
-import { createSealedStorage } from "./sealed-storage.js";
 import { LEGACY_KEY_STORE, forgetKey, readSavedKey, saveKey } from "./keystore.js";
 import { layoutMap, assignSides, assignSidesEven, assignSidesRight } from "./layout.js";
 import {
@@ -80,172 +79,27 @@ import { buildAbbrIndex, setAbbrIndex, wrapPanelAbbrs, bindAbbrTooltips, setGlos
 import { createGistSyncController, renderGistSyncSection } from "./gist-sync.js";
 import { wireOfflineStatus } from "./offline.js";
 import { buildGlossary, initGlossary, showGlossary, hideGlossary, isGlossaryVisible, clearGlossarySession, glossaryHash, getGlossaryEntry, glossarySlug } from "./glossary.js";
+import {
+  $,
+  DATA_BASE,
+  DOC_ORDER,
+  LETTER_TITLE_RE,
+  LOCK_FLAG,
+  NOTE_SAVE_MS,
+  PALETTE,
+  PANEL_DESKTOP,
+  PANEL_WIDTH_KEY,
+  PHONE_READER,
+  app,
+  cardScopeCache,
+  deferred,
+  els,
+  nodeButtons,
+  state,
+  store,
+  ui,
+} from "./state.js";
 
-const PALETTE = [
-  "#1a73e8",
-  "#188038",
-  "#e37400",
-  "#9334e6",
-  "#d01884",
-  "#007b83",
-  "#c5221f",
-  "#7b1fa2",
-  "#0d904f",
-  "#b06000",
-  "#3949ab",
-  "#00838f",
-  "#ad1457",
-  "#558b2f",
-];
-
-const LOCK_FLAG = "kc-locked";
-const DATA_BASE = new URL("../data/", import.meta.url);
-
-// Personal notes and inbox captures are encrypted at rest with the unlock key
-// (see sealed-storage.js). Every other key passes through to localStorage.
-const store = createSealedStorage(localStorage, {
-  onError: (err) => {
-    console.error(err);
-    toast("Could not save personal notes on this device");
-  },
-});
-
-function readViewMode() {
-  try {
-    const v = localStorage.getItem(VIEW_MODE_KEY);
-    if (v === "map" || v === "outline") return v;
-  } catch { /* ignore */ }
-  return "map";
-}
-
-function readAutoFold() {
-  try {
-    const v = localStorage.getItem(AUTOFOLD_KEY);
-    if (v === "0" || v === "false" || v === "off") return false;
-  } catch { /* ignore */ }
-  return true;
-}
-
-const $ = (id) => document.getElementById(id);
-
-const els = {
-  gate: $("gate"),
-  gateForm: $("gate-form"),
-  passphrase: $("passphrase"),
-  remember: $("remember"),
-  gateError: $("gate-error"),
-  gateStatus: $("gate-status"),
-  gateDemo: $("gate-demo"),
-  savedRow: $("saved-row"),
-  continueBtn: $("continue-saved"),
-  forgetBtn: $("forget-saved"),
-  app: $("app"),
-  brand: $("brand"),
-  breadcrumb: $("map-breadcrumb"),
-  subjectSwitch: $("subject-switch"),
-  count: $("count"),
-  search: $("search"),
-  searchResults: $("search-results"),
-  inboxBtn: $("inbox-btn"),
-  inboxCount: $("inbox-count"),
-  inbox: $("inbox"),
-  matchLabel: $("match-label"),
-  docFilter: $("doc-filter"),
-  sourceEmpty: $("source-empty"),
-  sourceEmptyText: $("source-empty-text"),
-  editsBtn: $("edits-btn"),
-  editsMenu: $("edits-menu"),
-  themeBtn: $("theme-btn"),
-  gistStatus: $("gist-sync-status"),
-  lockBtn: $("lock-btn"),
-  offlineStatus: $("offline-status"),
-  utilToggle: $("util-toggle"),
-  utilMenu: $("util-menu"),
-  reviseBtn: $("revise-btn"),
-  progressFile: $("progress-import-file"),
-  revise: $("revise"),
-  glossaryBtn: $("glossary-btn"),
-  glossary: $("glossary"),
-  viewport: $("viewport"),
-  world: $("world"),
-  edges: $("edges"),
-  nodes: $("nodes"),
-  overviewGrid: $("overview-grid"),
-  outlineView: $("outline-view"),
-  outlineTree: $("outline-tree"),
-  viewSwitch: $("view-switch"),
-  viewMap: $("view-map"),
-  viewOutline: $("view-outline"),
-  panel: $("panel"),
-  panelResizer: $("panel-resizer"),
-  zoomLabel: $("zoom-label"),
-  hint: $("hint"),
-  modal: $("modal"),
-  toast: $("toast"),
-};
-
-const state = {
-  indexFile: null,
-  key: null,
-  saltB64: "",
-  iterations: DEFAULT_ITERATIONS,
-  baseNodes: [],
-  edits: emptyEdits(),
-  index: null,
-  searchIndex: null,
-  baseById: new Map(),
-  sides: new Map(),
-  colors: new Map(),
-  expanded: new Set(),
-  selected: null,
-  editing: false,
-  depthOpen: false,
-  fullNotesOpen: false,
-  showOriginal: false,
-  sections: {},
-  query: "",
-  searchFilter: "all",
-  dropdownHits: [],
-  dueNodeIds: new Set(),
-  hits: [],
-  hitCursor: 0,
-  doc: "",
-  filter: null,
-  hitAncestors: new Set(),
-  cam: { x: 40, y: 40, k: 1 },
-  userMoved: false,
-  positions: new Map(),
-  mode: "overview",
-  slug: null,
-  focusId: null,
-  subjects: [],
-  nodeBranch: new Map(),
-  viewSides: new Map(),
-  redirects: {},
-  viewMode: readViewMode(),
-  autoFold: readAutoFold(),
-  outlineScrollTo: null,
-  dueCount: 0,
-  lastPanelId: null,
-  backlinks: new Map(),
-};
-
-let pathKeep = null;
-const cardScopeCache = new Map();
-let recentNoted = null;
-
-const nodeButtons = new Map();
-let toastTimer = 0;
-let searchTimer = 0;
-let noteTimer = 0;
-let noteDraft = null;
-let gistSync = null;
-let inboxOpen = false;
-let inboxShowArchived = false;
-let inboxEditingId = null;
-const NOTE_SAVE_MS = 400;
-let measureCtx = null;
-let routeApplying = false;
 
 function layoutRoot() {
   if (!state.index) return null;
@@ -299,7 +153,7 @@ function normalizeHash(hash) {
 }
 
 function writeRoute({ push = false, hist = undefined } = {}) {
-  if (routeApplying || !state.index) return;
+  if (ui.routeApplying || !state.index) return;
   const hash = formatHash(currentRoute());
   const st = hist === undefined
     ? (push ? null : (history.state && typeof history.state === "object" ? history.state : null))
@@ -347,13 +201,13 @@ function measureOf(id) {
   const font = root
     ? '600 18px Newsreader, "Iowan Old Style", Palatino, Georgia, serif'
     : '600 14px Inter, "Segoe UI", Helvetica, Arial, sans-serif';
-  if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
-  measureCtx.font = font;
-  const textW = measureCtx.measureText(node?.title || "").width;
+  if (!ui.measureCtx) ui.measureCtx = document.createElement("canvas").getContext("2d");
+  ui.measureCtx.font = font;
+  const textW = ui.measureCtx.measureText(node?.title || "").width;
   if (overviewSubject) {
     const countLabel = topicCountLabel(subjectCountFor(id));
-    measureCtx.font = '600 12px Inter, "Segoe UI", Helvetica, Arial, sans-serif';
-    const countW = measureCtx.measureText(countLabel).width;
+    ui.measureCtx.font = '600 12px Inter, "Segoe UI", Helvetica, Arial, sans-serif';
+    const countW = ui.measureCtx.measureText(countLabel).width;
     return {
       w: Math.round(Math.min(320, Math.max(168, Math.max(textW, countW) + 56))),
       h: 72,
@@ -381,7 +235,6 @@ function passes(id) {
 }
 
 
-const LETTER_TITLE_RE = /^(?:glossary|course 1)\s+[–-]/i;
 
 function normTermKey(s) {
   return String(s || "")
@@ -463,7 +316,6 @@ function rebuildDerived() {
   scheduleDeferredBuild();
 }
 
-const deferred = { glossary: false, search: false, timer: 0, idle: 0 };
 
 function ensureGlossaryBuilt() {
   if (!deferred.glossary) return;
@@ -541,7 +393,7 @@ function editedIds() {
 }
 
 function draw() {
-  pathKeep = pathKeepSet();
+  ui.pathKeep = pathKeepSet();
   const rootId = layoutRoot();
   const sides = state.viewSides && state.viewSides.size ? state.viewSides : state.sides;
   if (showingMap() || state.mode === "overview") {
@@ -709,7 +561,7 @@ function drawNodes() {
     btn.classList.toggle("current", id === current);
     btn.classList.toggle("edited", touched.has(id));
     btn.classList.toggle("dim", state.query.trim().length >= 2 && !hits.has(id) && !state.hitAncestors.has(id));
-    btn.classList.toggle("path-dim", Boolean(pathKeep) && !pathKeep.has(id));
+    btn.classList.toggle("path-dim", Boolean(ui.pathKeep) && !ui.pathKeep.has(id));
     btn.style.left = `${pos.x}px`;
     btn.style.top = `${pos.y}px`;
     btn.style.width = `${pos.w}px`;
@@ -877,9 +729,9 @@ function leaveGlossary() {
   const snap = state.glossaryReturn;
   hideGlossary();
   if (snap?.hash && snap.kind && snap.kind !== "glossary") {
-    routeApplying = true;
+    ui.routeApplying = true;
     history.replaceState({ kcRestore: snap }, "", snap.hash);
-    routeApplying = false;
+    ui.routeApplying = false;
     applyRoute({ fitMap: false, restore: snap });
     return;
   }
@@ -934,9 +786,9 @@ function applyRoute({ fitMap = false, restore = null } = {}) {
     glossBranch: parsed.glossBranch || null,
   });
   if (normalizeHash(location.hash) !== normalizeHash(canonical)) {
-    routeApplying = true;
+    ui.routeApplying = true;
     history.replaceState(history.state, "", canonical);
-    routeApplying = false;
+    ui.routeApplying = false;
   }
   if (parsed.mode === "revise") {
     if (isGlossaryVisible()) hideGlossary();
@@ -1314,7 +1166,7 @@ function onAppLinkClick(e) {
   const url = new URL(link.href, location.href);
   if (!url.hash) return;
   e.preventDefault();
-  routeApplying = false;
+  ui.routeApplying = false;
   const target = normalizeHash(url.hash);
   if (normalizeHash(location.hash) !== target) history.pushState(null, "", target);
   applyRoute({ fitMap: true });
@@ -1372,8 +1224,8 @@ function pathKeepSet() {
 }
 
 function edgePathClass(childId, parentId) {
-  if (!pathKeep) return "";
-  return pathKeep.has(childId) && pathKeep.has(parentId) ? "path-active" : "path-dim";
+  if (!ui.pathKeep) return "";
+  return ui.pathKeep.has(childId) && ui.pathKeep.has(parentId) ? "path-active" : "path-dim";
 }
 
 function collapseExpandedSubtree(id) {
@@ -1508,8 +1360,8 @@ function rememberRecent(id) {
 }
 
 function noteOpenedTopic(id) {
-  if (!id || recentNoted === id) return;
-  recentNoted = id;
+  if (!id || ui.recentNoted === id) return;
+  ui.recentNoted = id;
   rememberRecent(id);
 }
 
@@ -1832,10 +1684,10 @@ function rebuildSearchIndex() {
   }
   let notes = {};
   try { notes = { ...loadNotes(store) }; } catch { notes = {}; }
-  if (noteDraft?.id) {
-    const text = String(noteDraft.text || "");
-    if (text.trim()) notes[noteDraft.id] = { text, updatedAt: notes[noteDraft.id]?.updatedAt || Date.now() };
-    else delete notes[noteDraft.id];
+  if (ui.noteDraft?.id) {
+    const text = String(ui.noteDraft.text || "");
+    if (text.trim()) notes[ui.noteDraft.id] = { text, updatedAt: notes[ui.noteDraft.id]?.updatedAt || Date.now() };
+    else delete notes[ui.noteDraft.id];
   }
   state.searchIndex = createSearchIndex(state.index, notes);
   refreshDueNodes();
@@ -1843,8 +1695,8 @@ function rebuildSearchIndex() {
 
 function refreshSearchIfActive() {
   if (!searchIsActive()) return;
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => runSearch({ focus: false }), 140);
+  clearTimeout(ui.searchTimer);
+  ui.searchTimer = setTimeout(() => runSearch({ focus: false }), 140);
 }
 
 function runSearch(options = {}) {
@@ -2013,9 +1865,6 @@ function fillDocFilter() {
   }
 }
 
-const DOC_ORDER = {
-  CS: 1, CT: 1, GC: 1, CY: 1, NM: 1, GG: 1, G1: 1, ME: 1, OV: 1, TB: 1,
-};
 
 
 function sectionsOf(node) {
@@ -2043,7 +1892,6 @@ function fillFullNotes(node) {
 }
 
 
-const PHONE_READER = "(max-width: 700px)";
 
 function isPhoneReader() {
   return window.matchMedia(PHONE_READER).matches;
@@ -2177,22 +2025,22 @@ function moreMenuHtml(id) {
 }
 
 function schedulePersonalNote(id, text) {
-  noteDraft = { id, text };
+  ui.noteDraft = { id, text };
   const status = $("my-notes-status");
   if (status) status.textContent = "";
   const section = $("panel-my-notes");
   if (section) section.classList.toggle("is-empty", !String(text || "").trim());
   patchSearchNote(state.searchIndex, id, text, Date.now());
-  clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => flushPersonalNote(), NOTE_SAVE_MS);
+  clearTimeout(ui.noteTimer);
+  ui.noteTimer = setTimeout(() => flushPersonalNote(), NOTE_SAVE_MS);
   refreshSearchIfActive();
 }
 
 function flushPersonalNote({ touch = true } = {}) {
-  clearTimeout(noteTimer);
-  noteTimer = 0;
-  if (!noteDraft) return;
-  const { id, text } = noteDraft;
+  clearTimeout(ui.noteTimer);
+  ui.noteTimer = 0;
+  if (!ui.noteDraft) return;
+  const { id, text } = ui.noteDraft;
   try {
     const saved = upsertNote(store, id, text);
     const rec = saved[cleanId(id)];
@@ -2208,7 +2056,7 @@ function flushPersonalNote({ touch = true } = {}) {
     }
     return;
   }
-  noteDraft = null;
+  ui.noteDraft = null;
   if (touch) noteProgressTouched();
   if (state.selected !== id) return;
   const status = $("my-notes-status");
@@ -2218,9 +2066,9 @@ function flushPersonalNote({ touch = true } = {}) {
 }
 
 function discardPersonalNoteDraft() {
-  noteDraft = null;
-  clearTimeout(noteTimer);
-  noteTimer = 0;
+  ui.noteDraft = null;
+  clearTimeout(ui.noteTimer);
+  ui.noteTimer = 0;
 }
 
 function onPersonalNoteInput(e) {
@@ -2735,7 +2583,6 @@ function refresh() {
   renderPanel();
 }
 
-let diagramReturnFocus = null;
 
 function diagramHit(event) {
   if (event.button != null && event.button !== 0) return null;
@@ -2800,7 +2647,7 @@ function openDiagramLightbox(plate, trigger) {
   const caption = plate.closest("figure")?.querySelector("figcaption")?.textContent?.replace(/\s+/g, " ").trim();
   const title = $("diagram-lightbox-title");
   if (title) title.textContent = caption || "Diagram";
-  diagramReturnFocus = trigger instanceof HTMLElement ? trigger : document.activeElement;
+  ui.diagramReturnFocus = trigger instanceof HTMLElement ? trigger : document.activeElement;
   const app = $("app");
   const gate = $("gate");
   if (app) app.inert = true;
@@ -2818,8 +2665,8 @@ function closeDiagramLightbox() {
   const gate = $("gate");
   if (app) app.inert = false;
   if (gate) gate.inert = false;
-  const back = diagramReturnFocus;
-  diagramReturnFocus = null;
+  const back = ui.diagramReturnFocus;
+  ui.diagramReturnFocus = null;
   if (back instanceof HTMLElement && document.contains(back)) back.focus();
 }
 
@@ -2884,8 +2731,8 @@ function closeModal() {
 function toast(message) {
   els.toast.textContent = message;
   els.toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
+  clearTimeout(ui.toastTimer);
+  ui.toastTimer = setTimeout(() => {
     els.toast.hidden = true;
   }, 3400);
 }
@@ -3040,7 +2887,7 @@ async function importStudyProgressFile(file) {
     rebuildSearchIndex();
     refreshDueBadge();
     paintInboxBadge();
-    if (inboxOpen) renderInbox();
+    if (ui.inboxOpen) renderInbox();
     if (state.index) renderPanel();
     toast(replace ? "Study progress replaced from the file." : "Study progress merged from the file.");
     noteProgressTouched();
@@ -3057,12 +2904,12 @@ async function importStudyProgressFile(file) {
 }
 
 function noteProgressTouched() {
-  gistSync?.scheduleAutoSync();
+  ui.gistSync?.scheduleAutoSync();
 }
 
 function ensureGistSync() {
-  if (gistSync) return gistSync;
-  gistSync = createGistSyncController({
+  if (ui.gistSync) return ui.gistSync;
+  ui.gistSync = createGistSyncController({
     storage: store,
     getKey: () => state.key,
     collect: () => {
@@ -3072,7 +2919,7 @@ function ensureGistSync() {
     applyBundle: (bundle) => applySyncedBundle(bundle),
     onStatus: () => paintGistSync(),
   });
-  return gistSync;
+  return ui.gistSync;
 }
 
 function applySyncedBundle(bundle) {
@@ -3082,7 +2929,7 @@ function applySyncedBundle(bundle) {
   rebuildSearchIndex();
   refreshDueBadge();
   paintInboxBadge();
-  if (inboxOpen) renderInbox();
+  if (ui.inboxOpen) renderInbox();
   if (state.index && state.selected) renderPanel();
 }
 
@@ -3417,8 +3264,6 @@ function wireCamera() {
 }
 
 
-const PANEL_WIDTH_KEY = "kc-panel-width";
-const PANEL_DESKTOP = "(min-width: 701px)";
 
 function isDesktopPanel() {
   return window.matchMedia(PANEL_DESKTOP).matches;
@@ -3748,14 +3593,14 @@ function inboxLinkHtml(id) {
 function renderInbox() {
   const root = els.inbox;
   if (!root) return;
-  const items = loadInbox(store).filter((item) => Boolean(item.archived) === inboxShowArchived);
+  const items = loadInbox(store).filter((item) => Boolean(item.archived) === ui.inboxShowArchived);
   const selected = state.selected && state.index?.byId.get(state.selected);
   const linkRow = selected
     ? `<label class="check inbox-link"><input type="checkbox" id="inbox-link" data-node-id="${escapeHtml(selected.id)}" checked> Tag with “${escapeHtml(selected.title || selected.id)}”</label>`
     : "";
   const rows = items.map((item) => {
     const when = formatInboxWhen(item.updatedAt || item.createdAt);
-    const editing = inboxEditingId === item.id;
+    const editing = ui.inboxEditingId === item.id;
     const body = editing
       ? `<textarea class="inbox-edit" rows="3">${escapeHtml(item.text)}</textarea>`
       : `<p class="inbox-item-text">${escapeHtml(item.text)}</p>`;
@@ -3766,7 +3611,7 @@ function renderInbox() {
   }).join("");
   const empty = rows
     ? ""
-    : `<p class="inbox-empty">${inboxShowArchived ? "No archived captures." : "Nothing in the inbox yet."}</p>`;
+    : `<p class="inbox-empty">${ui.inboxShowArchived ? "No archived captures." : "Nothing in the inbox yet."}</p>`;
   root.innerHTML = `<div class="inbox-backdrop" data-inbox="close"></div>
     <aside class="inbox-panel" role="dialog" aria-modal="true" aria-labelledby="inbox-title">
       <header class="inbox-head">
@@ -3782,7 +3627,7 @@ function renderInbox() {
         <div class="inbox-actions"><button type="submit" class="solid">Save</button></div>
       </form>
       <div class="inbox-toolbar">
-        <button type="button" class="sr-pill${inboxShowArchived ? " on" : ""}" data-inbox="archived" aria-pressed="${inboxShowArchived ? "true" : "false"}">Show archived</button>
+        <button type="button" class="sr-pill${ui.inboxShowArchived ? " on" : ""}" data-inbox="archived" aria-pressed="${ui.inboxShowArchived ? "true" : "false"}">Show archived</button>
         <div class="inbox-export" role="group" aria-label="Copy / Export inbox">
           <span class="inbox-export-label">Copy / Export inbox</span>
           <button type="button" data-inbox="copy">Markdown</button>
@@ -3797,9 +3642,9 @@ function renderInbox() {
 function openInbox() {
   if (!els.inbox || els.app?.hidden) return;
   hideSearchDropdown();
-  inboxOpen = true;
-  inboxShowArchived = false;
-  inboxEditingId = null;
+  ui.inboxOpen = true;
+  ui.inboxShowArchived = false;
+  ui.inboxEditingId = null;
   renderInbox();
   els.inbox.hidden = false;
   els.inboxBtn?.setAttribute("aria-expanded", "true");
@@ -3808,8 +3653,8 @@ function openInbox() {
 }
 
 function closeInbox({ focus = true } = {}) {
-  inboxOpen = false;
-  inboxEditingId = null;
+  ui.inboxOpen = false;
+  ui.inboxEditingId = null;
   if (els.inbox) {
     els.inbox.hidden = true;
     els.inbox.innerHTML = "";
@@ -3821,7 +3666,7 @@ function closeInbox({ focus = true } = {}) {
 
 function inboxShortcut(e) {
   if (e.key !== "n" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return false;
-  if (els.app?.hidden || inboxOpen || !els.modal?.hidden) return false;
+  if (els.app?.hidden || ui.inboxOpen || !els.modal?.hidden) return false;
   if (isTypingTarget(document.activeElement)) return false;
   e.preventDefault();
   openInbox();
@@ -3868,8 +3713,8 @@ function onInboxSubmit(e) {
     return;
   }
   paintInboxBadge();
-  inboxShowArchived = false;
-  inboxEditingId = null;
+  ui.inboxShowArchived = false;
+  ui.inboxEditingId = null;
   renderInbox();
     toast("Saved to the inbox.");
   noteProgressTouched();
@@ -3885,8 +3730,8 @@ function onInboxClick(e) {
     return;
   }
   if (act === "archived") {
-    inboxShowArchived = !inboxShowArchived;
-    inboxEditingId = null;
+    ui.inboxShowArchived = !ui.inboxShowArchived;
+    ui.inboxEditingId = null;
     renderInbox();
     return;
   }
@@ -3908,13 +3753,13 @@ function onInboxClick(e) {
   }
   if (!id) return;
   if (act === "edit") {
-    inboxEditingId = id;
+    ui.inboxEditingId = id;
     renderInbox();
     item && els.inbox.querySelector(`.inbox-item[data-id="${CSS.escape(id)}"] textarea`)?.focus();
     return;
   }
   if (act === "cancel") {
-    inboxEditingId = null;
+    ui.inboxEditingId = null;
     renderInbox();
     return;
   }
@@ -3928,7 +3773,7 @@ function onInboxClick(e) {
       toast("Could not save that edit.");
       return;
     }
-    inboxEditingId = null;
+    ui.inboxEditingId = null;
     paintInboxBadge();
     noteProgressTouched();
     renderInbox();
@@ -3940,7 +3785,7 @@ function onInboxClick(e) {
       toast("Could not update that capture.");
       return;
     }
-    inboxEditingId = null;
+    ui.inboxEditingId = null;
     paintInboxBadge();
     noteProgressTouched();
     renderInbox();
@@ -3952,7 +3797,7 @@ function onInboxClick(e) {
       toast("Could not delete that capture.");
       return;
     }
-    if (inboxEditingId === id) inboxEditingId = null;
+    if (ui.inboxEditingId === id) ui.inboxEditingId = null;
     paintInboxBadge();
     noteProgressTouched();
     renderInbox();
@@ -4010,7 +3855,7 @@ function wireChrome() {
   });
   paintInboxBadge();
   els.inboxBtn?.addEventListener("click", () => {
-    if (inboxOpen) closeInbox();
+    if (ui.inboxOpen) closeInbox();
     else openInbox();
   });
   els.inbox?.addEventListener("click", onInboxClick);
@@ -4019,8 +3864,8 @@ function wireChrome() {
     if (e.key !== "Escape") return;
     e.stopPropagation();
     e.preventDefault();
-    if (inboxEditingId) {
-      inboxEditingId = null;
+    if (ui.inboxEditingId) {
+      ui.inboxEditingId = null;
       renderInbox();
       return;
     }
@@ -4084,8 +3929,8 @@ function wireChrome() {
   els.modal.addEventListener("click", onModalClick);
   els.search.addEventListener("input", () => {
     state.query = els.search.value;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => runSearch(), 140);
+    clearTimeout(ui.searchTimer);
+    ui.searchTimer = setTimeout(() => runSearch(), 140);
   });
   els.search.addEventListener("focus", () => {
     renderSearchDropdown();
@@ -4247,7 +4092,7 @@ function wireChrome() {
     if (inboxShortcut(e)) return;
     const typing = isTypingTarget(document.activeElement);
     if (e.key === "Escape") {
-      if (inboxOpen) {
+      if (ui.inboxOpen) {
         closeInbox();
         return;
       }
@@ -4469,7 +4314,7 @@ async function openCompendium(key) {
 function lock() {
   closeUtilMenu();
   flushPersonalNote();
-  gistSync?.clearMemoryToken();
+  ui.gistSync?.clearMemoryToken();
   closeInbox({ focus: false });
   hideSearchDropdown();
   clearReviseSession();
@@ -4538,6 +4383,7 @@ els.forgetBtn.addEventListener("click", async () => {
   toast("Saved unlock removed");
 });
 
+app.toast = toast;
 boot();
 
 function preferredTheme() {
@@ -4592,10 +4438,9 @@ function markScrollableTables() {
     }
   }
 }
-let tableMarkTimer = 0;
 function scheduleTableMark() {
-  clearTimeout(tableMarkTimer);
-  tableMarkTimer = setTimeout(markScrollableTables, 150);
+  clearTimeout(ui.tableMarkTimer);
+  ui.tableMarkTimer = setTimeout(markScrollableTables, 150);
 }
 if (typeof MutationObserver === "function") {
   new MutationObserver(scheduleTableMark).observe(document.body, { childList: true, subtree: true });
