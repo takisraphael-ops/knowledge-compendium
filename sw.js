@@ -46,6 +46,7 @@ const SHELL = [
   "./js/backlinks.js",
   "./js/glossary.js",
   "./js/abbr.js",
+  "./js/abbr-lists.js",
   "./js/puzzle.js",
   "./js/exploded.js",
   "./js/rail.js",
