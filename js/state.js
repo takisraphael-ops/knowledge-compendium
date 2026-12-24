@@ -89,6 +89,8 @@ export const els = {
   sourceEmptyText: $("source-empty-text"),
   editsBtn: $("edits-btn"),
   editsMenu: $("edits-menu"),
+  textSizeBtn: $("text-size-btn"),
+  readingProgress: $("reading-progress"),
   themeBtn: $("theme-btn"),
   gistStatus: $("gist-sync-status"),
   lockBtn: $("lock-btn"),

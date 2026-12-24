@@ -80,6 +80,7 @@ import {
   boot, kdfParams, lock, onPassphrase, openCompendium, rememberChoice, unlockError,
   unlockFailureMessage,
 } from "./unlock.js";
+import { applyTextSize, readTextSize } from "./reader-polish.js";
 
 els.gateForm.addEventListener("submit", onPassphrase);
 els.continueBtn.addEventListener("click", async () => {
@@ -153,6 +154,7 @@ Object.assign(app, {
 boot();
 
 applyTheme(preferredTheme());
+applyTextSize(readTextSize(localStorage), document, els.textSizeBtn);
 paintSearchHint();
 els.themeBtn?.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";

@@ -95,6 +95,7 @@
             </span>
           </button>
           <button type="button" class="tool top-action" id="revise-btn">Revise</button>
+          <button type="button" class="tool top-action text-size-toggle" id="text-size-btn" aria-label="Reading text size: Default">Aa</button>
           <button type="button" class="tool top-action theme-toggle" id="theme-btn" aria-label="Switch to light theme">Light</button>
           <div class="util-cluster">
             <button type="button" class="util-toggle" id="util-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="util-menu" aria-label="Menu">
@@ -125,6 +126,7 @@
       </div>
       <div id="edits-menu" class="menu" hidden></div>
       <input id="progress-import-file" type="file" accept="application/json,.json" hidden>
+      <div id="reading-progress" class="reading-progress" aria-hidden="true" hidden><span class="reading-progress-fill"></span></div>
     </header>
     <div id="stage" role="main">
       <div id="source-empty" class="source-empty" role="status" hidden>

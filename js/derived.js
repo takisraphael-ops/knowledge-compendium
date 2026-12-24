@@ -8,6 +8,7 @@ import { loadMcqPack } from "./mcq.js";
 import { buildIndex, idsPassingDocFilter, materialize, normalizeNode } from "./model.js";
 import { setTermLinker } from "./notes.js";
 import { loadPbqPack } from "./pbq.js";
+import { subjectAccentVar } from "./reader-polish.js";
 import { getDueCount, getReviseStore, currentExamVersion } from "./revise.js";
 import { subjectOfNode } from "./route.js";
 import { isDue } from "./schedule.js";
@@ -82,10 +83,18 @@ export function rebuildDerived() {
   const nodes = materialize(state.baseNodes, state.edits);
   state.index = buildIndex(nodes);
   state.baseById = new Map(state.baseNodes.map((n) => [String(n.id), normalizeNode(n)]));
-  state.colors = new Map();
-  const level1 = state.index.children.get(state.index.rootId) || [];
-  level1.forEach((id, i) => state.colors.set(id, PALETTE[i % PALETTE.length]));
   app.buildSubjects();
+  state.colors = new Map();
+  for (const subj of state.subjects || []) {
+    state.colors.set(subj.rootId, subjectAccentVar(subj.slug || subj.rootId));
+  }
+  const level1 = state.index.children.get(state.index.rootId) || [];
+  level1.forEach((id, i) => {
+    if (!state.colors.has(id)) {
+      const v = subjectAccentVar(id);
+      state.colors.set(id, v !== "var(--teal)" ? v : PALETTE[i % PALETTE.length]);
+    }
+  });
   if (state.selected && !state.index.byId.has(state.selected)) {
     state.selected = null;
     state.editing = false;

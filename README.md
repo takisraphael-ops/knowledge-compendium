@@ -195,8 +195,8 @@ Serve the same folder with any static host. `python3 -m http.server` is enough t
 - **← Previous / Next →** buttons at the bottom of each topic walk the active subject in outline order.
 - Search (two characters or more) highlights matching titles across the outline and opens matches straight in the reader.
 - The source menu filters the outline and reader to topics (and their ancestors) belonging to the selected document.
-- Dark mode is the default for new sessions, with a Light / Dark toggle in the top bar.
-- Topic explanations open by default as un-boxed editorial prose with render-time echo deduplication, a single collapsed **Source notes** drawer, and a persisted **Recall mode** toggle that brings Practice and **My notes** above a **Reveal explanation** bar.
+- Dark mode is the default for new sessions, with a Light / Dark toggle and an **Aa** reading text-size control (`Default / Large / Compact`) in the top bar.
+- Topic explanations open by default as un-boxed editorial prose with render-time echo deduplication, a single collapsed **Source notes** drawer, a pinned reading progress bar, semantic log/CLI terminal cards with 1-click Copy, and a persisted **Recall mode** toggle that brings Practice and **My notes** above a **Reveal explanation** bar.
 
 ## Project layout
 
@@ -207,6 +207,7 @@ Serve the same folder with any static host. `python3 -m http.server` is enough t
 | `js/state.js` | Shared app state, DOM references, store handle, and late-bound `app` dispatcher. |
 | `js/theme.js`, `js/ui-kit.js`, `js/derived.js`, `js/edits-overlay.js`, `js/editor.js`, `js/diagram-lightbox.js`, `js/glossary-view.js`, `js/search-ui.js`, `js/progress-io.js`, `js/personal-notes.js`, `js/nav.js`, `js/overview-view.js`, `js/outline-view.js`, `js/router.js`, `js/topic-panel.js`, `js/chrome.js`, `js/unlock.js` | Feature modules extracted from `main.js` (acyclic DAG; upward calls go through `app.*`). |
 | `js/reader-content.js` | Pure render-time echo deduplication, `See also` link parsing, and Recall Mode state helpers. |
+| `js/reader-polish.js` | Semantic log/CLI terminal card highlighting and Copy controls, `Aa` text-size state, reading progress bar, table scroll edge fades, and per-subject accent mapping. |
 | `js/revise.js`, `js/revise-state.js`, `js/revise-ui.js`, `js/revise-session.js`, `js/revise-mock.js`, `js/revise-pbq.js`, `js/revise-readiness.js`, `js/revise-exam.js`, `js/mcq.js` | Revision facade (`revise.js`), split modules sharing state via `revise-state.js` / `reviseApi`, and the SY0-801 Scenario MCQ Mock Exam simulator (`mcq.js`, `data/mcqs.enc.json`). |
 | `js/notes-markup.js`, `js/abbr-lists.js` | Note parser/sanitiser extracted from `js/notes.js`; static word lists extracted from `js/abbr.js`. |
 | `js/sealed-storage.js` | Keeps personal notes and inbox captures encrypted in `localStorage`. |

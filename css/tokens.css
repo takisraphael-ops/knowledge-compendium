@@ -61,6 +61,27 @@
   --tint-lavender-ink: #0369a1;
   --diagram-bg: #ffffff;
   --diagram-border: #cbd5e1;
+  --specular-top: inset 0 1px 0 transparent;
+  --ol-guide: rgba(15, 23, 42, 0.12);
+  --ol-guide-active: rgba(2, 132, 199, 0.36);
+  --subj-cybersecurity: #0284c7;
+  --subj-networking: #0369a1;
+  --subj-hardware: #b45309;
+  --subj-biology: #059669;
+  --subj-logic: #7c3aed;
+  --subj-humanities: #c2410c;
+  --subj-language: #4f46e5;
+  --tok-comment: #526071;
+  --tok-time: #475569;
+  --tok-net: #0369a1;
+  --tok-alert: #b91c1c;
+  --tok-ok: #047857;
+  --tok-flag: #92400e;
+  --tok-cmd: #0f172a;
+  --reader-font: 1.125rem;
+  --reader-summary: 1.16rem;
+  --reader-kp: 1.06rem;
+  --reader-code: 0.875rem;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -82,6 +103,20 @@
   font-optical-sizing: auto;
   font-synthesis: none;
   scrollbar-color: var(--line-strong) transparent;
+}
+
+:root[data-text-size="compact"] {
+  --reader-font: 1rem;
+  --reader-summary: 1.04rem;
+  --reader-kp: 0.96rem;
+  --reader-code: 0.8125rem;
+}
+
+:root[data-text-size="large"] {
+  --reader-font: 1.25rem;
+  --reader-summary: 1.28rem;
+  --reader-kp: 1.16rem;
+  --reader-code: 0.9375rem;
 }
 
 :root[data-theme="dark"] {
@@ -112,6 +147,23 @@
   --tint-lavender-ink: #38bdf8;
   --diagram-bg: #f1f5f9;
   --diagram-border: #cbd5e1;
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --ol-guide: rgba(148, 163, 184, 0.14);
+  --ol-guide-active: rgba(56, 189, 248, 0.34);
+  --subj-cybersecurity: #38bdf8;
+  --subj-networking: #60a5fa;
+  --subj-hardware: #f59e0b;
+  --subj-biology: #34d399;
+  --subj-logic: #a78bfa;
+  --subj-humanities: #e07a5f;
+  --subj-language: #818cf8;
+  --tok-comment: #7d8590;
+  --tok-time: #8b949e;
+  --tok-net: #38bdf8;
+  --tok-alert: #f87171;
+  --tok-ok: #34d399;
+  --tok-flag: #fbbf24;
+  --tok-cmd: #f0f6fc;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 16px 36px rgba(0, 0, 0, 0.5);
   scrollbar-color: var(--line-strong) transparent;

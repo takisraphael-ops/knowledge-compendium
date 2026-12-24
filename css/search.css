@@ -46,16 +46,22 @@ dialog.cmd-palette {
   border-radius: var(--radius-lg);
   background: var(--panel);
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow: var(--specular-top), var(--shadow);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 dialog.cmd-palette:not([open]) { display: none; }
 dialog.cmd-palette::backdrop {
-  background: rgba(5, 8, 14, 0.72);
-  backdrop-filter: blur(4px);
+  background: rgba(5, 8, 14, 0.78);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  dialog.cmd-palette::backdrop {
+    background: rgba(5, 8, 14, 0.6);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
 }
 
 .cmd-head {
@@ -101,6 +107,7 @@ dialog.cmd-palette::backdrop {
   background: var(--surface);
   color: var(--muted);
   cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 }
 .cmd-close:hover {
   border-color: var(--teal);
@@ -145,6 +152,7 @@ dialog.cmd-palette::backdrop {
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 }
 .sr-pill:hover {
   border-color: var(--line-strong);
@@ -183,6 +191,7 @@ dialog.cmd-palette::backdrop {
   padding: 8px 10px;
   color: var(--ink);
   cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 .sr-item:hover, .sr-item.active {
   background: color-mix(in srgb, var(--teal) 14%, transparent);
@@ -276,14 +285,8 @@ dialog.cmd-palette::backdrop {
   gap: 4px;
 }
 .cmd-foot kbd {
-  font-family: var(--mono);
   font-size: 10px;
-  font-weight: 600;
   padding: 1px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--line-strong);
-  background: var(--panel);
-  color: var(--ink-soft);
 }
 
 @media (max-width: 700px) {
