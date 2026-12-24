@@ -6,6 +6,7 @@ import { parsePracticePairs } from "../js/cards.js";
 import { b64ToBytes, decryptJson, deriveKey } from "../js/crypto.js";
 import { buildIndex, diffNode, emptyEdits, materialize, normalizeNode, searchBlob } from "../js/model.js";
 import { displayNotes, hasOriginalToggle, originalWording } from "../js/notes.js";
+import { splitRow } from "../js/notes-markup.js";
 import { gradePbq, normalizePbqPack } from "../js/pbq.js";
 import { LEGACY_SUBJECTS, formatHash, legacySubject, parseHash, sortSubjects } from "../js/route.js";
 import { createSearchIndex, searchTopics } from "../js/search.js";
@@ -319,5 +320,39 @@ export async function runSubjects() {
     pbqById.has("pbq-14-change-management") &&
     pbqById.has("pbq-15-security-awareness")
   );
+  const malformedTables = [];
+  for (const node of byId.values()) {
+    for (const field of ["text", "tidy", "expanded"]) {
+      const lines = String(node[field] || "").replace(/\r\n/g, "\n").split("\n");
+      let inFence = false;
+      let inBlock = false;
+      for (let i = 0; i < lines.length; i += 1) {
+        const s = lines[i].trim();
+        if (/^```/.test(s)) { inFence = !inFence; continue; }
+        if (!inFence && /^:::\s*\w+/.test(s)) { inBlock = true; continue; }
+        if (!inFence && inBlock && s === ":::") { inBlock = false; continue; }
+        if (inFence || inBlock) continue;
+        if (s.startsWith("|") && i + 1 < lines.length && lines[i + 1].trim().startsWith("|")) {
+          const rows = [];
+          let j = i;
+          while (j < lines.length && lines[j].trim().startsWith("|")) {
+            const cells = splitRow(lines[j]);
+            const sep = cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c.replace(/\s/g, "")));
+            rows.push({ cells, sep });
+            j += 1;
+          }
+          const nonSep = rows.filter((r) => !r.sep);
+          const colSet = new Set(nonSep.map((r) => r.cells.length));
+          const emptyHeaderTail = nonSep.length > 0 && nonSep[0].cells.at(-1) === "";
+          const emptyTrailRows = nonSep.filter((r) => r.cells.at(-1) === "").length;
+          if (colSet.size > 1 || emptyHeaderTail || emptyTrailRows >= 3) {
+            malformedTables.push(`${node.id}.${field}@L${i + 1}`);
+          }
+          i = j - 1;
+        }
+      }
+    }
+  }
+  check("decrypted corpus has zero malformed or merged Markdown tables", malformedTables.length === 0);
   check("SY0-801 lens reflects Batch 1 & 2 objective node and PBQ mappings", lensCountsOk);
 }
