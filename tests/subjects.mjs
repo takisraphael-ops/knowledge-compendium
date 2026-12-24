@@ -297,9 +297,26 @@ export async function runSubjects() {
     (find801("4.6")?.pbqIds || []).includes("pbq-13-soar-ai-guardrails") &&
     (find801("5.6")?.pbqIds || []).includes("pbq-15-security-awareness");
 
+  const lookAlikeIds = ["c471", "c472", "c473", "c474", "c475", "c476", "c477", "c478"];
+  const lookAlikesOk =
+    byId.get("c470")?.parentId === "cyber" &&
+    lookAlikeIds.every((id) => {
+      const n = byId.get(id);
+      return Boolean(n && n.parentId === "c470" && !("text" in n) && parsePracticePairs(n.expanded).ok && parsePracticePairs(n.expanded).items.length === 3);
+    });
+  const backfillIds = [
+    "c5", "c309", "c30f", "c1f2", "c1f6", "c1d5", "c1da", "c64", "c5b", "c327",
+    "c365", "c35e", "c2", "c449", "cf5", "c129", "cd6", "c12a", "ce7", "c216",
+    "c202", "c281", "c197", "c1b3", "c290",
+  ];
+  const backfillOk = backfillIds.every((id) => {
+    const n = byId.get(id);
+    return Boolean(n && /### Worked example/i.test(n.expanded || "") && parsePracticePairs(n.expanded).ok && parsePracticePairs(n.expanded).items.length === 3);
+  });
+
   check(
-    "decrypted data preserves all 2,633 unique nodes with valid parents and seven subjects",
-    byId.size === 2633 &&
+    "decrypted data preserves all 2,642 unique nodes with valid parents and seven subjects",
+    byId.size === 2642 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -309,6 +326,8 @@ export async function runSubjects() {
   check("every lens nodeId and pbqId resolves cleanly", missingLensIds === 0 && missingLensPbqs === 0);
   check("SY0-801 Batch 1 nodes (c44d-c459) exist under expected parents with valid practice pairs", batch1Ok);
   check("SY0-801 Batch 2 nodes (c45a-c464) exist under expected parents with valid practice pairs", batch2Ok);
+  check("SY0-801 Look-Alikes cluster (c470 + c471-c478) exists under cyber with valid 3-pair practice blocks", lookAlikesOk);
+  check("SY0-801 25 backfilled legacy nodes have worked examples and valid 3-pair practice blocks", backfillOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
