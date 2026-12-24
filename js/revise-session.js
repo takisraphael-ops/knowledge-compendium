@@ -149,12 +149,15 @@ export function onClick(e) {
     if (!reviseApi.confirmLeaveMock()) return;
     reviseApi.stopMockTimer();
     reviseApi.stopDrillTimer();
+    reviseApi.stopExamTimer?.();
     R.mock = null;
     const tab = btn.dataset.tab;
-    R.hubTab = tab === "pbq" ? "pbq" : tab === "readiness" ? "readiness" : "study";
+    R.hubTab = tab === "pbq" ? "pbq" : tab === "readiness" ? "readiness" : tab === "exam" ? "exam" : "study";
     R.view = "hub";
     R.revealed = false;
     reviseApi.render();
+  } else if (act.startsWith("exam-")) {
+    reviseApi.onExamClick?.(act, btn);
   } else if (act === "ready-lens") {
     const lens = (R.lensPack?.lenses || []).find((item) => item.id === btn.dataset.id);
     if (!lens) return;
@@ -353,6 +356,10 @@ export function onKey(e) {
   if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
   if (R.view === "mock") {
     reviseApi.onMockKey(e);
+    return;
+  }
+  if (R.view === "exam") {
+    reviseApi.onExamKey?.(e);
     return;
   }
   if (R.view !== "study") return;

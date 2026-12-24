@@ -4,6 +4,7 @@ import { buildAbbrIndex, setAbbrIndex } from "./abbr.js";
 import { buildBacklinkIndex } from "./backlinks.js";
 import { buildGlossary } from "./glossary.js";
 import { loadLenses } from "./lenses.js";
+import { loadMcqPack } from "./mcq.js";
 import { buildIndex, idsPassingDocFilter, materialize, normalizeNode } from "./model.js";
 import { setTermLinker } from "./notes.js";
 import { loadPbqPack } from "./pbq.js";
@@ -226,7 +227,7 @@ export function syncActiveLens(preferredId = undefined) {
 export async function prefetchExamSidecars() {
   const key = state.key;
   if (!key) return;
-  const [lensRes, pbqRes] = await Promise.allSettled([loadLenses(key), loadPbqPack(key)]);
+  const [lensRes, pbqRes, mcqRes] = await Promise.allSettled([loadLenses(key), loadPbqPack(key), loadMcqPack(key)]);
   if (state.key !== key) return;
   if (lensRes.status === "fulfilled" && lensRes.value) {
     state.lensPack = lensRes.value;
@@ -234,6 +235,9 @@ export async function prefetchExamSidecars() {
   }
   if (pbqRes.status === "fulfilled" && pbqRes.value) {
     state.pbqPack = pbqRes.value;
+  }
+  if (mcqRes.status === "fulfilled" && mcqRes.value) {
+    state.mcqPack = mcqRes.value;
   }
   syncActiveLens();
 }

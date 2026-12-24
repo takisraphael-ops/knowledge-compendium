@@ -13,9 +13,17 @@ export function render() {
     reviseApi.finishMock("time");
     return;
   }
+  if (R.view === "exam" && R.exam?.mode === "timed" && !R.exam.finishedAt && Date.now() >= R.exam.endsAt) {
+    reviseApi.finishExam?.("time");
+    return;
+  }
   if (R.view === "pbq" && !reviseApi.currentPbq()) {
     R.view = "hub";
     R.hubTab = "pbq";
+  }
+  if (R.view === "exam" && !R.exam) {
+    R.view = "hub";
+    R.hubTab = "exam";
   }
   if (R.view === "study") el.innerHTML = renderStudy();
   else if (R.view === "summary") el.innerHTML = renderSummary();
@@ -23,11 +31,13 @@ export function render() {
   else if (R.view === "mock-summary") el.innerHTML = reviseApi.renderMockSummary();
   else if (R.view === "mock-review") el.innerHTML = reviseApi.renderMockReview();
   else if (R.view === "pbq") el.innerHTML = reviseApi.renderPbq();
+  else if (R.view === "exam") el.innerHTML = reviseApi.renderExamSession();
+  else if (R.view === "exam-report") el.innerHTML = reviseApi.renderExamReport();
   else el.innerHTML = renderHub();
   initDiagramZoom(el);
   initPuzzles(el);
   initExploded(el);
-  if (R.view === "pbq") {
+  if (R.view === "pbq" || R.view === "exam" || R.view === "exam-report") {
     wrapPanelAbbrs(el.querySelector(".rev-study-body") || el, "cybersecurity");
   } else if (R.view === "study") {
     const card = R.queue[R.cursor];
@@ -38,6 +48,8 @@ export function render() {
   }
   if (R.view === "mock") reviseApi.ensureMockTimer();
   else reviseApi.stopMockTimer();
+  if (R.view === "exam" && R.exam?.mode === "timed") reviseApi.ensureExamTimer?.();
+  else reviseApi.stopExamTimer?.();
   if (R.view === "study" && R.session?.kind === "weak-spot") reviseApi.ensureDrillTimer();
   else reviseApi.stopDrillTimer();
 }
@@ -45,6 +57,7 @@ export function render() {
 export function renderHub() {
   if (R.hubTab === "pbq") return reviseApi.renderPbqHub();
   if (R.hubTab === "readiness") return reviseApi.renderReadinessHub();
+  if (R.hubTab === "exam") return reviseApi.renderExamHub();
   R.store = R.store || loadStore();
   const st = reviseApi.appState();
   const { cards, failures } = reviseApi.currentCatalog();
@@ -433,11 +446,12 @@ export function examVersionControl() {
 }
 
 export function revTabs() {
-  const current = R.hubTab === "pbq" ? "pbq" : R.hubTab === "readiness" ? "readiness" : "study";
+  const current = R.hubTab === "pbq" ? "pbq" : R.hubTab === "readiness" ? "readiness" : R.hubTab === "exam" ? "exam" : "study";
   const tabs = [
     ["study", "Study", "rev-tab-study"],
     ["readiness", "Readiness", "rev-tab-readiness"],
     ["pbq", "PBQs", "rev-tab-pbq"],
+    ["exam", "Mock Exam", "rev-tab-exam"],
   ];
   return `<div class="rev-tabs" role="tablist" aria-label="Revise">
     ${tabs.map(([id, label, tabId]) => {

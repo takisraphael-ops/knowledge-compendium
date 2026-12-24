@@ -219,6 +219,7 @@ export function lock() {
   state.outlineFilter = "all";
   state.lensPack = null;
   state.pbqPack = null;
+  state.mcqPack = null;
   state.sy0801NodeIds = new Set();
   state.activeLensId = "";
   state.activeLensNodeIds = new Set();

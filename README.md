@@ -201,11 +201,11 @@ Serve the same folder with any static host. `python3 -m http.server` is enough t
 
 | Path | Role |
 | --- | --- |
-| `index.html`, `css/*.css`, `js/` | The site (`css/` holds 19 ordered stylesheets loaded via `<link>` tags, including `css/overview.css`). `js/crypto.js` is shared with the encrypt tool. |
+| `index.html`, `css/*.css`, `js/` | The site (`css/` holds 20 ordered stylesheets loaded via `<link>` tags, including `css/overview.css` and `css/exam.css`). `js/crypto.js` is shared with the encrypt tool. |
 | `js/main.js` | Boot wiring, event binding, and service worker registration. |
 | `js/state.js` | Shared app state, DOM references, store handle, and late-bound `app` dispatcher. |
 | `js/theme.js`, `js/ui-kit.js`, `js/derived.js`, `js/edits-overlay.js`, `js/editor.js`, `js/diagram-lightbox.js`, `js/glossary-view.js`, `js/search-ui.js`, `js/progress-io.js`, `js/personal-notes.js`, `js/nav.js`, `js/overview-view.js`, `js/outline-view.js`, `js/router.js`, `js/topic-panel.js`, `js/chrome.js`, `js/unlock.js` | Feature modules extracted from `main.js` (acyclic DAG; upward calls go through `app.*`). |
-| `js/revise.js`, `js/revise-state.js`, `js/revise-ui.js`, `js/revise-session.js`, `js/revise-mock.js`, `js/revise-pbq.js`, `js/revise-readiness.js` | Revision facade (`revise.js`) and split modules sharing state via `revise-state.js` / `reviseApi`. |
+| `js/revise.js`, `js/revise-state.js`, `js/revise-ui.js`, `js/revise-session.js`, `js/revise-mock.js`, `js/revise-pbq.js`, `js/revise-readiness.js`, `js/revise-exam.js`, `js/mcq.js` | Revision facade (`revise.js`), split modules sharing state via `revise-state.js` / `reviseApi`, and the SY0-801 Scenario MCQ Mock Exam simulator (`mcq.js`, `data/mcqs.enc.json`). |
 | `js/notes-markup.js`, `js/abbr-lists.js` | Note parser/sanitiser extracted from `js/notes.js`; static word lists extracted from `js/abbr.js`. |
 | `js/sealed-storage.js` | Keeps personal notes and inbox captures encrypted in `localStorage`. |
 | `js/keystore.js` | Remembers the unlock as a non-extractable key in IndexedDB. |

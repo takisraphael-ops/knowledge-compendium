@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v31";
+const CACHE = "kc-app-v32";
 const SHELL = [
   "./",
   "./index.html",
@@ -24,6 +24,7 @@ const SHELL = [
   "./css/readiness.css",
   "./css/sync-inbox.css",
   "./css/puzzle.css",
+  "./css/exam.css",
   "./assets/fonts/inter-latin.woff2",
   "./assets/fonts/newsreader-latin.woff2",
   "./assets/fonts/jetbrains-mono-latin.woff2",
@@ -62,11 +63,13 @@ const SHELL = [
   "./js/revise-mock.js",
   "./js/revise-pbq.js",
   "./js/revise-readiness.js",
+  "./js/revise-exam.js",
   "./js/schedule.js",
   "./js/progress.js",
   "./js/gist-sync.js",
   "./js/pbq.js",
   "./js/lenses.js",
+  "./js/mcq.js",
   "./js/readiness.js",
   "./js/backlinks.js",
   "./js/glossary.js",
@@ -86,7 +89,7 @@ const SHELL = [
 // list comes from data/index.json so new subjects are picked up without a code
 // change. Each file is fetched and stored on its own, so one failure never
 // breaks the install or the other files.
-const EXTRA_DATA = ["pbqs.enc.json", "lenses.enc.json"];
+const EXTRA_DATA = ["pbqs.enc.json", "lenses.enc.json", "mcqs.enc.json"];
 const DATA_FILE_RE = /^[A-Za-z0-9_-]+\.enc\.json$/;
 
 function dataUrl(file) {

@@ -5,6 +5,7 @@
 import { loadStore, isDue } from "./schedule.js";
 import { clearPbqCache } from "./pbq.js";
 import { clearLensesCache } from "./lenses.js";
+import { clearMcqCache } from "./mcq.js";
 import { readActiveLensId, writeActiveLensId } from "./study-metrics.js";
 import { R, reviseApi } from "./revise-state.js";
 import { domainFilterHtml, examVersionControl, extraSectionNote, faceHtml, formatPct, readinessPhrase, render, renderHub, renderProgressBlocks, renderStudy, renderSummary, revTabs, row, scopeLabel, table } from "./revise-ui.js";
@@ -12,6 +13,7 @@ import { appState, applyGrade, currentCatalog, cyberSelected, cyberSubject, doRe
 import { clearMockHistory, confirmLeaveMock, ensureDrillTimer, ensureMockSaved, ensureMockTimer, finishMock, formatClock, formatDuration, formatWhen, gradeMock, mockDomainStats, mockItem, mockScore, mockTopicStats, onMockKey, renderMock, renderMockAttempt, renderMockHistory, renderMockLauncher, renderMockReview, renderMockSummary, revealMock, shuffleCopy, startDrill, startMock, stepMock, stopDrillTimer, stopMockTimer, tickDrillClock, tickMockClock, toggleMockFlag } from "./revise-mock.js";
 import { checkPbq, choiceLabel, currentPbq, filteredPbqs, finishPbqLoad, freshPbqRun, gradedDisabled, movePbqItem, nextPbq, openPbq, pbqKicker, pbqPickRow, pbqSelect, pbqStatusText, pbqSvgHtml, renderPbq, renderPbqConfig, renderPbqHub, renderPbqMatch, renderPbqOrder, renderPbqRelated, renderPbqSelect, responseForPbq, retryPbq, safeStorage, selectHint } from "./revise-pbq.js";
 import { beginDrill, cardsForNodeIds, chosenLens, currentReadiness, finishLensLoad, formatWeight, lensNodeIds, lensSwitcher, nodeStatusLabel, openPbqFromReadiness, readinessShell, readyPct, renderDomainCard, renderNodeChips, renderObjectiveDetail, renderObjectiveTile, renderPbqChips, renderReadinessHub, renderReadinessReport, renderWeakestObjectives, startObjectiveDrill, startWeakSpotDrill, tileMeta, weakestCallout } from "./revise-readiness.js";
+import { ensureExamTimer, finishExam, finishMcqLoad, onExamClick, onExamKey, renderExamHub, renderExamReport, renderExamSession, stopExamTimer, tickExamClock } from "./revise-exam.js";
 
 export function initRevise(nextHooks) {
   R.hooks = nextHooks;
@@ -28,7 +30,7 @@ export function showRevise({ keepScope = false } = {}) {
   if (!R.hooks) return;
   R.store = loadStore();
   if (!keepScope) reviseApi.restoreScope();
-  const sticky = R.view === "study" || R.view === "summary" || R.view === "mock" || R.view === "mock-summary" || R.view === "mock-review" || R.view === "pbq";
+  const sticky = R.view === "study" || R.view === "summary" || R.view === "mock" || R.view === "mock-summary" || R.view === "mock-review" || R.view === "pbq" || R.view === "exam" || R.view === "exam-report";
   if (!sticky) R.view = "hub";
   const el = R.hooks.els.revise;
   el.hidden = false;
@@ -42,6 +44,7 @@ export function hideRevise() {
   if (!R.hooks) return;
   reviseApi.stopMockTimer();
   reviseApi.stopDrillTimer();
+  reviseApi.stopExamTimer?.();
   if (R.hooks.els.revise) {
     R.hooks.els.revise.innerHTML = "";
     R.hooks.els.revise.hidden = true;
@@ -58,7 +61,7 @@ export function getReviseSnapshot() {
     view: R.view,
     cursor: R.cursor,
     revealed: R.revealed,
-    hubTab: R.hubTab === "pbq" ? "pbq" : R.hubTab === "readiness" ? "readiness" : "study",
+    hubTab: R.hubTab === "pbq" ? "pbq" : R.hubTab === "readiness" ? "readiness" : R.hubTab === "exam" ? "exam" : "study",
     scope: { branchIds: [...(R.scope.branchIds || [])], sectionIds: [...(R.scope.sectionIds || [])], domainIds: [...(R.scope.domainIds || [])], mode: R.scope.mode, examVersion: R.scope.examVersion === "701" ? "701" : "801" },
   };
 }
@@ -66,7 +69,7 @@ export function getReviseSnapshot() {
 export function restoreRevise(snap) {
   if (!snap) return;
   if (snap.scope) R.scope = { ...R.scope, ...snap.scope };
-  if (snap.hubTab === "pbq" || snap.hubTab === "study" || snap.hubTab === "readiness") R.hubTab = snap.hubTab;
+  if (snap.hubTab === "pbq" || snap.hubTab === "study" || snap.hubTab === "readiness" || snap.hubTab === "exam") R.hubTab = snap.hubTab;
   R.view = snap.view || R.view;
   R.cursor = Number.isFinite(snap.cursor) ? snap.cursor : R.cursor;
   R.revealed = !!snap.revealed;
@@ -93,7 +96,7 @@ export function applyImportedExamVersion(ver) {
 export function adoptExternalProgress() {
   R.store = loadStore();
   if (!R.hooks || !isReviseVisible()) return;
-  if (R.view === "study" || R.view === "mock" || R.view === "mock-review") return;
+  if (R.view === "study" || R.view === "mock" || R.view === "mock-review" || R.view === "exam") return;
   const active = typeof document !== "undefined" ? document.activeElement : null;
   if (active && R.hooks.els.revise.contains(active) && active.closest("[data-gist-root], .gist-token, .gist-id")) return;
   reviseApi.render();
@@ -106,7 +109,9 @@ export function reloadReviseFromStorage() {
   reviseApi.restoreScope();
   reviseApi.stopMockTimer();
   reviseApi.stopDrillTimer();
+  reviseApi.stopExamTimer?.();
   R.mock = null;
+  R.exam = null;
   R.readyFocus = null;
   R.view = "hub";
   R.queue = [];
@@ -119,6 +124,7 @@ export function reloadReviseFromStorage() {
 export function clearReviseSession() {
   reviseApi.stopMockTimer();
   reviseApi.stopDrillTimer();
+  reviseApi.stopExamTimer?.();
   R.mock = null;
   R.view = "hub";
   R.hubTab = "study";
@@ -137,6 +143,13 @@ export function clearReviseSession() {
   R.lensChoice = null;
   R.readyFocus = null;
   clearLensesCache();
+  R.mcqEpoch += 1;
+  R.mcqPack = null;
+  R.mcqLoading = false;
+  R.exam = null;
+  R.examDomain = "all";
+  R.examReviewFilter = "missed-flagged";
+  clearMcqCache();
   hideRevise();
 }
 
@@ -266,4 +279,6 @@ Object.assign(reviseApi, {
   showRevise, shuffleCopy, startDrill, startDueSession, startMock, startObjectiveDrill,
   startSession, startWeakSpotDrill, stepMock, stopDrillTimer, stopMockTimer, table,
   tickDrillClock, tickMockClock, tileMeta, toggleMockFlag, weakestCallout, writeExamVersion,
+  ensureExamTimer, finishExam, finishMcqLoad, onExamClick, onExamKey,
+  renderExamHub, renderExamReport, renderExamSession, stopExamTimer, tickExamClock,
 });
