@@ -70,6 +70,39 @@ export function discardPersonalNoteDraft() {
   ui.noteTimer = 0;
 }
 
+/** Append a takeaway line to a topic's encrypted personal note and refresh UI/sidebar filters. */
+export function appendPersonalNote(id, line) {
+  const nodeId = cleanId(id);
+  const addition = String(line || "").trim();
+  if (!nodeId || !addition) return false;
+  if (ui.noteDraft?.id === nodeId) flushPersonalNote({ touch: false });
+  const existing = String(savedNote(nodeId)?.text || "").trim();
+  const next = existing ? `${existing}\n\n${addition}` : addition;
+  try {
+    const saved = upsertNote(store, nodeId, next);
+    const rec = saved[nodeId];
+    patchSearchNote(state.searchIndex, nodeId, rec?.text || "", rec?.updatedAt || Date.now());
+    refreshSearchIfActive();
+  } catch {
+    return false;
+  }
+  noteProgressTouched();
+  if (els.outlineTree) els.outlineTree.dataset.key = "";
+  if (els.outlineFilters) els.outlineFilters.dataset.key = "";
+  if (state.mode === "subject") app.renderOutline?.();
+  if (state.selected === nodeId) {
+    const area = $("my-notes-text");
+    if (area) area.value = next;
+    const section = $("panel-my-notes");
+    if (section) section.classList.remove("is-empty");
+    const status = $("my-notes-status");
+    if (status) status.textContent = "Saved";
+    const pip = $("note-pip");
+    if (pip) pip.hidden = false;
+  }
+  return true;
+}
+
 export function onPersonalNoteInput(e) {
   if (e.target?.id !== "my-notes-text") return;
   const id = state.selected;

@@ -36,7 +36,7 @@ import {
   onGistChange, openGistSyncDialog, paintGistSync, promptImportProgress,
 } from "./progress-io.js";
 import {
-  closeInbox, copyInboxExport, discardPersonalNoteDraft, downloadInboxExport, flushPersonalNote,
+  appendPersonalNote, closeInbox, copyInboxExport, discardPersonalNoteDraft, downloadInboxExport, flushPersonalNote,
   formatInboxWhen, inboxLinkHtml, inboxShortcut, inboxTitleMap, notePipHtml, onInboxClick,
   onInboxSubmit, onPersonalNoteInput, openInbox, paintInboxBadge, personalNoteHtml, renderInbox,
   savedNote, schedulePersonalNote,
@@ -108,7 +108,7 @@ els.forgetBtn.addEventListener("click", async () => {
 });
 
 Object.assign(app, {
-  SEARCH_FILTERS, activatePaletteItem, activeSourceLabel, addSubtopic, applyAbbrs,
+  SEARCH_FILTERS, activatePaletteItem, activeSourceLabel, addSubtopic, appendPersonalNote, applyAbbrs,
   applyImportedPrefs, applyRoute, applySyncedBundle, applyTheme, askImportMode, backlinksHtml,
   boot, branchColor, branchInfo, buildSubjects, buildTermLinker, cancelDeferredBuild,
   captureReturnState, clamp, clearSelection, clearSourceFilter, closeDiagramLightbox, closeInbox,

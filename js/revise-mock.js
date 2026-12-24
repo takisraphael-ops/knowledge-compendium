@@ -571,6 +571,14 @@ export function clearMockHistory() {
 }
 
 export function confirmLeaveMock() {
+  if (R.view === "exam" && R.exam?.mode === "timed" && !R.exam.finishedAt) {
+    const ok = window.confirm("Leave this timed exam? Unsubmitted answers in this session will be discarded.");
+    if (!ok) return false;
+    reviseApi.stopExamTimer?.();
+    R.exam = null;
+    R.view = "hub";
+    return true;
+  }
   if (R.view !== "mock" || !R.mock) return true;
   const ok = window.confirm("Leave this mock exam? Answers in this session will be discarded.");
   if (!ok) return false;

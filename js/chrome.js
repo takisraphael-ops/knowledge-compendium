@@ -22,6 +22,7 @@ import {
 } from "./outline-view.js";
 import { onOverviewClick } from "./overview-view.js";
 import {
+  appendPersonalNote,
   closeInbox,
   flushPersonalNote,
   inboxShortcut,
@@ -237,6 +238,7 @@ export function wireChrome() {
     promptImportProgress,
     gistSyncHtml: () => renderGistSyncSection(ensureGistSync().view()),
     onLensChange: (lensId) => syncActiveLens(lensId),
+    appendTopicNote: appendPersonalNote,
     onDueChange: () => refreshDueBadge({ redrawOverview: false }),
     onStudyDataChanged: () => {
       refreshDueBadge();

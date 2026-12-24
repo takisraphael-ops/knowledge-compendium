@@ -13,7 +13,7 @@ export async function runSiteShell() {
   const worker = await readFile(join(root, "sw.js"), "utf8");
   check(
     "service worker precaches gist sync, the puzzle and exploded-diagram modules, the page rail and self-hosted fonts and skips the github api",
-    worker.includes('const CACHE = "kc-app-v31"') &&
+    worker.includes('const CACHE = "kc-app-v32"') &&
     worker.includes("./js/puzzle.js") &&
     worker.includes("./js/exploded.js") &&
     worker.includes("./js/rail.js") &&
@@ -25,9 +25,9 @@ export async function runSiteShell() {
   );
 
   check(
-    "service worker saves every data file listed in index.json plus the PBQs and lenses, one put per file, without failing the install",
+    "service worker saves every data file listed in index.json plus the PBQs, lenses, and MCQs, one put per file, without failing the install",
     worker.includes("./js/offline.js") &&
-    worker.includes('const EXTRA_DATA = ["pbqs.enc.json", "lenses.enc.json"]') &&
+    worker.includes('const EXTRA_DATA = ["pbqs.enc.json", "lenses.enc.json", "mcqs.enc.json"]') &&
     worker.includes("index.branches") &&
     worker.includes("await cache.put(url, res)") &&
     worker.includes(".then(() => precacheData().catch(() => null))") &&
@@ -307,7 +307,7 @@ export async function runArchitectureChecks() {
     "topic-panel.js", "chrome.js", "unlock.js", "abbr-lists.js",
     "notes-markup.js", "revise-state.js", "revise-ui.js", "revise-session.js",
     "revise-mock.js", "revise-pbq.js", "revise-readiness.js",
-    "study-metrics.js", "palette-search.js",
+    "study-metrics.js", "palette-search.js", "mcq.js", "revise-exam.js",
   ];
   const lineCount = async (file) => {
     const text = await readFile(join(jsDir, file), "utf8");

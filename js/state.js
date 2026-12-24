@@ -142,6 +142,7 @@ export const state = {
   outlineFilter: "all",
   lensPack: null,
   pbqPack: null,
+  mcqPack: null,
   sy0801NodeIds: new Set(),
   activeLensId: "",
   activeLensNodeIds: new Set(),

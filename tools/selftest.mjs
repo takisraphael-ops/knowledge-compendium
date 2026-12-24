@@ -16,6 +16,7 @@ import { runRail } from "../tests/rail.mjs";
 import { runSiteShell, runSiteShellFinal, runArchitectureChecks } from "../tests/site-shell.mjs";
 import { runSealedStorage } from "../tests/sealed-storage.mjs";
 import { runUxPart2 } from "../tests/ux-part2.mjs";
+import { runMcq } from "../tests/mcq.mjs";
 
 await runNotes();
 await runModel();
@@ -25,6 +26,7 @@ await runPrivateCorpus();
 const progressKey = await runProgress();
 await runPbq(progressKey);
 await runLensesReadiness();
+await runMcq();
 await runSearch();
 await runSubjects();
 await runInbox();

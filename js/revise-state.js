@@ -47,6 +47,13 @@ export const R = {
   lensEpoch: 0,
   lensChoice: null,
   readyFocus: null,
+  mcqPack: null,
+  mcqLoading: false,
+  mcqEpoch: 0,
+  exam: null,
+  examTimer: 0,
+  examDomain: "all",
+  examReviewFilter: "missed-flagged",
 };
 
 /** Late-bound function bag wired by js/revise.js to keep module imports acyclic. */
