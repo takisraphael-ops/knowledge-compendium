@@ -337,4 +337,43 @@ export async function runLensesReadiness() {
   });
   check("objective drill can keep a mastered card after the weak ones", withMature.at(-1).id === "mature-ok" && withMature.length === 6);
 
+  const cysaDomains = [
+    { id: "1.0", title: "Security Operations", weight: 33, count: 5 },
+    { id: "2.0", title: "Vulnerability Management", weight: 30, count: 5 },
+    { id: "3.0", title: "Incident Response and Management", weight: 20, count: 3 },
+    { id: "4.0", title: "Reporting and Communication", weight: 17, count: 2 },
+  ];
+  const cysaLens = {
+    id: "cs0-003",
+    title: "CompTIA CySA+ CS0-003",
+    exam: "CS0-003",
+    domains: cysaDomains.map((d) => ({
+      id: d.id,
+      title: d.title,
+      weight: d.weight,
+      objectives: Array.from({ length: d.count }, (_, idx) => ({
+        id: `${d.id[0]}.${idx + 1}`,
+        title: `Obj ${d.id[0]}.${idx + 1}`,
+        nodeIds: ["z"],
+        pbqIds: [],
+      })),
+    })),
+  };
+  const cysaReport = scoreLens(cysaLens, {
+    cards: [{ id: "t:z:a", nodeId: "z" }],
+    records: { "t:z:a": matureCard },
+    mockHistory: [{ examVersion: "801", domains: [{ id: "sy0-d1", correct: 0, total: 10 }] }],
+    now: NOW,
+  });
+  const cysaWtSum = cysaReport.domains.reduce((sum, d) => sum + d.weight, 0);
+  check(
+    "cs0-003 lens scores 4 domains summing to 100% with 15 objectives and ignores Security+ mocks",
+    cysaReport.domains.length === 4 &&
+    cysaWtSum === 100 &&
+    cysaReport.objectiveCount === 15 &&
+    cysaReport.domains.every((d) => d.mockPct == null && d.readiness === 100) &&
+    cysaReport.overall.readiness === 100 &&
+    lensExamVersion(cysaLens) === ""
+  );
+
 }

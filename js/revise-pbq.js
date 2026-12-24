@@ -2,22 +2,46 @@ import { escapeHtml, frameDiagramFigure, sanitizeDiagramSvg } from "./notes.js";
 import { formatPbqScore, gradePbq, loadPbqPack, loadPbqProgress, recordPbqAttempt, scenarioMatches, shuffledOrder } from "./pbq.js";
 import { R, reviseApi, PBQ_TYPE_LABEL } from "./revise-state.js";
 
+export function activePbqExam() {
+  if (R.lensChoice === "cs0-003") return "CS0-003";
+  if (R.lensChoice === "sy0-701") return "SY0-701";
+  if (R.lensChoice === "sy0-801") return "SY0-801";
+  return R.scope.examVersion === "701" ? "SY0-701" : "SY0-801";
+}
+
+function pbqExamControl(activeExam) {
+  const options = [
+    { lens: "sy0-801", label: "SY0-801" },
+    { lens: "sy0-701", label: "SY0-701" },
+    { lens: "cs0-003", label: "CS0-003" },
+  ];
+  const buttons = options.map((opt) => {
+    const on = activeExam === opt.label;
+    return `<button type="button" class="ready-lens ${on ? "on" : ""}" data-act="pbq-exam" data-lens="${opt.lens}" aria-pressed="${on ? "true" : "false"}">${opt.label}</button>`;
+  }).join("");
+  return `<div class="rev-fieldset"><div class="ready-lenses" role="group" aria-label="PBQ exam filter">${buttons}</div></div>`;
+}
+
 export function renderPbqHub() {
   if (!R.pbqPack && !R.pbqLoading) {
     R.pbqLoading = true;
     void finishPbqLoad();
   }
-  const ver = R.scope.examVersion === "701" ? "SY0-701" : "SY0-801";
+  const ver = activePbqExam();
+  const examSwitch = pbqExamControl(ver);
+  const domainFilter = ver === "CS0-003" ? "" : reviseApi.domainFilterHtml();
   let body;
   if (!R.pbqPack) {
     body = `<section class="rev-card-block" aria-busy="true">
       <h2>Performance-based questions</h2>
+      ${examSwitch}
       <p class="pbq-empty" role="status">Loading scenarios…</p>
     </section>`;
   } else if (!R.pbqPack.scenarios.length) {
     body = `<section class="rev-card-block">
       <h2>Performance-based questions</h2>
-      ${reviseApi.domainFilterHtml()}
+      ${examSwitch}
+      ${domainFilter}
       <p class="pbq-empty" role="status">No PBQ scenarios are available yet.</p>
     </section>`;
   } else {
@@ -29,8 +53,9 @@ export function renderPbqHub() {
       : `<p class="pbq-empty" role="status">No PBQs match this exam and domain filter.</p>`;
     body = `<section class="rev-card-block">
       <h2>Performance-based questions</h2>
+      ${examSwitch}
       <p class="rev-fine">${list.length} scenario${list.length === 1 ? "" : "s"} for ${escapeHtml(ver)}. Scores stay on this device and travel with progress sync.</p>
-      ${reviseApi.domainFilterHtml()}
+      ${domainFilter}
       ${listHtml}
     </section>`;
   }
@@ -39,7 +64,7 @@ export function renderPbqHub() {
       <button type="button" class="rev-back" data-act="leave" aria-label="Back to the map">Back</button>
       <div class="rev-top-title">
         <h1>Revise</h1>
-        <p class="rev-kicker">Order, match, triage, and configuration scenarios for the active Security+ exam.</p>
+        <p class="rev-kicker">Order, match, triage, and configuration scenarios for the active exam.</p>
       </div>
     </div>
     <div class="rev-body">
@@ -71,10 +96,10 @@ export function pbqStatusText(rec) {
 }
 
 export function filteredPbqs() {
-  const ver = R.scope.examVersion === "701" ? "701" : "801";
+  const ver = activePbqExam();
   return (R.pbqPack?.scenarios || []).filter((scenario) => scenarioMatches(scenario, {
     examVersion: ver,
-    domainIds: R.scope.domainIds,
+    domainIds: ver === "CS0-003" ? [] : R.scope.domainIds,
   }));
 }
 
@@ -244,7 +269,7 @@ export function renderPbq() {
 }
 
 export function pbqKicker(scenario) {
-  const ver = R.scope.examVersion === "701" ? "SY0-701" : "SY0-801";
+  const ver = activePbqExam();
   const bits = [ver, PBQ_TYPE_LABEL[scenario.type] || scenario.type];
   if (scenario.domain) bits.splice(1, 0, `Domain ${scenario.domain}`);
   return bits.join(" · ");

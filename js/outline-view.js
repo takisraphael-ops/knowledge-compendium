@@ -6,10 +6,10 @@ import { ancestorIds, outlineOrder, prevNextInOrder, subtreeIds } from "./model.
 import { escapeHtml, highlightTitle } from "./notes.js";
 import { renderOverview } from "./overview-view.js";
 import { loadNotes } from "./progress.js";
-import { getReviseStore } from "./revise.js";
+import { currentExamVersion, getReviseStore } from "./revise.js";
 import { subjectOfNode } from "./route.js";
 import { app, els, PHONE_READER, SIDEBAR_KEY, state, store, ui } from "./state.js";
-import { filterOutlineIds, nodeMasteryMap } from "./study-metrics.js";
+import { filterOutlineIds, lensNodeSet, nodeMasteryMap } from "./study-metrics.js";
 import { cssEscape } from "./ui-kit.js";
 
 let drawerMediaWired = false;
@@ -32,10 +32,24 @@ export function notedIdSet() {
   return out;
 }
 
+function activeLensFilterInfo() {
+  if (state.lensPack) {
+    const info = lensNodeSet(state.lensPack, state.activeLensId, currentExamVersion());
+    if (info.lens && info.nodeIds.size) return info;
+  }
+  if (state.activeLensNodeIds?.size) {
+    const fallbackCode = state.activeLensId === "cs0-003" ? "CS0-003" : state.activeLensId === "sy0-701" ? "SY0-701" : "SY0-801";
+    return { lens: null, code: fallbackCode, nodeIds: state.activeLensNodeIds };
+  }
+  return { lens: null, code: "SY0-801", nodeIds: state.sy0801NodeIds || new Set() };
+}
+
 export function subjectHasSy0801(rootId) {
-  if (!state.index || !rootId || !state.sy0801NodeIds?.size) return false;
+  if (!state.index || !rootId) return false;
+  const { nodeIds } = activeLensFilterInfo();
+  if (!nodeIds?.size) return false;
   for (const id of subtreeIds(state.index, rootId)) {
-    if (state.sy0801NodeIds.has(id)) return true;
+    if (nodeIds.has(id)) return true;
   }
   return false;
 }
@@ -43,25 +57,26 @@ export function subjectHasSy0801(rootId) {
 export function effectiveOutlineFilter() {
   const root = layoutRoot();
   if (state.mode !== "subject" || !root || !state.index) {
-    return { keep: state.filter, matchedCount: null, active: "all", notedSet: new Set() };
+    return { keep: state.filter, matchedCount: null, active: "all", notedSet: new Set(), lensCode: "SY0-801" };
   }
-  const hasSy = subjectHasSy0801(root);
+  const activeLens = activeLensFilterInfo();
+  const hasLens = subjectHasSy0801(root);
   let active = state.outlineFilter || "all";
-  if (active === "sy0-801" && !hasSy) {
+  if ((active === "lens" || active === "sy0-801") && !hasLens) {
     active = "all";
     state.outlineFilter = "all";
   }
   const notedSet = notedIdSet();
   if (active === "all") {
-    return { keep: state.filter, matchedCount: null, active, notedSet };
+    return { keep: state.filter, matchedCount: null, active, notedSet, lensCode: activeLens.code };
   }
-  const rawMatch = active === "sy0-801" ? state.sy0801NodeIds : notedSet;
+  const rawMatch = (active === "lens" || active === "sy0-801") ? activeLens.nodeIds : notedSet;
   const scoped = new Set();
   for (const id of rawMatch) {
     if (!state.filter || state.filter.has(id)) scoped.add(id);
   }
   const { keep, matchedCount } = filterOutlineIds(state.index, root, scoped);
-  return { keep, matchedCount, active, notedSet };
+  return { keep, matchedCount, active, notedSet, lensCode: activeLens.code };
 }
 
 export function passes(id) {
@@ -221,19 +236,19 @@ export function outlineRow(id, depth, seen = new Set(), ctx = null) {
   return row + children;
 }
 
-export function renderOutlineFilters(root, active, notedSet) {
+export function renderOutlineFilters(root, active, notedSet, lensCode = "SY0-801") {
   const bar = els.outlineFilters;
   if (!bar || !root || !state.index) return;
-  const hasSy = subjectHasSy0801(root);
+  const hasLens = subjectHasSy0801(root);
   let notedInSubject = 0;
   for (const id of subtreeIds(state.index, root)) {
     if (id !== root && notedSet.has(id)) notedInSubject += 1;
   }
   const pills = [{ id: "all", label: "All" }];
-  if (hasSy) pills.push({ id: "sy0-801", label: "SY0-801" });
+  if (hasLens) pills.push({ id: "lens", label: lensCode });
   pills.push({ id: "noted", label: notedInSubject ? `Noted (${notedInSubject})` : "Noted" });
   const html = pills.map((p) => {
-    const on = active === p.id;
+    const on = active === p.id || (p.id === "lens" && active === "sy0-801");
     return `<button type="button" class="ol-filter-pill${on ? " on" : ""}" data-ol-filter="${p.id}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(p.label)}</button>`;
   }).join("");
   if (bar.dataset.key !== html) {
@@ -246,13 +261,13 @@ export function renderOutline() {
   const tree = els.outlineTree;
   const root = layoutRoot();
   if (!tree || !root || !state.index) return;
-  const { keep, matchedCount, active, notedSet } = effectiveOutlineFilter();
-  renderOutlineFilters(root, active, notedSet);
+  const { keep, matchedCount, active, notedSet, lensCode } = effectiveOutlineFilter();
+  renderOutlineFilters(root, active, notedSet, lensCode);
 
   if (active !== "all" && matchedCount === 0) {
     const msg = active === "noted"
       ? "No personal notes in this subject yet. Add a note at the bottom of any topic."
-      : "No SY0-801 mapped topics match the current source filter.";
+      : `No ${escapeHtml(lensCode)} mapped topics match the current source filter.`;
     const emptyHtml = `<div class="ol-empty" role="status"><p>${msg}</p><button type="button" class="ol-empty-reset" data-ol-filter="all">Show all topics</button></div>`;
     if (tree.dataset.key !== emptyHtml) {
       tree.innerHTML = emptyHtml;

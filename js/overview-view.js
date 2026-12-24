@@ -7,11 +7,11 @@ import { loadPbqProgress } from "./pbq.js";
 import { noteProgressTouched } from "./progress-io.js";
 import { BOOKMARKS_KEY, loadMockHistory, pushRecent, RECENT_KEY } from "./progress.js";
 import { scoreLens, tierLabel } from "./readiness.js";
-import { getReviseStore } from "./revise.js";
+import { currentExamVersion, getReviseStore } from "./revise.js";
 import { subjectOfNode } from "./route.js";
 import { refreshSearchIfActive } from "./search-ui.js";
 import { app, cardScopeCache, els, state, ui } from "./state.js";
-import { subjectMastery, sy0801NodeSet } from "./study-metrics.js";
+import { lensNodeSet, subjectMastery } from "./study-metrics.js";
 
 const CARD_MODES = ["keypoints", "practice", "terms"];
 
@@ -128,7 +128,7 @@ export function continueStripHtml(skipRecentId = "") {
 
 export function sy0801ReadinessSummary(records) {
   if (!state.lensPack || !state.index) return null;
-  const { lens, nodeIds } = sy0801NodeSet(state.lensPack);
+  const { lens, code, nodeIds } = lensNodeSet(state.lensPack, state.activeLensId, currentExamVersion());
   if (!lens || !nodeIds.size) return null;
   const cards = [];
   const seen = new Set();
@@ -156,6 +156,8 @@ export function sy0801ReadinessSummary(records) {
     pbqProgress,
   });
   return {
+    lensId: lens.id,
+    code,
     pct: report.overall.readiness == null ? 0 : Math.round(report.overall.readiness),
     started: report.overall.readiness != null,
     readyCount: report.readyCount,
@@ -184,14 +186,15 @@ export function studyStatusStripHtml(records) {
   </button>`;
 
   const ready = sy0801ReadinessSummary(records);
+  const readyCode = ready?.code || "SY0-801";
   const readyPct = ready ? `${ready.pct}%` : "—";
   const readyMeta = ready
     ? (ready.started
       ? `${ready.readyCount}/${ready.objectiveCount} ready · ${tierLabel(ready.tier)}`
       : `${ready.objectiveCount} objectives · Not started`)
     : "Loading lens…";
-  const readyTile = `<button type="button" class="hub-tile hub-ready tier-${ready?.tier || "unstarted"}" data-ov-act="readiness-801">
-    <span class="hub-kicker">SY0-801 Readiness</span>
+  const readyTile = `<button type="button" class="hub-tile hub-ready tier-${ready?.tier || "unstarted"}" data-ov-act="readiness-801" data-lens-id="${escapeHtml(ready?.lensId || "")}">
+    <span class="hub-kicker">${escapeHtml(readyCode)} Readiness</span>
     <span class="hub-value hub-num">${escapeHtml(readyPct)}</span>
     <span class="hub-meta">${escapeHtml(readyMeta)}</span>
   </button>`;
@@ -295,7 +298,7 @@ export function onOverviewClick(e) {
     if (kind === "revise") openRevise({ push: true });
     else if (kind === "due") openRevise({ push: true, dueOnly: true });
     else if (kind === "due-smart") openRevise({ push: true, dueOnly: (state.dueCount || 0) > 0 });
-    else if (kind === "readiness-801") openRevise({ push: true, tab: "readiness" });
+    else if (kind === "readiness-801") openRevise({ push: true, tab: "readiness", lensId: act.dataset.lensId || null });
     else openGlossary({ push: true });
     return;
   }

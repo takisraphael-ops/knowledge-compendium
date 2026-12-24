@@ -143,6 +143,8 @@ export const state = {
   lensPack: null,
   pbqPack: null,
   sy0801NodeIds: new Set(),
+  activeLensId: "",
+  activeLensNodeIds: new Set(),
   hitAncestors: new Set(),
   mode: "overview",
   slug: null,

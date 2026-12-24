@@ -1,7 +1,7 @@
 // Pure multi-source search aggregator for the Command Palette.
 // Layering rule: never imports state.js so self-tests can import directly.
 
-import { selectLens } from "./readiness.js";
+import { lensShortCode } from "./study-metrics.js";
 
 const DEFAULT_LIMITS = {
   topics: 8,
@@ -14,8 +14,11 @@ function norm(s) {
   return String(s || "").trim().toLowerCase();
 }
 
-function rankText(text, q) {
-  const t = norm(text);
+function dehyphen(s) {
+  return norm(s).replace(/[-–—]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function rankNorm(t, q) {
   if (!t || !q) return 0;
   if (t === q) return 4;
   if (t.startsWith(q)) return 3;
@@ -23,6 +26,16 @@ function rankText(text, q) {
   if (wordRe.test(t)) return 2;
   if (t.includes(q)) return 1;
   return 0;
+}
+
+function rankText(text, q) {
+  const t = norm(text);
+  const query = norm(q);
+  const raw = rankNorm(t, query);
+  const td = dehyphen(t);
+  const qd = dehyphen(query);
+  if (td === t && qd === query) return raw;
+  return Math.max(raw, rankNorm(td, qd));
 }
 
 function shortText(s, max = 100) {
@@ -42,7 +55,7 @@ function pbqTypeLabel(type) {
 }
 
 /**
- * Aggregate Command Palette results across Topics, PBQs, SY0-801 Objectives, and Glossary.
+ * Aggregate Command Palette results across Topics, PBQs, exam objectives (all lenses), and Glossary.
  * `topicHits` is already ranked/filtered by `searchTopics()`.
  */
 export function queryPalette({
@@ -50,6 +63,7 @@ export function queryPalette({
   topicHits = [],
   pbqs = [],
   lensPack = null,
+  activeLensId = null,
   glossaryEntries = [],
   limitPerGroup = DEFAULT_LIMITS,
   resolveTopic = null,
@@ -141,35 +155,47 @@ export function queryPalette({
   }
   pushGroup("pbqs", "PBQs", pbqItems);
 
-  // 3. SY0-801 Objectives
+  // 3. Exam Objectives (all lenses, boosting active lens)
   const objCap = Math.max(0, limits.objectives);
-  const sy0801 = selectLens(lensPack?.lenses || [], "801");
+  const lenses = Array.isArray(lensPack?.lenses) ? lensPack.lenses : [];
+  const preferredLens = String(activeLensId || "").trim();
   let objItems = [];
-  if (objCap > 0 && sy0801 && q.length >= 1) {
+  if (objCap > 0 && lenses.length && q.length >= 1) {
     const scored = [];
-    for (const domain of sy0801.domains || []) {
-      for (const obj of domain.objectives || []) {
-        const idScore = scoreField(obj.id) * 5;
-        const titleScore = scoreField(obj.title) * 4;
-        const domScore = scoreField(`${domain.id} ${domain.title}`) * 2;
-        const score = Math.max(idScore, titleScore, domScore);
-        if (score <= 0) continue;
-        scored.push({ obj, domain, score });
+    for (const lens of lenses) {
+      const code = lensShortCode(lens);
+      const isActive = Boolean(preferredLens ? lens.id === preferredLens : lens.id === "sy0-801");
+      const activeBoost = isActive ? 0.25 : 0;
+      const lensText = `${code} ${lens.title || ""}`;
+      for (const domain of lens.domains || []) {
+        const domText = `${domain.id} ${domain.title || ""}`;
+        for (const obj of domain.objectives || []) {
+          const combinedScore = scoreField(`${code} ${obj.id} ${obj.title || ""}`) * 3.5;
+          const idScore = scoreField(obj.id) * 5;
+          const titleScore = scoreField(obj.title) * 4;
+          const domScore = scoreField(domText) * 2;
+          const lensScore = scoreField(lensText) * 1.5;
+          const rawScore = Math.max(combinedScore, idScore, titleScore, domScore, lensScore);
+          if (rawScore <= 0) continue;
+          scored.push({ lens, code, obj, domain, score: rawScore + activeBoost });
+        }
       }
     }
     objItems = scored
-      .sort((a, b) => b.score - a.score || String(a.obj.id).localeCompare(String(b.obj.id), undefined, { numeric: true }))
+      .sort((a, b) => b.score - a.score || String(a.obj.id).localeCompare(String(b.obj.id), undefined, { numeric: true }) || String(a.code).localeCompare(String(b.code)))
       .slice(0, objCap)
-      .map(({ obj, domain }) => ({
+      .map(({ lens, code, obj, domain }) => ({
         kind: "objective",
         id: obj.id,
-        lensId: sy0801.id,
+        lensId: lens.id,
         title: `${obj.id} ${obj.title || obj.id}`,
         subtitle: `${domain.id} ${domain.title || ""}`.trim(),
-        badge: "SY0-801",
+        badge: code,
       }));
   }
-  pushGroup("objectives", "SY0-801 Objectives", objItems);
+  const objBadges = [...new Set(objItems.map((item) => item.badge))];
+  const objGroupLabel = objBadges.length === 1 ? `${objBadges[0]} Objectives` : "Exam Objectives";
+  pushGroup("objectives", objGroupLabel, objItems);
 
   // 4. Glossary terms
   const glossCap = Math.max(0, limits.glossary);

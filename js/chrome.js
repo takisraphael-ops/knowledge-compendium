@@ -1,7 +1,7 @@
 // Global keyboard shortcuts, modal dispatch, and top-level DOM event wiring.
 
 import { bindAbbrTooltips, setGlossaryOpener } from "./abbr.js";
-import { refreshDueBadge } from "./derived.js";
+import { refreshDueBadge, syncActiveLens } from "./derived.js";
 import { onDiagramClick, onDiagramLightboxClick, onDiagramLightboxKey } from "./diagram-lightbox.js";
 import { confirmDelete, moveTo, saveForm } from "./editor.js";
 import { confirmDiscard, confirmImport, discardEdits, exportEdits, openImport } from "./edits-overlay.js";
@@ -236,6 +236,7 @@ export function wireChrome() {
     exportStudyProgress,
     promptImportProgress,
     gistSyncHtml: () => renderGistSyncSection(ensureGistSync().view()),
+    onLensChange: (lensId) => syncActiveLens(lensId),
     onDueChange: () => refreshDueBadge({ redrawOverview: false }),
     onStudyDataChanged: () => {
       refreshDueBadge();

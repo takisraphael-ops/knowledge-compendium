@@ -3,6 +3,7 @@ import { loadStore, saveStore, review, buildQueue, setNewPerDay, markIntroduced,
 import { lensExamVersion } from "./readiness.js";
 import { subjectOfNode } from "./route.js";
 import { R, reviseApi, CARD_MODES, EXAM_VER_KEY } from "./revise-state.js";
+import { readActiveLensId, writeActiveLensId } from "./study-metrics.js";
 
 export function appState() {
   return R.hooks.getState();
@@ -40,6 +41,7 @@ export function restoreScope() {
     if (fallback) R.scope.branchIds = [fallback.rootId];
   }
   R.scope.examVersion = readExamVersion();
+  if (!R.lensChoice) R.lensChoice = readActiveLensId(reviseApi.safeStorage()) || null;
 }
 
 export function persistScope() {
@@ -158,11 +160,30 @@ export function onClick(e) {
     if (!lens) return;
     R.lensChoice = lens.id;
     R.readyFocus = null;
+    writeActiveLensId(reviseApi.safeStorage(), lens.id);
     const ver = lensExamVersion(lens);
     if (ver === "801" || ver === "701") {
       writeExamVersion(ver);
       persistScope();
     }
+    R.hooks.onLensChange?.(lens.id);
+    reviseApi.render();
+  } else if (act === "pbq-exam") {
+    const nextLens = btn.dataset.lens === "cs0-003"
+      ? "cs0-003"
+      : btn.dataset.lens === "sy0-701"
+        ? "sy0-701"
+        : "sy0-801";
+    R.lensChoice = nextLens;
+    R.readyFocus = null;
+    writeActiveLensId(reviseApi.safeStorage(), nextLens);
+    if (nextLens === "sy0-801" || nextLens === "sy0-701") {
+      writeExamVersion(nextLens === "sy0-701" ? "701" : "801");
+      persistScope();
+    } else {
+      R.scope.domainIds = [];
+    }
+    R.hooks.onLensChange?.(nextLens);
     reviseApi.render();
   } else if (act === "ready-obj") {
     R.readyFocus = R.readyFocus === btn.dataset.id ? null : btn.dataset.id;
@@ -223,10 +244,14 @@ export function onChange(e) {
     persistScope();
     reviseApi.render();
   } else if (t.dataset.act === "exam-ver") {
-    writeExamVersion(t.value === "701" ? "701" : "801");
-    R.lensChoice = null;
+    const ver = t.value === "701" ? "701" : "801";
+    writeExamVersion(ver);
+    const nextLens = ver === "701" ? "sy0-701" : "sy0-801";
+    R.lensChoice = nextLens;
+    writeActiveLensId(reviseApi.safeStorage(), nextLens);
     R.readyFocus = null;
     persistScope();
+    R.hooks.onLensChange?.(nextLens);
     R.hooks.onStudyDataChanged?.();
     reviseApi.render();
   } else if (t.dataset.act === "mode") {

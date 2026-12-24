@@ -5,6 +5,7 @@
 import { loadStore, isDue } from "./schedule.js";
 import { clearPbqCache } from "./pbq.js";
 import { clearLensesCache } from "./lenses.js";
+import { readActiveLensId, writeActiveLensId } from "./study-metrics.js";
 import { R, reviseApi } from "./revise-state.js";
 import { domainFilterHtml, examVersionControl, extraSectionNote, faceHtml, formatPct, readinessPhrase, render, renderHub, renderProgressBlocks, renderStudy, renderSummary, revTabs, row, scopeLabel, table } from "./revise-ui.js";
 import { appState, applyGrade, currentCatalog, cyberSelected, cyberSubject, doReset, everyCard, markCurrentIntroduced, onChange, onClick, onInput, onKey, persistScope, readExamVersion, restoreScope, reveal, sectionOptions, startDueSession, startSession, writeExamVersion } from "./revise-session.js";
@@ -169,18 +170,28 @@ export function openReviseForScope({ branchId, sectionId, dueOnly = false } = {}
 }
 
 /** Open Revise directly on the Readiness tab, optionally focusing a lens or objective. */
-export function openReviseReadiness({ examVersion = "801", lensId = null, objectiveId = null } = {}) {
+export function openReviseReadiness({ examVersion = null, lensId = null, objectiveId = null } = {}) {
   if (!R.hooks) return;
   R.store = loadStore();
   reviseApi.restoreScope();
   reviseApi.stopMockTimer();
   reviseApi.stopDrillTimer();
   R.mock = null;
-  R.scope.examVersion = examVersion === "701" ? "701" : "801";
+  if (examVersion === "701" || examVersion === "801") {
+    R.scope.examVersion = examVersion;
+  } else if (!lensId && !R.lensChoice) {
+    R.scope.examVersion = R.scope.examVersion === "701" ? "701" : "801";
+  }
   const st = R.hooks.getState?.();
   if (!R.lensPack && st?.lensPack) R.lensPack = st.lensPack;
   if (!R.pbqPack && st?.pbqPack) R.pbqPack = st.pbqPack;
-  R.lensChoice = lensId || null;
+  if (lensId) {
+    R.lensChoice = lensId;
+    writeActiveLensId(reviseApi.safeStorage(), lensId);
+    R.hooks.onLensChange?.(lensId);
+  } else {
+    R.lensChoice = R.lensChoice || readActiveLensId(safeStorage()) || null;
+  }
   R.readyFocus = objectiveId || null;
   R.hubTab = "readiness";
   R.view = "hub";

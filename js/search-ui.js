@@ -129,6 +129,7 @@ export function runSearch(options = {}) {
     topicHits: results,
     pbqs: state.pbqPack?.scenarios || [],
     lensPack: state.lensPack,
+    activeLensId: state.activeLensId,
     glossaryEntries: listGlossaryEntries(),
     limitPerGroup: { topics: topicCap, pbqs: 5, objectives: 5, glossary: 6 },
     expandAbbr: searchAbbrExpansions,
@@ -223,7 +224,7 @@ export function renderSearchDropdown(paletteArg, topicHitsArg) {
 
   const empty = groupsHtml
     ? ""
-    : `<p class="sr-empty">${q.length >= 1 ? "No matches across topics, PBQs, objectives, or glossary." : state.searchFilter === "all" ? "Type to search topics, PBQs, SY0-801 objectives, or glossary terms." : "Nothing in this filter."}</p>`;
+    : `<p class="sr-empty">${q.length >= 1 ? "No matches across topics, PBQs, objectives, or glossary." : state.searchFilter === "all" ? "Type to search topics, PBQs, exam objectives, or glossary terms." : "Nothing in this filter."}</p>`;
 
   const more = topicHits.length > 5 && q.length >= 2
     ? `<div class="sr-more">${topicHits.length - 5} more matching topics — refine your query to narrow down</div>`
