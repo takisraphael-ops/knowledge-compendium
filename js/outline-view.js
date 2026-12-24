@@ -189,6 +189,7 @@ export function syncSurface() {
   if (subject) renderOutline();
   else if (els.outlineTree) els.outlineTree.dataset.key = "";
   flushOutlineScroll();
+  app.syncReadingProgress?.();
 }
 
 export function draw() {
@@ -229,9 +230,10 @@ export function outlineRow(id, depth, seen = new Set(), ctx = null) {
   const noteInd = ctx?.notedSet?.has(id)
     ? `<span class="ol-note-ind" title="Personal note saved" aria-label="Has personal note"></span>`
     : "";
-  const row = `<div class="ol-row${selected}" role="treeitem" data-ol-id="${escapeHtml(id)}" aria-selected="${isSelected ? "true" : "false"}" aria-expanded="${kids.length ? String(open) : "false"}" style="--depth:${depth};--c:${color}"><span class="ol-accent" aria-hidden="true"></span>${chevron}<button type="button" class="ol-label" data-ol-select="${escapeHtml(id)}"${current}>${statusDotHtml(status)}<span class="ol-title">${highlightTitle(node.title, state.query)}</span>${noteInd}${badge}</button></div>`;
+  const activeBranch = ctx?.activeAncestors?.has(id) ? " is-branch-active" : "";
+  const row = `<div class="ol-row${selected}" role="treeitem" data-ol-id="${escapeHtml(id)}" aria-selected="${isSelected ? "true" : "false"}" aria-expanded="${kids.length ? String(open) : "false"}" style="--depth:${depth};--c:${color}"><span class="ol-accent" aria-hidden="true"></span>${chevron}<button type="button" class="ol-label" data-ol-select="${escapeHtml(id)}"${current}>${statusDotHtml(status)}<span class="ol-title" title="${escapeHtml(node.title)}">${highlightTitle(node.title, state.query)}</span>${noteInd}${badge}</button></div>`;
   const children = open && kids.length
-    ? `<div class="ol-children" role="group">${kids.map((kid) => outlineRow(kid, depth + 1, seen, ctx)).join("")}</div>`
+    ? `<div class="ol-children${activeBranch}" role="group" style="--guide-depth:${depth}">${kids.map((kid) => outlineRow(kid, depth + 1, seen, ctx)).join("")}</div>`
     : "";
   return row + children;
 }
@@ -279,11 +281,13 @@ export function renderOutline() {
   let records = {};
   try { records = getReviseStore()?.cards || {}; } catch { records = {}; }
   const masteryMap = nodeMasteryMap(state.index, root, records);
+  const activeAncestors = state.selected ? new Set(ancestorIds(state.index, state.selected)) : new Set();
   const ctx = {
     keep,
     forceExpand: active !== "all",
     masteryMap,
     notedSet,
+    activeAncestors,
   };
 
   const activeEl = document.activeElement;

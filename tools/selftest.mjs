@@ -18,6 +18,7 @@ import { runSealedStorage } from "../tests/sealed-storage.mjs";
 import { runUxPart2 } from "../tests/ux-part2.mjs";
 import { runMcq } from "../tests/mcq.mjs";
 import { runReaderRedesign } from "../tests/reader-redesign.mjs";
+import { runReaderPolish } from "../tests/reader-polish.mjs";
 
 await runNotes();
 await runModel();
@@ -40,6 +41,7 @@ await runHighlight();
 await runSealedStorage();
 await runUxPart2();
 await runReaderRedesign();
+await runReaderPolish();
 await runSiteShellFinal();
 await runArchitectureChecks();
 

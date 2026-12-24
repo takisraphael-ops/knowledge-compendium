@@ -274,19 +274,37 @@ body.glossary-open #outline-toggle { display: none !important; }
   pointer-events: none;
   user-select: none;
 }
-.search-kbd kbd {
+kbd {
   font-family: var(--mono);
+  font-variant-numeric: slashed-zero tabular-nums;
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.2;
   padding: 2px 5px;
   border-radius: 5px;
   border: 1px solid var(--line-strong);
-  background: var(--panel);
+  border-bottom-width: 2px;
+  background: linear-gradient(180deg, var(--panel-elevated), var(--surface));
+  color: var(--ink-soft);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+}
+.search-kbd kbd {
   color: var(--muted);
+}
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 .icon-btn {
   width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; padding: 0;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 .icon-btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 
@@ -306,6 +324,7 @@ body.glossary-open #outline-toggle { display: none !important; }
   font-weight: 600;
   white-space: nowrap;
   box-shadow: none;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 }
 .top-action:hover {
   border-color: var(--teal);
@@ -316,7 +335,41 @@ body.glossary-open #outline-toggle { display: none !important; }
   border-color: var(--teal);
   color: var(--teal);
 }
+.text-size-toggle {
+  min-width: 44px;
+  padding: 0 10px;
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.text-size-toggle[data-size="compact"],
+.text-size-toggle[data-size="large"] {
+  border-color: color-mix(in srgb, var(--teal) 55%, var(--line));
+  color: var(--teal);
+}
 .theme-toggle { min-width: 58px; }
+.reading-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+  background: transparent;
+  overflow: hidden;
+  z-index: 26;
+}
+.reading-progress[hidden] { display: none !important; }
+.reading-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--teal);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  will-change: transform;
+}
 
 .util-cluster { position: relative; flex: none; }
 .util-toggle {
@@ -330,6 +383,7 @@ body.glossary-open #outline-toggle { display: none !important; }
   background: var(--surface);
   color: var(--ink-soft);
   position: relative;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 }
 .util-toggle:hover { color: var(--ink); border-color: var(--teal); }
 .util-cluster:has(.gist-status:not([hidden])) .util-toggle::after {
@@ -470,7 +524,13 @@ body.glossary-open #outline-toggle { display: none !important; }
   .search-kbd { display: none; }
   .subject-switch-wrap { display: none; }
   .top-action { height: 34px; padding: 0 10px; font-size: 12.5px; }
+  .text-size-toggle { padding: 0 8px; }
   .theme-toggle { min-width: 0; }
+}
+body.overview-mode #reading-progress,
+body.revise-open #reading-progress,
+body.glossary-open #reading-progress {
+  display: none !important;
 }
 .menu {
   position: absolute;
@@ -482,13 +542,17 @@ body.glossary-open #outline-toggle { display: none !important; }
   background: var(--panel-elevated);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
+  box-shadow: var(--specular-top), var(--shadow);
   padding: 12px;
   z-index: 40;
 }
 .count, #match-label, .inbox-count, .due-count,
-.ready-clock, .ready-score-num, .ready-tile-pct, .ol-badge,
-#edits-btn, .rev-stats dd {
+.ready-clock, .ready-score-num, .ready-tile-pct, .ready-tile-id,
+.ready-tile-meta, .ready-count, .ready-domain-meta,
+.ov-count-line, .ov-count, .ov-progress-pct, .hub-num,
+.exam-clock, .exam-chip-id, .exam-hist-score, .exam-scaled-num,
+.exam-bar-val, .exam-trap-stat, .exam-nav-btn, .exam-preset span,
+.ol-badge, #edits-btn, .rev-stats dd {
   font-variant-numeric: tabular-nums;
 }
 .menu button { display: block; width: 100%; margin: 6px 0; text-align: left; }

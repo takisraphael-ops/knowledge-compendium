@@ -1,64 +1,34 @@
 // Topic reading panel, page rail, Recall Mode, Prev/Next pager, and scrollable table labels.
 
 import { wrapPanelAbbrs } from "./abbr.js";
-import {
-  collectTermsForNode,
-  keyPointsCardId,
-  keyPointsOf,
-  parsePracticePairs,
-  practiceCardId,
-  termCardId,
-} from "./cards.js";
+import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
 import { branchColor, branchInfo } from "./derived.js";
 import { addSubtopic, deleteSelected, openMove, saveForm } from "./editor.js";
 import { initExploded } from "./exploded.js";
 import { openGlossary, openRevise } from "./glossary-view.js";
 import { docLabel, idsPassingDocFilter, safeUrl } from "./model.js";
 import {
-  displayNotes,
-  escapeHtml,
-  hasOriginalToggle,
-  initDiagramZoom,
-  renderFullNotes,
-  renderKeyPoints,
-  renderKeyTerms,
-  renderLead,
-  renderStudyParts,
-  renderYourNotes,
-  SHOW_ORIGINAL,
-  SHOW_TIDIED,
-  SOURCE_NOTES_LABEL,
-  splitExpanded,
+  displayNotes, escapeHtml, hasOriginalToggle, initDiagramZoom, renderFullNotes, renderKeyPoints,
+  renderKeyTerms, renderLead, renderStudyParts, renderYourNotes, SHOW_ORIGINAL, SHOW_TIDIED,
+  SOURCE_NOTES_LABEL, splitExpanded,
 } from "./notes.js";
 import { draw, prevNextTopics } from "./outline-view.js";
 import { isBookmarked, noteOpenedTopic, toggleBookmark, topicHasRevisionCards } from "./overview-view.js";
 import { flushPersonalNote, notePipHtml, personalNoteHtml } from "./personal-notes.js";
 import { initPuzzles } from "./puzzle.js";
+import { applyRailToggle, RAIL_COLLAPSED_CLASS, readRailCollapsed, relatedPages, renderPageRail, writeRailCollapsed } from "./rail.js";
 import {
-  applyRailToggle,
-  RAIL_COLLAPSED_CLASS,
-  readRailCollapsed,
-  relatedPages,
-  renderPageRail,
-  writeRailCollapsed,
-} from "./rail.js";
-import {
-  buildJumpItems,
-  buildSourceNotesHtml,
-  buildStudyFlowHtml,
-  extractSeeAlsoIds,
-  readRecallMode,
-  recallPanelState,
-  shouldShowSummary,
-  writeRecallMode,
+  buildJumpItems, buildSourceNotesHtml, buildStudyFlowHtml, extractSeeAlsoIds,
+  readRecallMode, recallPanelState, shouldShowSummary, writeRecallMode,
 } from "./reader-content.js";
+import { enhanceCodeBlocks, subjectPillHtml, syncTableScrollShadows } from "./reader-polish.js";
 import { tierFor, tierLabel } from "./readiness.js";
 import { getReviseStore } from "./revise.js";
 import { subjectOfNode } from "./route.js";
 import { openNode, select, subjectBySlug } from "./router.js";
 import { statsForCards } from "./schedule.js";
 import { runSearch, searchIsActive } from "./search-ui.js";
-import { $, els, state, ui } from "./state.js";
+import { $, app, els, state, ui } from "./state.js";
 
 const TOC_SKIP_SELECTOR = "[data-toc-skip], .backlinks-label, .subhead, .see-also-label, .section-eyebrow";
 
@@ -71,9 +41,12 @@ export function applyAbbrs() {
   const node = state.index?.byId.get(state.selected);
   const subject = node ? subjectOfNode(state.index, state.subjects, node.id) : subjectBySlug(state.slug);
   const branch = subject?.branchId || subject?.slug || state.nodeBranch?.get(state.selected) || "";
-  if (els.panel) initDiagramZoom(els.panel);
-  if (els.panel) initPuzzles(els.panel);
-  if (els.panel) initExploded(els.panel);
+  if (els.panel) {
+    enhanceCodeBlocks(els.panel);
+    initDiagramZoom(els.panel);
+    initPuzzles(els.panel);
+    initExploded(els.panel);
+  }
   wrapPanelAbbrs(els.panel?.querySelector(".panel-body"), branch);
 }
 
@@ -540,9 +513,12 @@ export function renderPanel() {
     seeAlsoBlockHtml,
   });
 
+  const subject = subjectOfNode(state.index, state.subjects, id);
+  const accent = branchColor(id);
   els.panel.innerHTML = `
-    <div class="panel-top" style="--c:${branchColor(id)}">
+    <div class="panel-top" style="--c:${accent}">
       <div class="panel-bar">
+        ${subjectPillHtml(subject?.title, accent)}
         ${topicReadinessHtml(node)}
         ${panelStudyActions(id)}
       </div>
@@ -567,6 +543,7 @@ export function renderPanel() {
   requestAnimationFrame(() => {
     syncPanelStickyHeight();
     updateRailCurrent();
+    app.syncReadingProgress?.();
   });
 }
 
@@ -605,6 +582,7 @@ export function onPanelClick(e) {
     requestAnimationFrame(() => {
       syncPanelStickyHeight();
       updateRailCurrent();
+      app.syncReadingProgress?.();
     });
   } else if (act === "revise-branch") {
     const id = state.selected;
@@ -689,6 +667,7 @@ export function markScrollableTables() {
     } else if (wrap.hasAttribute("tabindex")) {
       wrap.removeAttribute("tabindex");
     }
+    syncTableScrollShadows(wrap);
   }
 }
 

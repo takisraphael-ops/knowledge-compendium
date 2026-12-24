@@ -150,6 +150,7 @@
   font-weight: 550;
   line-height: 1.35;
   cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 .page-rail .rail-toc-link.rail-toc-sub {
   padding-left: 20px;
@@ -200,6 +201,7 @@
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
+  transition: border-color 140ms ease, color 140ms ease;
 }
 button.rail-term {
   font: inherit;
@@ -230,6 +232,7 @@ button.rail-term {
   border-radius: var(--radius-md);
   background: var(--panel);
   color: var(--ink);
+  box-shadow: var(--specular-top);
   padding: 0;
 }
 .source-notes > summary,
@@ -353,6 +356,7 @@ mark.own-passage, .own-passage-block {
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
 }
 .see-also-list a:hover,
 .see-also-link:hover {
@@ -365,12 +369,13 @@ mark.own-passage, .own-passage-block {
 }
 .notes pre, .notes code {
   max-width: 100%;
+  font-variant-numeric: slashed-zero tabular-nums;
 }
 .notes pre {
   overflow-x: auto;
   padding: 14px 16px;
   font-family: var(--mono);
-  font-size: 0.875rem;
+  font-size: var(--reader-code);
   line-height: 1.55;
   background: var(--code-bg);
   color: var(--ink);

@@ -13,9 +13,9 @@
     color: #111;
   }
   html, body { height: auto !important; overflow: visible !important; }
-  header, #gate, #overview-grid, #outline-view, #outline-backdrop, .topic-pager,
+  header, #reading-progress, #gate, #overview-grid, #outline-view, #outline-backdrop, .topic-pager,
   #edits-menu, #modal, #diagram-lightbox, #toast, #inbox, .panel-actions, .panel-close,
-  button.edit-btn, .rev-controls { display: none !important; }
+  button.edit-btn, .rev-controls, .kc-term-copy, .kc-term-status { display: none !important; }
   #app, #stage { display: block !important; height: auto !important; overflow: visible !important; position: static !important; }
   #panel {
     position: static !important;

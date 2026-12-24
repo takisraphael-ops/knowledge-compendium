@@ -6,6 +6,11 @@
   overflow: auto;
   background: var(--paper);
 }
+:root[data-theme="dark"] #overview-grid {
+  background:
+    radial-gradient(880px 320px at 50% -4%, rgba(56, 189, 248, 0.08), transparent 62%),
+    var(--paper);
+}
 .ov-wrap {
   width: min(1080px, 100%);
   margin: 0 auto;
@@ -28,6 +33,7 @@
   letter-spacing: -0.03em;
   line-height: 1.15;
   margin: 0 0 6px;
+  text-wrap: balance;
 }
 .ov-count-line {
   margin: 0;
@@ -42,23 +48,32 @@
   gap: 14px;
 }
 .ov-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--c, var(--teal));
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  padding: 15px 15px 13px;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  box-shadow: var(--specular-top), var(--shadow-sm);
+  padding: 17px 15px 13px;
+  overflow: hidden;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+.ov-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--c, var(--teal));
 }
 .ov-card:hover {
   border-color: color-mix(in srgb, var(--c, var(--teal)) 55%, var(--line-strong));
-  border-left-color: var(--c, var(--teal));
   background: var(--panel-elevated);
-  box-shadow: var(--shadow);
+  box-shadow: var(--specular-top), var(--shadow);
 }
 .ov-main {
   display: flex;
@@ -153,6 +168,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  box-shadow: var(--specular-top), var(--shadow-sm);
 }
 .ov-continue-label {
   font-size: 11px;
@@ -241,6 +257,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  box-shadow: var(--specular-top), var(--shadow-sm);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -249,7 +266,7 @@
 .hub-tile:hover {
   background: var(--panel-elevated);
   border-color: var(--teal);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--specular-top), var(--shadow);
 }
 .hub-tile:focus-visible {
   outline: 2px solid var(--teal);

@@ -20,8 +20,15 @@ body.sidebar-collapsed #outline-view {
 .outline-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(5, 8, 14, 0.65);
+  background: rgba(5, 8, 14, 0.72);
   z-index: 44;
+}
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  .outline-backdrop {
+    background: rgba(5, 8, 14, 0.56);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
 }
 .outline-backdrop[hidden] { display: none !important; }
 
@@ -44,6 +51,7 @@ body.sidebar-collapsed #outline-view {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 }
 .outline-toolbar button:hover {
   border-color: var(--line-strong);
@@ -68,25 +76,44 @@ body.sidebar-collapsed #outline-view {
   overflow-x: hidden;
   padding: 8px 8px 48px;
 }
+.ol-children {
+  position: relative;
+}
+.ol-children::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 4px;
+  left: calc(18px + var(--guide-depth, 0) * 14px);
+  width: 1px;
+  background: var(--ol-guide);
+  pointer-events: none;
+  transition: background-color 150ms ease;
+}
+.ol-children:hover::before,
+.ol-children.is-branch-active::before {
+  background: var(--ol-guide-active);
+}
 .ol-row {
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
-  margin: 1px 0;
+  margin: 2px 0;
   padding-left: calc(4px + var(--depth, 0) * 14px);
   padding-right: 6px;
   border-left: 3px solid transparent;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   scroll-margin-top: 12px;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 .ol-row:hover {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .ol-accent { display: none; }
 .ol-row.selected {
-  border-left-color: var(--teal);
-  background: color-mix(in srgb, var(--teal) 13%, transparent);
+  border-left-color: var(--c, var(--teal));
+  background: color-mix(in srgb, var(--c, var(--teal)) 13%, transparent);
 }
 .ol-chevron, .ol-chevron-spacer {
   width: 24px;
@@ -101,6 +128,7 @@ body.sidebar-collapsed #outline-view {
   padding: 0;
   background: transparent;
   color: var(--muted);
+  transition: background-color 140ms ease, color 140ms ease;
 }
 .ol-chevron:hover {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -113,7 +141,7 @@ body.sidebar-collapsed #outline-view {
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
   border-left: 5px solid currentColor;
-  transition: transform 120ms ease;
+  transition: transform 140ms ease;
 }
 .ol-chevron[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .ol-label {
@@ -122,7 +150,7 @@ body.sidebar-collapsed #outline-view {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 4px 6px 2px;
+  padding: 7px 4px 7px 2px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -130,7 +158,8 @@ body.sidebar-collapsed #outline-view {
   text-align: left;
   font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.32;
+  transition: color 140ms ease;
 }
 .ol-label:hover { color: var(--ink); }
 .ol-label .dot {

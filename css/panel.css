@@ -25,16 +25,6 @@
   border-bottom: 1px solid var(--line);
   margin: 0;
 }
-.panel-top::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--c, var(--teal));
-  opacity: 0.7;
-}
 .panel-body {
   padding: 20px clamp(16px, 4vw, 40px) 64px;
   max-width: 1220px;
@@ -47,6 +37,29 @@
   align-items: center;
   max-width: 1140px;
   margin: 0 auto;
+}
+.subject-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c, var(--teal)) 42%, var(--line));
+  background: color-mix(in srgb, var(--c, var(--teal)) 12%, var(--panel));
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.subject-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c, var(--teal));
+  flex: none;
 }
 .crumbs {
   display: flex;
@@ -108,11 +121,12 @@
   font-weight: 650;
   white-space: nowrap;
   min-height: 32px;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 }
 .panel-revise:hover { border-color: var(--teal); color: var(--teal); }
 .panel-star { color: var(--muted); font-size: 18px; }
 .panel-star.on { color: var(--amber); }
-.crumbs button { background: none; border: 0; padding: 0; color: var(--muted); font-weight: 550; text-align: left; }
+.crumbs button { background: none; border: 0; padding: 0; color: var(--muted); font-weight: 550; text-align: left; transition: color 140ms ease; }
 .crumbs button:hover { color: var(--teal); }
 .sep { opacity: 0.55; }
 #panel h1 {
@@ -123,6 +137,7 @@
   margin: 6px auto 8px;
   max-width: 1140px;
   font-weight: 580;
+  text-wrap: balance;
 }
 .panel-top .jump-bar {
   max-width: 1140px;
@@ -130,11 +145,12 @@
 }
 .summary {
   font-family: var(--serif);
-  font-size: 1.16rem;
+  font-size: var(--reader-summary);
   line-height: 1.62;
   margin: 0 0 1.35rem;
   max-width: min(var(--measure), 100%);
   color: var(--ink-soft);
+  text-wrap: pretty;
 }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 1.25rem; }
 .chip {

@@ -43,6 +43,7 @@ import {
   openGistSyncDialog,
   promptImportProgress,
 } from "./progress-io.js";
+import { applyTextSize, nextTextSize, wireReadingProgress, writeTextSize } from "./reader-polish.js";
 import { initRevise, isReviseVisible, prepareToLeaveRevise } from "./revise.js";
 import { isUnder } from "./route.js";
 import { applyRoute, onAppLinkClick, openNode, writeRoute } from "./router.js";
@@ -289,6 +290,19 @@ export function wireChrome() {
   els.glossary?.addEventListener("click", onGlossaryClick);
   initRailCollapsed();
   initRecallMode();
+  els.textSizeBtn?.addEventListener("click", () => {
+    const next = nextTextSize(document.documentElement.dataset.textSize);
+    writeTextSize(localStorage, next);
+    applyTextSize(next, document, els.textSizeBtn);
+    syncPanelStickyHeight();
+    app.syncReadingProgress?.();
+  });
+  const readingBar = wireReadingProgress({
+    panelEl: els.panel,
+    barEl: els.readingProgress,
+    isVisible: () => state.mode === "subject" && Boolean(state.selected) && !state.editing && !els.panel?.hidden,
+  });
+  app.syncReadingProgress = () => readingBar.update();
   els.panel.addEventListener("scroll", updateRailCurrent, { passive: true });
   els.panel.addEventListener("click", onPanelClick);
   document.addEventListener("click", onDiagramClick);
@@ -310,6 +324,7 @@ export function wireChrome() {
   });
   window.addEventListener("resize", () => {
     syncPanelStickyHeight();
+    readingBar.update();
   });
   els.breadcrumb?.addEventListener("click", onBreadcrumbClick);
   els.subjectSwitch?.addEventListener("change", onSubjectSwitch);
