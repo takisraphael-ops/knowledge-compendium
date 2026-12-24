@@ -54,7 +54,8 @@ export async function runRail() {
     check(
       "rail renders on-this-page, key terms and tree-only related links, and escapes text",
       html.includes('aria-label="On this page"') &&
-      html.includes("Practice puzzle(s)") &&
+      html.includes("Practice") &&
+      !html.includes("Practice puzzle(s)") &&
       html.includes('data-target="panel-explanation"') &&
       html.includes("MFA") &&
       html.includes("Multi-factor &lt;auth&gt;") &&

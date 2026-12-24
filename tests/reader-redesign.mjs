@@ -73,6 +73,18 @@ export async function runReaderRedesign() {
     deduped.items.length === 1 &&
     deduped.items[0].startsWith("Order matters:")
   );
+  const asymmetric = dedupeKeyPoints(
+    [
+      "Always enforce MFA with phishing-resistant passkeys and conditional access policies for privileged accounts.",
+      "Use strong passwords across every single internal system",
+    ],
+    "- Enforce MFA with phishing-resistant passkeys.\n- Use strong passwords across every single internal system."
+  );
+  check(
+    "dedupeKeyPoints keeps longer Key Point with extra detail instead of dropping on short Exam Tip substring",
+    asymmetric.items.length === 1 &&
+    asymmetric.items[0].includes("conditional access policies")
+  );
   const fullyEchoedHtml = renderKeyPoints({
     id: "echo-only",
     keyPoints: ["Entries are checked from the top down. The first match is applied."],

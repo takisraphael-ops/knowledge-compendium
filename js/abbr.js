@@ -932,6 +932,13 @@ function showTip(anchor, { pin = false } = {}) {
 
 function hideTip() {
   clearTimeout(hideTimer);
+  hideTimer = 0;
+  if (typeof document === "undefined") {
+    tipOwner = null;
+    tipPinned = false;
+    lastTouchOpen = null;
+    return;
+  }
   const tip = tipEl();
   tip.hidden = true;
   tip.innerHTML = "";
@@ -939,6 +946,17 @@ function hideTip() {
   tipOwner = null;
   tipPinned = false;
   lastTouchOpen = null;
+}
+
+/** Wipe in-memory acronym expansions and close any open tooltip (called on lock). */
+export function clearAbbrIndex() {
+  index = {
+    byAcr: new Map(),
+    re: null,
+    surfaceToKey: new Map(),
+    extraSurfaces: new Map(),
+  };
+  hideTip();
 }
 
 function hideTipSoon() {

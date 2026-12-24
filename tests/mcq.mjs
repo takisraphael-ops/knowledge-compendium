@@ -15,12 +15,14 @@ import {
   gradeExamSession,
   loadExamStore,
   loadMcqPack,
+  mergeExamStore,
   missedQuestionIds,
   normalizeExamTag,
   normalizeMcqPack,
   originalOptionIndex,
   recordExamAttempt,
   recordQuestionOutcome,
+  sanitizeExamStore,
   saveExamStore,
   shuffleQuestionOptions,
   weightedSample,
@@ -192,6 +194,39 @@ export async function runMcq() {
   check("answering a missed question correctly graduates it from missedOnly", missedQuestionIds(back.stats).length === 0);
   clearExamStore(stor);
   check("clearExamStore removes stored history", loadExamStore(stor).history.length === 0);
+
+  const sanitizedBad = sanitizeExamStore({
+    stats: {
+      __proto__: { attempts: 9, correct: 9, lastCorrect: true, updatedAt: 9 },
+      constructor: { attempts: 9, correct: 9, lastCorrect: true, updatedAt: 9 },
+      toString: { attempts: 9, correct: 9, lastCorrect: true, updatedAt: 9 },
+      "q-ok": { attempts: 2, correct: 1, lastCorrect: true, updatedAt: 50 },
+    },
+    history: [],
+  });
+  const manyHist = (prefix, count, baseMs) => Array.from({ length: count }, (_, i) => ({
+    id: `${prefix}-${i}`,
+    date: new Date(baseMs + i * 60000).toISOString(),
+    label: "Sprint",
+    total: 15,
+    correct: 12,
+    rawPct: 80,
+    scaled: 740,
+    passed: false,
+    topTrap: "",
+  }));
+  const mergedExam = mergeExamStore(
+    { stats: { "q-001": { attempts: 3, correct: 1, lastCorrect: false, updatedAt: 10 }, "q-002": { attempts: 1, correct: 0, lastCorrect: false, updatedAt: 10 } }, history: manyHist("a", 25, Date.UTC(2026, 0, 1)) },
+    { stats: { "q-001": { attempts: 2, correct: 2, lastCorrect: true, updatedAt: 99 }, "q-002": { attempts: 1, correct: 1, lastCorrect: true, updatedAt: 20 } }, history: manyHist("b", 25, Date.UTC(2026, 1, 1)) }
+  );
+  check(
+    "sanitizeExamStore drops prototype keys and mergeExamStore keeps higher attempts, tie-breaks newer, and caps history at 40",
+    Object.keys(sanitizedBad.stats).join(",") === "q-ok" &&
+    mergedExam.stats["q-001"].attempts === 3 &&
+    mergedExam.stats["q-002"].lastCorrect === true &&
+    mergedExam.history.length === 40 &&
+    mergedExam.history[0].id === "b-24"
+  );
 
   // 9. Real corpus validation (when KC_PASSPHRASE or KC_PASSPHRASE1 is set)
   const pass = process.env.KC_PASSPHRASE1 || process.env.KC_PASSPHRASE || "";

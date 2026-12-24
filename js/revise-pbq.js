@@ -1,4 +1,4 @@
-import { escapeHtml, frameDiagramFigure, sanitizeDiagramSvg } from "./notes.js";
+import { escapeHtml, frameDiagramFigure, inline, sanitizeDiagramSvg } from "./notes.js";
 import { formatPbqScore, gradePbq, loadPbqPack, loadPbqProgress, recordPbqAttempt, scenarioMatches, shuffledOrder } from "./pbq.js";
 import { R, reviseApi, PBQ_TYPE_LABEL } from "./revise-state.js";
 
@@ -306,13 +306,13 @@ export function renderPbqOrder(scenario) {
     const downOff = index === (R.pbqRun.order.length - 1) || grade;
     return `<li class="pbq-item ${cls}">
       <span class="pbq-pos" aria-hidden="true">${pos}</span>
-      <span class="pbq-label">${escapeHtml(label)}</span>
+      <span class="pbq-label">${inline(label)}</span>
       ${grade ? `<span class="pbq-mark">${row?.correct ? "Correct" : "Missed"}</span>` : ""}
       <span class="pbq-moves">
         <button type="button" data-act="pbq-up" data-id="${escapeHtml(id)}" aria-label="Move ${escapeHtml(label)} up from position ${pos}" ${upOff ? "disabled" : ""}>Move up</button>
         <button type="button" data-act="pbq-down" data-id="${escapeHtml(id)}" aria-label="Move ${escapeHtml(label)} down from position ${pos}" ${downOff ? "disabled" : ""}>Move down</button>
       </span>
-      ${missed ? `<p class="pbq-expected">Right answer: ${escapeHtml(expected)}</p>` : ""}
+      ${missed ? `<p class="pbq-expected">Right answer: ${inline(expected)}</p>` : ""}
     </li>`;
   }).join("");
   return `<ol class="pbq-order" aria-label="Reorder these items">${rows}</ol>`;
@@ -326,10 +326,10 @@ export function renderPbqMatch(scenario) {
     const cls = !grade ? "" : row?.correct ? "is-correct" : "is-missed";
     const expected = missed ? choiceLabel(scenario.options, row.expected) : "";
     return `<div class="pbq-row ${cls}">
-      <label class="pbq-row-label" for="pbq-pick-${escapeHtml(item.id)}">${escapeHtml(item.label)}</label>
+      <label class="pbq-row-label" for="pbq-pick-${escapeHtml(item.id)}">${inline(item.label)}</label>
       ${pbqSelect(`pbq-pick-${item.id}`, item.id, scenario.options, R.pbqRun.picks?.[item.id] || "", gradedDisabled())}
       ${grade ? `<span class="pbq-mark">${row?.correct ? "Correct" : "Missed"}</span>` : ""}
-      ${missed ? `<p class="pbq-expected">Right answer: ${escapeHtml(expected)}</p>` : ""}
+      ${missed ? `<p class="pbq-expected">Right answer: ${inline(expected)}</p>` : ""}
     </div>`;
   }).join("");
   return `<div class="pbq-match">${rows}</div>`;
@@ -343,10 +343,10 @@ export function renderPbqConfig(scenario) {
     const cls = !grade ? "" : row?.correct ? "is-correct" : "is-missed";
     const expected = missed ? choiceLabel(item.options, row.expected) : "";
     return `<div class="pbq-row ${cls}">
-      <label class="pbq-row-label" for="pbq-pick-${escapeHtml(item.id)}">${escapeHtml(item.label)}</label>
+      <label class="pbq-row-label" for="pbq-pick-${escapeHtml(item.id)}">${inline(item.label)}</label>
       ${pbqSelect(`pbq-pick-${item.id}`, item.id, item.options, R.pbqRun.picks?.[item.id] || "", gradedDisabled())}
       ${grade ? `<span class="pbq-mark">${row?.correct ? "Correct" : "Missed"}</span>` : ""}
-      ${missed ? `<p class="pbq-expected">Right answer: ${escapeHtml(expected)}</p>` : ""}
+      ${missed ? `<p class="pbq-expected">Right answer: ${inline(expected)}</p>` : ""}
     </div>`;
   }).join("");
   return `<div class="pbq-config">${rows}</div>`;
@@ -374,7 +374,7 @@ export function renderPbqSelect(scenario) {
     const on = selected.has(opt.id);
     return `<label class="pbq-option ${cls}">
       <input type="checkbox" data-act="pbq-toggle" value="${escapeHtml(opt.id)}" ${on ? "checked" : ""} ${grade ? "disabled" : ""}>
-      <span class="pbq-label">${escapeHtml(opt.label)}</span>
+      <span class="pbq-label">${inline(opt.label)}</span>
       ${mark ? `<span class="pbq-mark">${escapeHtml(mark)}</span>` : ""}
       ${expected ? `<span class="pbq-expected">${escapeHtml(expected)}</span>` : ""}
     </label>`;

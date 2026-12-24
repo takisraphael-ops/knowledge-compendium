@@ -1,21 +1,45 @@
 /* === Print / PDF study sheet === */
 @media print {
   :root, :root[data-theme="dark"] {
+    color-scheme: light;
     --paper: #fff;
     --panel: #fff;
+    --panel-elevated: #fff;
+    --surface: #f1f5f9;
+    --code-bg: #f8fafc;
     --ink: #111;
-    --muted: #444;
+    --ink-soft: #333;
+    --muted: #555;
     --line: #ccc;
-    --teal: #0284c7;
+    --line-strong: #999;
+    --teal: #0369a1;
+    --good: #047857;
     --danger: #9f2d2d;
     --amber: #8a5a00;
+    --tint-gold-bg: #fffbeb;
+    --tint-gold-border: #d97706;
+    --tint-gold-ink: #78350f;
+    --tint-mint-bg: #ecfdf5;
+    --tint-mint-border: #059669;
+    --tint-mint-ink: #065f46;
+    --tint-lavender-bg: #f0f9ff;
+    --tint-lavender-border: #0284c7;
+    --tint-lavender-ink: #0369a1;
+    --tok-comment: #526071;
+    --tok-time: #475569;
+    --tok-net: #0369a1;
+    --tok-alert: #b91c1c;
+    --tok-ok: #047857;
+    --tok-flag: #92400e;
+    --tok-cmd: #111;
+    --specular-top: none;
     background: #fff;
     color: #111;
   }
   html, body { height: auto !important; overflow: visible !important; }
   header, #reading-progress, #gate, #overview-grid, #outline-view, #outline-backdrop, .topic-pager,
-  #edits-menu, #modal, #diagram-lightbox, #toast, #inbox, .panel-actions, .panel-close,
-  button.edit-btn, .rev-controls, .kc-term-copy, .kc-term-status { display: none !important; }
+  #edits-menu, #modal, #diagram-lightbox, #toast, #inbox,
+  .kc-term-copy, .kc-term-status { display: none !important; }
   #app, #stage { display: block !important; height: auto !important; overflow: visible !important; position: static !important; }
   #panel {
     position: static !important;
@@ -26,7 +50,39 @@
     border: 0 !important;
     box-shadow: none !important;
     padding: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
   }
+  .panel-top {
+    position: static !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .kc-term-head {
+    background: #f1f5f9 !important;
+    color: #111 !important;
+    border-bottom-color: #ccc !important;
+  }
+  pre, .notes pre, :root[data-theme="dark"] pre, :root[data-theme="dark"] .notes pre,
+  .notes .kc-term > pre, :root[data-theme="dark"] .notes .kc-term > pre {
+    background: #f8fafc !important;
+    color: #111 !important;
+    border-color: #ccc !important;
+  }
+  code, :root[data-theme="dark"] code {
+    background: #f1f5f9 !important;
+    color: #111 !important;
+    border-color: #ccc !important;
+  }
+  table th, .notes th, :root[data-theme="dark"] table th, :root[data-theme="dark"] .notes th {
+    background: #f1f5f9 !important;
+    color: #111 !important;
+    border-color: #ccc !important;
+  }
+  table td, :root[data-theme="dark"] table td { border-color: #ccc !important; }
+  .study-callout { box-shadow: none !important; }
+  .notes .table-wrap { max-height: none !important; overflow: visible !important; }
   figure.kc-diagram, table, .src-block, .panel-key-points,
   .my-notes, .backlinks, .pbq-item, .pbq-row, .pbq-option, .pbq-explain {
     break-inside: avoid;

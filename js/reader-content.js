@@ -27,13 +27,13 @@ export function tokenJaccard(setA, setB) {
 }
 
 /** True when two short text snippets are exact, substring, or near-duplicate echoes. */
-export function isEchoText(a, b, { threshold = 0.65, minSubstr = 20 } = {}) {
+export function isEchoText(a, b, { threshold = 0.65, minSubstr = 20, oneWay = false } = {}) {
   const na = normalizeEchoText(a);
   const nb = normalizeEchoText(b);
   if (!na || !nb) return false;
   if (na === nb) return true;
   if (na.length >= minSubstr && nb.includes(na)) return true;
-  if (nb.length >= minSubstr && na.includes(nb)) return true;
+  if (!oneWay && nb.length >= minSubstr && na.includes(nb)) return true;
   return tokenJaccard(echoTokens(na), echoTokens(nb)) >= threshold;
 }
 
@@ -70,7 +70,11 @@ export function dedupeKeyPoints(keyPoints, examMd = "") {
   let droppedExam = 0;
   let droppedWithin = 0;
   for (const item of rawList) {
-    if (examItems.some((tip) => isEchoText(item, tip))) {
+    const normItemLen = normalizeEchoText(item).length;
+    if (examItems.some((tip) => isEchoText(item, tip, {
+      oneWay: true,
+      threshold: normItemLen > normalizeEchoText(tip).length * 1.4 ? 0.8 : 0.65,
+    }))) {
       droppedExam += 1;
       continue;
     }

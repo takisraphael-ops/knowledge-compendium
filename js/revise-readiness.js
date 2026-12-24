@@ -4,7 +4,7 @@ import { loadStore } from "./schedule.js";
 import { loadMockHistory } from "./progress.js";
 import { formatPbqScore, loadPbqPack, loadPbqProgress } from "./pbq.js";
 import { loadLenses } from "./lenses.js";
-import { DRILL_LIMIT, DRILL_MS, lensExamVersion, prioritizeDrillCards, weakestObjectives, scoreLens, selectLens, statusForNode, tierLabel } from "./readiness.js";
+import { DRILL_LIMIT, DRILL_MS, prioritizeDrillCards, weakestObjectives, scoreLens, selectLens, statusForNode, tierLabel } from "./readiness.js";
 import { R, reviseApi, CARD_MODES, NODE_STATUS_LABEL } from "./revise-state.js";
 
 export function readyPct(n) {
@@ -130,12 +130,8 @@ export function lensSwitcher(pack, lens) {
     const on = Boolean(lens && item.id === lens.id);
     return `<button type="button" class="ready-lens ${on ? "on" : ""}" data-act="ready-lens" data-id="${escapeHtml(item.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(item.title)}</button>`;
   }).join("");
-  const secVer = lensExamVersion(lens);
-  const verLegend = secVer === "801" || secVer === "701"
-    ? `<div class="rev-legend">Security+ exam <span class="rev-ver-switch" role="radiogroup" aria-label="Security+ exam version">${reviseApi.examVersionControl()}</span></div>`
-    : `<div class="rev-legend">Exam lenses</div>`;
   return `<div class="rev-fieldset">
-    ${verLegend}
+    <div class="rev-legend">Exam lenses</div>
     <div class="ready-lenses" role="group" aria-label="Exam lenses">${buttons}</div>
   </div>`;
 }

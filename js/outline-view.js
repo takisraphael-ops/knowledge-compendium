@@ -126,6 +126,8 @@ export function syncOutlineDrawerA11y() {
   }
   if (backdrop) backdrop.hidden = !drawerActive;
   if (panel) panel.inert = drawerActive;
+  const header = document.querySelector("#app > header");
+  if (header) header.inert = drawerActive;
   if (toggle) {
     const expanded = mobile ? drawerActive : !collapsed;
     toggle.setAttribute("aria-expanded", String(expanded));

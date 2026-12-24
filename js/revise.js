@@ -95,6 +95,7 @@ export function applyImportedExamVersion(ver) {
  */
 export function adoptExternalProgress() {
   R.store = loadStore();
+  R.lensChoice = readActiveLensId(safeStorage()) || null;
   if (!R.hooks || !isReviseVisible()) return;
   if (R.view === "study" || R.view === "mock" || R.view === "mock-review" || R.view === "exam") return;
   const active = typeof document !== "undefined" ? document.activeElement : null;
@@ -105,6 +106,7 @@ export function adoptExternalProgress() {
 /** Reload scheduling after a progress import and return to the Revise hub. */
 export function reloadReviseFromStorage() {
   R.store = loadStore();
+  R.lensChoice = readActiveLensId(safeStorage()) || null;
   if (!R.hooks || !isReviseVisible()) return;
   reviseApi.restoreScope();
   reviseApi.stopMockTimer();
@@ -168,7 +170,9 @@ export function openReviseForScope({ branchId, sectionId, dueOnly = false } = {}
     reviseApi.persistScope();
   }
   reviseApi.stopMockTimer();
+  reviseApi.stopExamTimer?.();
   R.mock = null;
+  R.exam = null;
   R.hubTab = "study";
   if (dueOnly) {
     reviseApi.startDueSession();
@@ -189,7 +193,9 @@ export function openReviseReadiness({ examVersion = null, lensId = null, objecti
   reviseApi.restoreScope();
   reviseApi.stopMockTimer();
   reviseApi.stopDrillTimer();
+  reviseApi.stopExamTimer?.();
   R.mock = null;
+  R.exam = null;
   if (examVersion === "701" || examVersion === "801") {
     R.scope.examVersion = examVersion;
   } else if (!lensId && !R.lensChoice) {
@@ -223,7 +229,9 @@ export function openRevisePbq(pbqId) {
   R.store = loadStore();
   reviseApi.stopMockTimer();
   reviseApi.stopDrillTimer();
+  reviseApi.stopExamTimer?.();
   R.mock = null;
+  R.exam = null;
   R.hubTab = "pbq";
   const st = R.hooks.getState?.();
   if (!R.pbqPack && st?.pbqPack) R.pbqPack = st.pbqPack;

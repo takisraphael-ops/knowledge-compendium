@@ -156,4 +156,19 @@ export async function runNotesExtra() {
     "freeform practice falls back to legacy Show answers disclosure",
     fallbackHtml.includes('<details class="practice-answers"><summary>Show answers</summary>')
   );
+
+  const { inline, renderTermRuns, setTermLinker } = await import("../js/notes.js");
+  const formattedLink = inline("[**NIST** `800-88`](https://example.com/a**b`c)");
+  check(
+    "inline() formats markdown inside link label without mangling href",
+    formattedLink.includes('href="https://example.com/a**b`c"') &&
+    formattedLink.includes("<strong>NIST</strong> <code>800-88</code>")
+  );
+  setTermLinker((term) => term === "MFA" ? "c10" : "");
+  const termRunHtml = renderTermRuns({ items: [{ term: "MFA", def: "Multi-factor auth" }] });
+  setTermLinker(null);
+  check(
+    "term-run links use portable relative #id hrefs",
+    termRunHtml.includes('href="#c10"') && !termRunHtml.includes("github.io")
+  );
 }

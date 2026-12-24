@@ -162,8 +162,8 @@ els.themeBtn?.addEventListener("click", () => {
   applyTheme(next);
 });
 
-if (typeof MutationObserver === "function") {
-  new MutationObserver(scheduleTableMark).observe(document.body, { childList: true, subtree: true });
+if (typeof MutationObserver === "function" && els.panel) {
+  new MutationObserver(scheduleTableMark).observe(els.panel, { childList: true, subtree: true });
 }
 window.addEventListener("resize", scheduleTableMark);
 

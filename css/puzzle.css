@@ -283,9 +283,8 @@ li.is-wrong > .kc-puzzle-mark { color: var(--danger); }
   .kc-puzzle-actions, .kc-puzzle-help { display: none !important; }
   /* A printed topic keeps its title and breadcrumb, not the on-screen controls. */
   .panel-revise, .panel-tools, .panel-study-actions, .panel-star, .panel-more-btn, .panel-more-menu,
-  .jump-bar, .readiness-pill, .page-rail, .page-rail-wrap, .depth-btn, .topic-pager,
+  .jump-bar, .readiness-pill, .page-rail, .page-rail-wrap, .topic-pager,
   .offline-status, .util-cluster { display: none !important; }
-  .panel-bar .crumbs { margin: 0; }
 }
 /* Beat `.notes ol` list indents inside a puzzle. */
 figure.kc-puzzle ol.kc-puzzle-slotlist { margin: 0; padding: 0; }

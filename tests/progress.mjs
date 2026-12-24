@@ -1,7 +1,13 @@
 import { check, memoryStorage, mockAttempt, srsCard } from "./harness.mjs";
 import { deriveKey, randomBytes } from "../js/crypto.js";
-import { BOOKMARKS_KEY, INBOX_KEY, MOCK_HISTORY_KEY, NOTES_KEY, addInboxItem, appendMockAttempt, buildProgressBundle, collectProgress, encryptProgress, inboxToJson, inboxToMarkdown, mergeHistory, mergeInbox, mergeNotes, mergeProgress, pickMockQuestions, preferSrsCard, readProgressPayload, removeInboxItem, sanitizeInbox, sanitizeNotes, updateInboxItem, upsertNote, weakestDomain, weakestDomainFromHistory, writeProgress } from "../js/progress.js";
-import { domainsForVersion } from "../js/cards.js";
+import { BOOKMARKS_KEY, INBOX_KEY, LENS_CHOICE_KEY, MOCK_HISTORY_KEY, NOTES_KEY, addInboxItem, appendMockAttempt, buildProgressBundle, cleanId, collectProgress, encryptProgress, inboxToJson, inboxToMarkdown, mergeHistory, mergeInbox, mergeNotes, mergeProgress, normalizePrefs, pickMockQuestions, preferSrsCard, readProgressPayload, removeInboxItem, sanitizeInbox, sanitizeNotes, updateInboxItem, upsertNote, weakestDomain, weakestDomainFromHistory, writeProgress } from "../js/progress.js";
+import { domainsForVersion, keyPointsCardId } from "../js/cards.js";
+import { EXAM_STORAGE_KEY, sanitizeExamStore } from "../js/mcq.js";
+import { sanitizePbqProgress } from "../js/pbq.js";
+import { RECALL_MODE_KEY } from "../js/reader-content.js";
+import { TEXT_SIZE_KEY } from "../js/reader-polish.js";
+import { emptyStore, loadStore, review, saveStore } from "../js/schedule.js";
+import { nodeIdFromCardId } from "../js/search.js";
 
 export async function runProgress() {
 
@@ -23,12 +29,18 @@ export async function runProgress() {
       cards: {
         "t:c1:alpha": srsCard({ reps: 1, lapses: 0, last: 5000 }),
         "t:c2:local": srsCard({ reps: 3, lapses: 0, last: 3000 }),
+        [keyPointsCardId("c5")]: srsCard({ reps: 2, lapses: 0, last: 6000 }),
       },
     },
     mockHistory: [mockAttempt({ id: "old-mock", date: "2026-10-01T00:00:00.000Z" })],
     bookmarks: ["c1"],
     recent: [{ id: "c1", at: 10 }, { id: "c3", at: 4 }],
-    prefs: { theme: "light", viewMode: "map", autoFold: true, examVersion: "801" },
+    exam: {
+      version: 1,
+      stats: { "mcq-001": { attempts: 1, correct: 0, lastCorrect: false, updatedAt: 10 } },
+      history: [{ id: "ex-1", date: "2026-10-01T00:00:00.000Z", label: "Sprint", total: 15, correct: 12, rawPct: 80, scaled: 740, passed: false, topTrap: "Best vs Valid" }],
+    },
+    prefs: { theme: "light", examVersion: "801", lensId: "sy0-801", recallMode: false, textSize: "default" },
   });
   const incomingBundle = buildProgressBundle({
     exportedAt: "2026-11-20T00:00:00.000Z",
@@ -45,26 +57,73 @@ export async function runProgress() {
     ],
     bookmarks: ["c2", "c1"],
     recent: [{ id: "c2", at: 50 }, { id: "c1", at: 5 }],
-    prefs: { theme: "dark", viewMode: "outline", autoFold: false, examVersion: "701" },
+    exam: {
+      version: 1,
+      stats: {
+        "mcq-001": { attempts: 2, correct: 1, lastCorrect: true, updatedAt: 20 },
+        "mcq-002": { attempts: 1, correct: 0, lastCorrect: false, updatedAt: 15 },
+      },
+      history: [{ id: "ex-2", date: "2026-11-20T00:00:00.000Z", label: "Full", total: 50, correct: 42, rawPct: 84, scaled: 772, passed: true, topTrap: "" }],
+    },
+    prefs: { theme: "dark", examVersion: "701", lensId: "cs0-003", recallMode: true, textSize: "large" },
   });
   const mergedProgress = mergeProgress(localBundle, incomingBundle, { replace: false });
   check(
     "merge keeps more-reviewed alpha card",
     mergedProgress.srs.cards["t:c1:alpha"].reps === 4 && mergedProgress.srs.cards["t:c1:alpha"].lapses === 1
   );
-  check("merge keeps local-only card and incoming card", mergedProgress.srs.cards["t:c2:local"].reps === 3 && mergedProgress.srs.cards["q:c90:1"].reps === 2);
+  check("merge keeps local-only card, key-points card, and incoming card", mergedProgress.srs.cards["t:c2:local"].reps === 3 && mergedProgress.srs.cards["k:c5"].reps === 2 && mergedProgress.srs.cards["q:c90:1"].reps === 2);
   check("merge keeps local new-card cap", mergedProgress.srs.settings.newPerDay === 20);
   check("merge unions bookmarks in existing order", mergedProgress.bookmarks.join() === "c1,c2");
   check("merge recent is newest first", mergedProgress.recent.map((item) => item.id).join() === "c2,c1,c3");
   check("merge dedupes mock history by id", mergedProgress.mockHistory.filter((item) => item.id === "old-mock").length === 1);
   check("merge keeps the newer copy of a shared attempt", mergedProgress.mockHistory.find((item) => item.id === "old-mock").correct === 9);
-  check("merge applies incoming prefs", mergedProgress.prefs.theme === "dark" && mergedProgress.prefs.viewMode === "outline" && mergedProgress.prefs.autoFold === false && mergedProgress.prefs.examVersion === "701");
+  check(
+    "merge applies incoming prefs and defaults unset theme to dark",
+    mergedProgress.prefs.theme === "dark" &&
+    mergedProgress.prefs.examVersion === "701" &&
+    mergedProgress.prefs.lensId === "cs0-003" &&
+    mergedProgress.prefs.recallMode === true &&
+    mergedProgress.prefs.textSize === "large" &&
+    normalizePrefs({}).theme === "dark"
+  );
+  check(
+    "merge combines mock exam stats and history",
+    mergedProgress.exam.stats["mcq-001"].attempts === 2 &&
+    mergedProgress.exam.stats["mcq-001"].lastCorrect === true &&
+    mergedProgress.exam.stats["mcq-002"].lastCorrect === false &&
+    mergedProgress.exam.history.length === 2 &&
+    mergedProgress.exam.history[0].id === "ex-2"
+  );
   check("merge writes exam version onto the srs scope", mergedProgress.srs.settings.scope.examVersion === "701" && mergedProgress.srs.settings.scope.branchIds.includes("cyber"));
 
+  const kpMem = memoryStorage();
+  const kpStore = emptyStore();
+  const kpId = keyPointsCardId("c5");
+  review(kpStore, kpId, "good", 1000);
+  saveStore(kpStore, kpMem);
+  const kpReloaded = loadStore(kpMem);
+  check(
+    "key points card k:<nodeId> survives sanitizeStore, storage round-trip, and nodeIdFromCardId",
+    kpId === "k:c5" &&
+    kpReloaded.cards["k:c5"]?.reps === 1 &&
+    nodeIdFromCardId("k:c5") === "c5"
+  );
+
+  check(
+    "prototype keys are rejected by cleanId, sanitizeNotes, sanitizePbqProgress, and sanitizeExamStore",
+    cleanId("__proto__") === "" &&
+    cleanId("constructor") === "" &&
+    cleanId("toString") === "" &&
+    Object.keys(sanitizeNotes({ __proto__: { text: "x", updatedAt: 1 }, constructor: { text: "x", updatedAt: 1 }, toString: { text: "x", updatedAt: 1 } })).length === 0 &&
+    Object.keys(sanitizePbqProgress({ constructor: { bestScore: 1, total: 1, attempts: 1 }, toString: { bestScore: 1, total: 1, attempts: 1 } })).length === 0 &&
+    Object.keys(sanitizeExamStore({ stats: { constructor: { attempts: 1, correct: 1, lastCorrect: true }, toString: { attempts: 1, correct: 1, lastCorrect: true } }, history: [] }).stats).length === 0
+  );
+
   const replaced = mergeProgress(localBundle, incomingBundle, { replace: true });
-  check("replace drops local-only card", !replaced.srs.cards["t:c2:local"] && replaced.srs.cards["q:c90:1"]);
+  check("replace drops local-only card", !replaced.srs.cards["t:c2:local"] && !replaced.srs.cards["k:c5"] && replaced.srs.cards["q:c90:1"]);
   check("replace takes incoming daily cap", replaced.srs.settings.newPerDay === 5);
-  check("replace uses incoming bookmarks", replaced.bookmarks.join() === "c2,c1");
+  check("replace uses incoming bookmarks and exam history", replaced.bookmarks.join() === "c2,c1" && replaced.exam.history.length === 1 && replaced.exam.history[0].id === "ex-2");
 
   const sameStamp = mergeHistory(
     [mockAttempt({ id: "one", date: "2026-11-20T12:00:00.000Z" })],
@@ -188,9 +247,17 @@ export async function runProgress() {
 
   const mem = memoryStorage();
   writeProgress(mem, localBundle);
-  check("progress keys", mem.getItem(BOOKMARKS_KEY).includes("c1") && mem.getItem(MOCK_HISTORY_KEY).includes("old-mock"));
+  check(
+    "progress keys",
+    mem.getItem(BOOKMARKS_KEY).includes("c1") &&
+    mem.getItem(MOCK_HISTORY_KEY).includes("old-mock") &&
+    mem.getItem(EXAM_STORAGE_KEY).includes("mcq-001") &&
+    mem.getItem(LENS_CHOICE_KEY) === "sy0-801" &&
+    mem.getItem(RECALL_MODE_KEY) == null &&
+    mem.getItem(TEXT_SIZE_KEY) == null
+  );
   const collected = collectProgress(mem);
-  check("storage round trip", collected.bookmarks.includes("c1") && collected.mockHistory.length === 1 && collected.srs.cards["t:c2:local"].reps === 3);
+  check("storage round trip", collected.bookmarks.includes("c1") && collected.mockHistory.length === 1 && collected.srs.cards["t:c2:local"].reps === 3 && collected.exam.stats["mcq-001"].attempts === 1);
   upsertNote(mem, "c1", "  on device ", 8);
   check("note upsert", JSON.parse(mem.getItem(NOTES_KEY)).c1.text === "  on device " && JSON.parse(mem.getItem(NOTES_KEY)).c1.updatedAt === 8);
   check("collect reads notes", collectProgress(mem).notes.c1.text === "  on device ");
@@ -212,7 +279,7 @@ export async function runProgress() {
       updatedAt: 4,
       linkedNodeId: "secret-token-zxq",
     }],
-    prefs: { theme: "dark", viewMode: "map", autoFold: true, examVersion: "801" },
+    prefs: { theme: "dark", examVersion: "801", lensId: "sy0-801", recallMode: true, textSize: "compact" },
   });
   const envelope = await encryptProgress(progressKey, secretBundle);
   const envelopeText = JSON.stringify(envelope);

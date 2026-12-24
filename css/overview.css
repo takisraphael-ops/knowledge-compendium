@@ -151,17 +151,6 @@
   font-weight: 600;
   padding: 3px 2px;
 }
-.ov-due {
-  border-color: color-mix(in srgb, var(--amber) 60%, var(--line));
-  background: color-mix(in srgb, var(--amber) 14%, var(--panel));
-  color: var(--amber);
-  font-weight: 700;
-}
-.ov-due:hover {
-  border-color: var(--amber);
-  background: color-mix(in srgb, var(--amber) 22%, var(--panel));
-  color: var(--amber);
-}
 .ov-continue {
   margin: 0 0 18px;
   padding: 12px 14px;

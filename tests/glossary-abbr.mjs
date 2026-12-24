@@ -1,5 +1,5 @@
 import { check } from "./harness.mjs";
-import { buildAbbrIndex, listAbbrHits, listAbbrKeys } from "../js/abbr.js";
+import { buildAbbrIndex, clearAbbrIndex, listAbbrHits, listAbbrKeys } from "../js/abbr.js";
 import { buildGlossary, listGlossaryEntries } from "../js/glossary.js";
 
 export async function runGlossaryAbbr() {
@@ -51,6 +51,12 @@ export async function runGlossaryAbbr() {
     !vpcHits("DNS records").some((h) => h.key === "DN") &&
     vpcHits("an IPS blocks traffic").some((h) => h.surface === "IPS" && h.key === "IPS") &&
     vpcHits("two IPs on a host").some((h) => h.surface === "IPs" && h.key === "IP")
+  );
+
+  clearAbbrIndex();
+  check(
+    "clearAbbrIndex clears in-memory abbreviation lookup table",
+    listAbbrKeys().length === 0 && listAbbrHits("DNS and IPS", "networking").length === 0
   );
 
 }

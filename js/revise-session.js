@@ -86,6 +86,8 @@ export function onClick(e) {
     if (!reviseApi.confirmLeaveMock()) return;
     reviseApi.stopMockTimer();
     reviseApi.stopDrillTimer();
+    reviseApi.stopExamTimer?.();
+    R.exam = null;
     R.view = "hub";
     if (act === "to-readiness") R.hubTab = "readiness";
     R.revealed = false;
@@ -270,22 +272,19 @@ export function onChange(e) {
     if (t.checked) set.add(t.value);
     else set.delete(t.value);
     R.pbqRun.selected = [...set];
+  } else if (t.dataset.act === "new-per-day") {
+    setNewPerDay(R.store, t.value);
+    saveStore(R.store);
+    R.hooks.onStudyDataChanged?.();
+    if (R.view === "hub") reviseApi.render();
   }
 }
 
 export function onInput(e) {
   const t = e.target;
   if (t?.dataset.act !== "new-per-day") return;
-  const n = setNewPerDay(R.store, t.value);
+  setNewPerDay(R.store, t.value);
   saveStore(R.store);
-  // Don't full-render on every keystroke (would steal focus); just refresh the start button later on change.
-  t.addEventListener("change", () => {
-    setNewPerDay(R.store, t.value);
-    saveStore(R.store);
-    R.hooks.onStudyDataChanged?.();
-    if (R.view === "hub") reviseApi.render();
-  }, { once: true });
-  void n;
 }
 
 export function startSession() {

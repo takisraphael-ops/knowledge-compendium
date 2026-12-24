@@ -2,7 +2,7 @@
 
 import { ensureGlossaryBuilt } from "./derived.js";
 import { hideGlossary, isGlossaryVisible, showGlossary } from "./glossary.js";
-import { getReviseSnapshot, hideRevise, isReviseVisible, openReviseForScope, openRevisePbq, openReviseReadiness, showRevise } from "./revise.js";
+import { getReviseSnapshot, hideRevise, isReviseVisible, openReviseForScope, openRevisePbq, openReviseReadiness, prepareToLeaveRevise, showRevise } from "./revise.js";
 import { formatHash, subjectOfNode } from "./route.js";
 import { app, els, state, ui } from "./state.js";
 
@@ -49,6 +49,7 @@ export function restorePanelUi(snap) {
 
 export function openGlossary({ slug = null, branch = null, push = true } = {}) {
   if (!state.index) return;
+  if (isReviseVisible() && !prepareToLeaveRevise()) return;
   const already = state.mode === "glossary";
   const snap = already ? (history.state?.kcReturn || state.glossaryReturn) : captureReturnState();
   if (!already) {
@@ -97,6 +98,8 @@ export function openTopicFromGlossary(id) {
 
 export function openRevise({ push = true, branchId = null, sectionId = null, dueOnly = false, tab = null, lensId = null, objectiveId = null, pbqId = null } = {}) {
   if (!state.index) return;
+  const scoped = Boolean(branchId || sectionId || dueOnly);
+  if ((pbqId || tab === "readiness" || scoped) && isReviseVisible() && !prepareToLeaveRevise()) return;
   if (isGlossaryVisible()) hideGlossary();
   if (state.mode !== "revise") state.reviseReturn = app.currentRoute();
   state.mode = "revise";
@@ -116,7 +119,6 @@ export function openRevise({ push = true, branchId = null, sectionId = null, due
     app.renderNav();
     return;
   }
-  const scoped = Boolean(branchId || sectionId || dueOnly);
   if (scoped) openReviseForScope({ branchId, sectionId, dueOnly });
   app.writeRoute({ push });
   showRevise({ keepScope: scoped });

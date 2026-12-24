@@ -1,6 +1,5 @@
 /* —— Master glossary —— */
 body.glossary-open #stage { display: none !important; }
-body.glossary-open .search-wrap,
 body.glossary-open .util-field,
 body.glossary-open #doc-filter,
 body.glossary-open #count { display: none; }

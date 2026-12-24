@@ -2,11 +2,11 @@ import { renderPuzzleBlock } from "./puzzle.js";
 import { hasExplodedParts } from "./exploded.js";
 import { dedupeKeyPoints } from "./reader-content.js";
 import {
-  SITE, collectUntilHeading, escapeHtml, extractPracticePairs, formatInlineBold, inline,
+  collectUntilHeading, escapeHtml, extractPracticePairs, formatInlineBold, inline,
   renderParagraph, renderTable, sanitizeOneSvg, splitRow, studyCalloutKind, wrapStudyCallout,
 } from "./notes-markup.js";
 export {
-  escapeHtml, highlightTitle, formatInlineBold, setTermLinker,
+  escapeHtml, highlightTitle, formatInlineBold, inline, setTermLinker,
   parseTermRuns, renderTermRuns, sanitizeDiagramSvg,
 } from "./notes-markup.js";
 
@@ -595,7 +595,7 @@ export function renderKeyTerms(node) {
     const def = formatInlineBold(item.def || "");
     const id = String(item.link || "").trim().replace(/^#/, "");
     const name = id
-      ? `<a class="key-term-link" href="${SITE}/#${escapeHtml(id)}">${term}</a>`
+      ? `<a class="key-term-link" href="#${escapeHtml(id)}">${term}</a>`
       : `<span class="key-term-name">${term}</span>`;
     return `<div class="key-term"><dt>${name}</dt><dd>${def}</dd></div>`;
   }).join("");

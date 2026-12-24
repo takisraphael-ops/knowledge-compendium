@@ -5,7 +5,7 @@ import { restorePanelUi } from "./glossary-view.js";
 import { hideGlossary, isGlossaryVisible, showGlossary } from "./glossary.js";
 import { ancestorIds, subtreeIds } from "./model.js";
 import { renderNav } from "./nav.js";
-import { hideRevise, isReviseVisible, restoreRevise, showRevise } from "./revise.js";
+import { hideRevise, isReviseVisible, prepareToLeaveRevise, restoreRevise, showRevise } from "./revise.js";
 import { formatHash, isUnder, parseHash, slugifyTitle, sortSubjects, subjectOfNode } from "./route.js";
 import { app, els, state, ui } from "./state.js";
 
@@ -110,7 +110,15 @@ export function applyRoute({ restore = null } = {}) {
     return;
   }
   if (parsed.mode === "glossary") {
-    if (state.mode === "revise" || isReviseVisible()) hideRevise();
+    if (state.mode === "revise" || isReviseVisible()) {
+      if (!prepareToLeaveRevise()) {
+        ui.routeApplying = true;
+        history.pushState(null, "", "#/revise");
+        ui.routeApplying = false;
+        return;
+      }
+      hideRevise();
+    }
     state.mode = "glossary";
     state.glossSlug = parsed.glossSlug || null;
     state.glossBranch = parsed.glossBranch || null;
@@ -121,8 +129,16 @@ export function applyRoute({ restore = null } = {}) {
     renderNav();
     return;
   }
+  if (state.mode === "revise" || isReviseVisible()) {
+    if (!prepareToLeaveRevise()) {
+      ui.routeApplying = true;
+      history.pushState(null, "", "#/revise");
+      ui.routeApplying = false;
+      return;
+    }
+    hideRevise();
+  }
   if (isGlossaryVisible()) hideGlossary();
-  if (state.mode === "revise" || isReviseVisible()) hideRevise();
   state.glossSlug = null;
   state.glossBranch = null;
 
@@ -173,7 +189,10 @@ export function applyRoute({ restore = null } = {}) {
 }
 
 export function openOverview({ push = true } = {}) {
-  if (isReviseVisible()) hideRevise();
+  if (isReviseVisible()) {
+    if (!prepareToLeaveRevise()) return;
+    hideRevise();
+  }
   if (isGlossaryVisible()) hideGlossary();
   state.glossSlug = null;
   state.glossBranch = null;
@@ -193,7 +212,10 @@ export function openOverview({ push = true } = {}) {
 }
 
 export function openSubject(slug, { focusId = null, selectedId = null, push = true } = {}) {
-  if (isReviseVisible()) hideRevise();
+  if (isReviseVisible()) {
+    if (!prepareToLeaveRevise()) return;
+    hideRevise();
+  }
   if (isGlossaryVisible()) hideGlossary();
   state.glossSlug = null;
   state.glossBranch = null;
@@ -226,7 +248,10 @@ export function openSubject(slug, { focusId = null, selectedId = null, push = tr
 }
 
 export function openNode(id, { push = true } = {}) {
-  if (isReviseVisible()) hideRevise();
+  if (isReviseVisible()) {
+    if (!prepareToLeaveRevise()) return;
+    hideRevise();
+  }
 
   if (!id || !state.index?.byId.has(id)) return;
   if (id === state.index.rootId) {

@@ -86,10 +86,12 @@ export async function loadMcqPack(key, deps = {}) {
   return pending;
 }
 
+const FORBIDDEN_IDS = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString"]);
+
 function asId(v, max = 120) {
   if (typeof v !== "string") return "";
   const s = v.trim();
-  if (!s || s.length > max || !ID_RE.test(s)) return "";
+  if (!s || s.length > max || !ID_RE.test(s) || FORBIDDEN_IDS.has(s)) return "";
   return s;
 }
 
@@ -479,17 +481,44 @@ function sanitizeHistory(raw) {
   return out;
 }
 
+export function sanitizeExamStore(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return emptyExamStore();
+  return {
+    version: 1,
+    stats: sanitizeStats(raw.stats),
+    history: sanitizeHistory(raw.history),
+  };
+}
+
+export function mergeExamStore(localRaw, incomingRaw) {
+  const local = sanitizeExamStore(localRaw);
+  const inc = sanitizeExamStore(incomingRaw);
+  const stats = { ...local.stats };
+  for (const [id, rec] of Object.entries(inc.stats)) {
+    const prev = Object.prototype.hasOwnProperty.call(stats, id) ? stats[id] : null;
+    if (!prev || rec.attempts > prev.attempts || (rec.attempts === prev.attempts && rec.updatedAt > prev.updatedAt)) {
+      stats[id] = rec;
+    }
+  }
+  const byId = new Map();
+  for (const row of [...local.history, ...inc.history]) {
+    const key = row.id || row.date;
+    const prev = byId.get(key);
+    const curMs = Date.parse(row.date || "") || 0;
+    const prevMs = prev ? (Date.parse(prev.date || "") || 0) : -1;
+    if (!prev || curMs > prevMs) byId.set(key, row);
+  }
+  const history = [...byId.values()]
+    .sort((a, b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0))
+    .slice(0, 40);
+  return { version: 1, stats, history };
+}
+
 export function loadExamStore(storage) {
   try {
     const raw = storage?.getItem?.(EXAM_STORAGE_KEY);
     if (!raw) return emptyExamStore();
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return emptyExamStore();
-    return {
-      version: 1,
-      stats: sanitizeStats(parsed.stats),
-      history: sanitizeHistory(parsed.history),
-    };
+    return sanitizeExamStore(JSON.parse(raw));
   } catch {
     return emptyExamStore();
   }
@@ -497,11 +526,7 @@ export function loadExamStore(storage) {
 
 export function saveExamStore(storage, data) {
   try {
-    const clean = {
-      version: 1,
-      stats: sanitizeStats(data?.stats),
-      history: sanitizeHistory(data?.history),
-    };
+    const clean = sanitizeExamStore(data);
     storage?.setItem?.(EXAM_STORAGE_KEY, JSON.stringify(clean));
     return clean;
   } catch {
