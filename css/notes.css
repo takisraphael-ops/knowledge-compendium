@@ -59,6 +59,7 @@
   margin: 0;
   max-width: min(var(--measure), 100%);
   box-shadow: var(--shadow-sm);
+  overflow: hidden;
 }
 .study-callout::before {
   content: "";
@@ -247,29 +248,41 @@
 .study-callout-practice .notes ul li,
 .practice-answers-body .notes li { margin: 0.7em 0; }
 
-/* Key points: always-visible revision box, emerald accent stripe. */
-.study-callout-keypoints {
-  --tint-bg: var(--tint-mint-bg);
-  --tint-border: var(--tint-mint-border);
-  --tint-ink: var(--good);
-  margin: 16px 0 20px;
-  padding: 16px 18px 14px;
+/* Key points: calm, un-boxed editorial list with render-time echo dedupe. */
+.key-points-section {
+  margin: 0 0 1.6rem;
+  padding: 0 0 1.25rem;
+  border-bottom: 1px solid var(--line);
+  max-width: min(var(--measure), 100%);
+}
+.section-eyebrow {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--muted);
+  margin: 0 0 0.65rem;
 }
 .key-points-list {
   margin: 0;
-  padding: 0 0 0 1.15em;
+  padding: 0 0 0 1.25em;
+  font-family: var(--serif);
+  color: var(--ink);
 }
 .key-points-list li {
-  margin: 0 0 0.65em;
-  line-height: 1.55;
-  font-size: 16px;
+  margin: 0 0 0.55em;
+  line-height: 1.62;
+  font-size: 1.06rem;
 }
 .key-points-list li:last-child { margin-bottom: 0; }
+.key-points-list li::marker { color: var(--muted); }
 .key-points-note {
-  margin: 0.8em 0 0;
+  margin: 0.75em 0 0;
   font-family: var(--sans);
   font-size: 0.82rem;
-  color: var(--ink-soft);
+  color: var(--muted);
   line-height: 1.45;
 }
 
@@ -607,7 +620,9 @@
 #panel-memory-aids,
 #panel-practice,
 #panel-key-terms,
-#panel-key-points {
+#panel-key-points,
+#panel-source-notes,
+#panel-see-also {
   scroll-margin-top: calc(var(--panel-sticky-h, 8rem) + 12px);
 }
 
@@ -638,8 +653,40 @@
   z-index: 60; max-width: min(520px, calc(100% - 24px)); font-size: 13.5px;
 }
 
-/* Keep prose comfortable at 72ch while letting tables, terminal snippets, diagrams,
-   and puzzles span the full reading column. */
+/* Editorial un-boxed main prose: text lines stay at 72ch while tables, terminal
+   snippets, diagrams, and puzzles span the full reading column. */
+.explanation-prose {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0 0 1.75rem;
+  max-width: 100%;
+}
+#panel .explanation-prose.notes {
+  max-width: 100%;
+}
+#panel .explanation-prose.notes > p,
+#panel .explanation-prose.notes > ul,
+#panel .explanation-prose.notes > ol,
+#panel .explanation-prose.notes > blockquote,
+#panel .explanation-prose.notes > h2,
+#panel .explanation-prose.notes > h3,
+#panel .explanation-prose.notes > h4,
+#panel .explanation-prose.notes > .nh-2,
+#panel .explanation-prose.notes > .nh-3,
+#panel .explanation-prose.notes > .nh-4,
+#panel .explanation-prose.notes > .term-run,
+#panel .explanation-prose .notes > p,
+#panel .explanation-prose .notes > ul,
+#panel .explanation-prose .notes > ol,
+#panel .explanation-prose .notes > blockquote,
+#panel .explanation-prose .notes > h2,
+#panel .explanation-prose .notes > h3,
+#panel .explanation-prose .notes > h4,
+#panel .explanation-prose .notes > .nh-2,
+#panel .explanation-prose .notes > .nh-3,
+#panel .explanation-prose .notes > .nh-4,
+#panel .explanation-prose .notes > .term-run,
 #panel .summary,
 #panel .notes > p,
 #panel .notes > ul,
@@ -651,14 +698,13 @@
 #panel .notes > .nh-2,
 #panel .notes > .nh-3,
 #panel .notes > .nh-4,
+#panel .key-points-section,
 #panel .study-callout,
-#panel .study-callout-keypoints,
 #panel .study-stack,
-#panel .your-notes,
-#panel .expanded-block,
+#panel .source-notes,
 #panel .full-notes,
-#panel .grokimus-open,
 #panel .key-terms,
+#panel .see-also-block,
 #panel .term-run,
 #panel .subtopics,
 #panel .my-notes,
@@ -666,9 +712,7 @@
   width: 100%;
   max-width: min(var(--measure), 100%);
 }
-#panel .your-notes:has(.table-wrap, pre, figure.kc-diagram, figure.kc-exploded, .kc-puzzle),
-#panel .expanded-block:has(.table-wrap, pre, figure.kc-diagram, figure.kc-exploded, .kc-puzzle),
-#panel .grokimus-open:has(.table-wrap, pre, figure.kc-diagram, figure.kc-exploded, .kc-puzzle),
+#panel .source-notes:has(.table-wrap, pre, figure.kc-diagram, figure.kc-exploded, .kc-puzzle),
 #panel .full-notes:has(.table-wrap, pre, figure.kc-diagram, figure.kc-exploded, .kc-puzzle) {
   max-width: 100%;
 }

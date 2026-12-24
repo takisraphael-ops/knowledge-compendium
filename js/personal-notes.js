@@ -127,7 +127,7 @@ export function personalNoteHtml(id) {
       <label class="my-notes-label" for="my-notes-text">My notes</label>
       <span class="my-notes-status" id="my-notes-status" aria-live="polite"></span>
     </div>
-    <textarea id="my-notes-text" rows="3" placeholder="Scratch note for this topic">${escapeHtml(text)}</textarea>
+    <textarea id="my-notes-text" rows="3" placeholder="Explain this in your own words, or log a mock-exam trap…">${escapeHtml(text)}</textarea>
   </section>`;
 }
 

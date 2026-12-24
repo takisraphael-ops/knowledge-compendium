@@ -70,6 +70,9 @@
       text-orientation: mixed;
       letter-spacing: 0.06em;
     }
+    .panel-top .jump-bar { display: none; }
+    .panel-main .key-terms,
+    .panel-main .see-also-block { display: none; }
   }
 }
 
@@ -220,35 +223,85 @@ button.rail-term {
   }
 }
 
+.source-notes,
 .full-notes {
-  margin: 8px 0 16px;
-  border: 1px solid var(--tint-gold-border);
-  border-left: 3px solid var(--tint-gold-ink);
+  margin: 22px 0 18px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--tint-gold-bg);
+  background: var(--panel);
   color: var(--ink);
-  padding: 0 0 4px;
+  padding: 0;
 }
+.source-notes > summary,
 .full-notes > summary {
   cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
   font-family: var(--sans);
   font-size: 12.5px;
-  font-weight: 750;
-  letter-spacing: 0.02em;
-  padding: 10px 12px;
-  list-style-position: outside;
-  color: var(--tint-gold-ink);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 12px 16px;
+  color: var(--ink-soft);
 }
+.source-notes > summary::-webkit-details-marker,
+.full-notes > summary::-webkit-details-marker { display: none; }
+.source-notes > summary::before,
+.full-notes > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+.source-notes[open] > summary::before,
+.full-notes[open] > summary::before {
+  transform: rotate(45deg);
+  border-color: var(--teal);
+}
+.source-notes > summary:hover,
 .full-notes > summary:hover { color: var(--ink); }
-.full-notes-body { padding: 0 12px 8px; }
-.full-notes-section + .full-notes-section { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--tint-gold-border); }
+.source-notes > summary:focus-visible,
+.full-notes > summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+.source-notes-content {
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+.source-notes-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px 0 8px;
+}
+.source-notes-own { font-size: 0.98rem; color: var(--ink-soft); }
+.source-notes-subhead {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 16px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.full-notes-body { padding: 4px 0 0; }
+.full-notes-section + .full-notes-section { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line-strong); }
 .full-notes-doc {
   font-family: var(--sans);
   font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   font-weight: 750;
-  color: var(--tint-gold-ink);
+  color: var(--muted);
   margin: 0 0 8px;
 }
 .full-notes-hint { font-family: var(--sans); font-size: 12px; color: var(--muted); margin: 0 0 10px; }
@@ -261,15 +314,55 @@ mark.own-passage, .own-passage-block {
 .own-passage-block { padding: 4px 6px; margin: 0 0 0.8em; }
 .own-passage-block .table-wrap { margin: 0; }
 
-
+.see-also-block {
+  margin: 20px 0 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  max-width: min(var(--measure), 100%);
+}
 .see-also-label {
   font-family: var(--sans);
-  font-weight: 700;
-  font-size: 0.98rem;
-  margin: 1.2em 0 0.45em;
+  font-weight: 750;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 8px;
 }
-.see-also-list { margin: 0 0 1.2em; padding-left: 1.35em; }
-.see-also-list li { margin: 0.45em 0; line-height: 1.6; }
+.see-also-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.see-also-list li { margin: 0; }
+.see-also-list a,
+.see-also-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.see-also-list a:hover,
+.see-also-link:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+@media (max-width: 700px) {
+  .source-notes > summary,
+  .full-notes > summary { min-height: 44px; }
+}
 .notes pre, .notes code {
   max-width: 100%;
 }

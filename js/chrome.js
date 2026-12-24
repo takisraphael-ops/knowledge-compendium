@@ -59,6 +59,7 @@ import {
   closeMoreMenu,
   fillFullNotes,
   initRailCollapsed,
+  initRecallMode,
   onPanelClick,
   renderPanel,
   syncPanelStickyHeight,
@@ -154,6 +155,7 @@ export function moveSelection(id, { push = false } = {}) {
   state.depthOpen = false;
   state.fullNotesOpen = false;
   state.showOriginal = false;
+  state.recallRevealedId = null;
   for (const a of ancestorIds(state.index, id)) state.expanded.add(a);
   writeRoute({ push });
   if (state.mode === "subject") state.outlineScrollTo = id;
@@ -286,6 +288,7 @@ export function wireChrome() {
   });
   els.glossary?.addEventListener("click", onGlossaryClick);
   initRailCollapsed();
+  initRecallMode();
   els.panel.addEventListener("scroll", updateRailCurrent, { passive: true });
   els.panel.addEventListener("click", onPanelClick);
   document.addEventListener("click", onDiagramClick);
@@ -316,7 +319,7 @@ export function wireChrome() {
     applyRoute({ restore });
   });
   els.panel.addEventListener("toggle", (e) => {
-    const det = e.target.closest?.("details.full-notes");
+    const det = e.target.closest?.("details.source-notes, details.full-notes");
     if (det && els.panel.contains(det)) {
       state.fullNotesOpen = det.open;
       if (det.open) {

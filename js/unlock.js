@@ -228,6 +228,7 @@ export function lock() {
   state.index = null;
   state.selected = null;
   state.editing = false;
+  state.recallRevealedId = null;
   state.expanded = new Set();
   state.mode = "overview";
   state.slug = null;

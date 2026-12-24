@@ -1,4 +1,4 @@
-// Topic reading panel, page rail, Prev/Next pager, and scrollable table labels.
+// Topic reading panel, page rail, Recall Mode, Prev/Next pager, and scrollable table labels.
 
 import { wrapPanelAbbrs } from "./abbr.js";
 import {
@@ -13,22 +13,22 @@ import { branchColor, branchInfo } from "./derived.js";
 import { addSubtopic, deleteSelected, openMove, saveForm } from "./editor.js";
 import { initExploded } from "./exploded.js";
 import { openGlossary, openRevise } from "./glossary-view.js";
-import { ancestorIds, docLabel, idsPassingDocFilter, safeUrl } from "./model.js";
+import { docLabel, idsPassingDocFilter, safeUrl } from "./model.js";
 import {
+  displayNotes,
   escapeHtml,
-  FULL_NOTES_LABEL,
   hasOriginalToggle,
   initDiagramZoom,
-  renderDepth,
   renderFullNotes,
   renderKeyPoints,
   renderKeyTerms,
   renderLead,
-  renderStudyLayers,
+  renderStudyParts,
   renderYourNotes,
   SHOW_ORIGINAL,
   SHOW_TIDIED,
-  YOUR_NOTES_LABEL,
+  SOURCE_NOTES_LABEL,
+  splitExpanded,
 } from "./notes.js";
 import { draw, prevNextTopics } from "./outline-view.js";
 import { isBookmarked, noteOpenedTopic, toggleBookmark, topicHasRevisionCards } from "./overview-view.js";
@@ -42,6 +42,16 @@ import {
   renderPageRail,
   writeRailCollapsed,
 } from "./rail.js";
+import {
+  buildJumpItems,
+  buildSourceNotesHtml,
+  buildStudyFlowHtml,
+  extractSeeAlsoIds,
+  readRecallMode,
+  recallPanelState,
+  shouldShowSummary,
+  writeRecallMode,
+} from "./reader-content.js";
 import { tierFor, tierLabel } from "./readiness.js";
 import { getReviseStore } from "./revise.js";
 import { subjectOfNode } from "./route.js";
@@ -49,6 +59,8 @@ import { openNode, select, subjectBySlug } from "./router.js";
 import { statsForCards } from "./schedule.js";
 import { runSearch, searchIsActive } from "./search-ui.js";
 import { $, els, state, ui } from "./state.js";
+
+const TOC_SKIP_SELECTOR = "[data-toc-skip], .backlinks-label, .subhead, .see-also-label, .section-eyebrow";
 
 export function sectionsOf(node) {
   const ids = node?.sectionIds || [];
@@ -111,23 +123,47 @@ export function topicPagerHtml(id) {
 }
 
 export function jumpBarHtml(items) {
-  if (!items.length) return "";
+  if (!items || items.length < 2) return "";
   const buttons = items.map((item) => (
-    `<button type="button" class="jump-link" data-act="jump" data-target="${item.id}">${item.label}</button>`
+    `<button type="button" class="jump-link" data-act="jump" data-target="${escapeHtml(item.id)}">${escapeHtml(item.label)}</button>`
   )).join("");
   return `<nav class="jump-bar" aria-label="On this topic">${buttons}</nav>`;
 }
 
-export function pageRailFor(node, jumpItems) {
-  if (!node || !state.index) return "";
-  const related = relatedPages({
+function railRelatedFor(node) {
+  if (!node || !state.index) return [];
+  const base = relatedPages({
     id: node.id,
     parentId: node.parentId,
     childrenOf: (id) => state.index.children.get(id) || [],
     titleOf: (id) => state.index.byId.get(id)?.title,
     cap: 6,
   });
-  const keyTerms = Array.isArray(node.keyTerms) ? node.keyTerms : [];
+  const out = [...base];
+  const seen = new Set([node.id, ...base.map((item) => item.id)]);
+  for (const sid of extractSeeAlsoIds(node.expanded || "")) {
+    if (out.length >= 8) break;
+    if (seen.has(sid)) continue;
+    const title = state.index.byId.get(sid)?.title;
+    if (!title) continue;
+    seen.add(sid);
+    out.push({ id: sid, title, rel: "see-also" });
+  }
+  return out;
+}
+
+function mobileRelatedHtml(related) {
+  if (!related.length) return "";
+  const items = related.map((item) => (
+    `<li><button type="button" class="see-also-link" data-act="open" data-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button></li>`
+  )).join("");
+  return `<section id="panel-see-also" class="see-also-block mobile-related" aria-label="Related pages"><h2 class="see-also-label" data-toc-skip>Related pages</h2><ul class="see-also-list">${items}</ul></section>`;
+}
+
+export function pageRailFor(node, jumpItems, { hideTerms = false } = {}) {
+  if (!node || !state.index) return "";
+  const related = railRelatedFor(node);
+  const keyTerms = !hideTerms && Array.isArray(node.keyTerms) ? node.keyTerms : [];
   return renderPageRail({ jumpItems, keyTerms, related, collapsed: isRailCollapsed() });
 }
 
@@ -147,6 +183,10 @@ export function initRailCollapsed() {
   setRailCollapsed(readRailCollapsed(localStorage), { persist: false });
 }
 
+export function initRecallMode() {
+  state.recallMode = readRecallMode(localStorage);
+}
+
 export function setRailCurrentId(targetId) {
   const links = els.panel?.querySelectorAll(".page-rail [data-act='jump']");
   if (!links || !links.length) return;
@@ -164,8 +204,10 @@ export function collectPageHeadings(mainEl, fallbackJumpItems = []) {
   const seenIds = new Set();
   const headings = [...mainEl.querySelectorAll("h2, h3")].filter((el) => {
     if (el.closest("[hidden]")) return false;
+    if (el.closest("#panel-source-notes, .source-notes, .full-notes")) return false;
     const det = el.closest("details");
     if (det && !det.open) return false;
+    if (el.matches(TOC_SKIP_SELECTOR) || el.closest("[data-toc-skip]")) return false;
     return el.textContent.trim().length > 0;
   });
   headings.forEach((el, idx) => {
@@ -180,17 +222,21 @@ export function collectPageHeadings(mainEl, fallbackJumpItems = []) {
     });
   });
 
+  const usableFallbacks = (fallbackJumpItems || []).filter((sec) => {
+    if (!sec?.id || sec.id === "panel-key-terms" || sec.id === "panel-see-also") return false;
+    const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
+    return Boolean(el && !el.closest("[hidden]"));
+  });
+
   if (items.length >= 2) {
-    // Append major study sections when they aren't already listed as h2/h3 headings.
-    for (const sec of fallbackJumpItems) {
-      if (!sec?.id || seenIds.has(sec.id) || sec.id === "panel-explanation") continue;
+    for (const sec of usableFallbacks) {
+      if (seenIds.has(sec.id) || sec.id === "panel-explanation") continue;
       const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
       if (!el) continue;
       if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
       seenIds.add(sec.id);
       items.push({ id: sec.id, label: sec.label, level: 2 });
     }
-    // Sort in true DOM order.
     items.sort((a, b) => {
       const ea = document.getElementById(a.id);
       const eb = document.getElementById(b.id);
@@ -200,12 +246,12 @@ export function collectPageHeadings(mainEl, fallbackJumpItems = []) {
     return items;
   }
 
-  if (fallbackJumpItems.length >= 2) {
-    for (const sec of fallbackJumpItems) {
-      const el = document.getElementById(sec.id);
+  if (usableFallbacks.length >= 2) {
+    for (const sec of usableFallbacks) {
+      const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
       if (el && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
     }
-    return fallbackJumpItems;
+    return usableFallbacks;
   }
   return [];
 }
@@ -242,14 +288,13 @@ export function setupRailScrollSpy() {
   }
 }
 
-export function rebuildPageRail(node, fallbackJumpItems) {
+export function rebuildPageRail(node, fallbackJumpItems, { hideTerms = false } = {}) {
   const body = els.panel?.querySelector(".panel-body");
   const mainEl = els.panel?.querySelector(".panel-main");
   if (!body || !mainEl || !node) return;
   const tocItems = collectPageHeadings(mainEl, fallbackJumpItems || []);
-  const existing = body.querySelector(".page-rail-wrap");
-  if (existing) existing.remove();
-  const html = pageRailFor(node, tocItems);
+  for (const existing of body.querySelectorAll(".page-rail-wrap")) existing.remove();
+  const html = pageRailFor(node, tocItems, { hideTerms });
   if (html) body.insertAdjacentHTML("beforeend", html);
   setupRailScrollSpy();
 }
@@ -280,6 +325,9 @@ export function updateRailCurrent() {
 
 export function panelStudyActions(id) {
   const bits = [];
+  bits.push(
+    `<button type="button" class="recall-toggle${state.recallMode ? " on" : ""}" data-act="toggle-recall" aria-pressed="${state.recallMode ? "true" : "false"}" title="Hide explanations until revealed"><span class="recall-dot" aria-hidden="true"></span>Recall mode</button>`
+  );
   if (topicHasRevisionCards(id)) {
     const kids = (state.index.children.get(id) || []).length;
     const label = kids ? "Revise branch" : "Revise";
@@ -335,7 +383,38 @@ export function backlinksHtml(id) {
     const branch = cross ? `<span class="backlink-branch">${escapeHtml(ref.branchTitle)}</span>` : "";
     return `<button type="button" class="backlink-chip" data-act="open-ref" data-id="${escapeHtml(ref.id)}"><span class="backlink-title">${escapeHtml(ref.title)}</span>${branch}</button>`;
   }).join("");
-  return `<section class="backlinks"><h2 class="backlinks-label">Referenced by (${list.length})</h2><div class="backlinks-list">${chips}</div></section>`;
+  return `<section class="backlinks"><h2 class="backlinks-label" data-toc-skip>Referenced by (${list.length})</h2><div class="backlinks-list">${chips}</div></section>`;
+}
+
+function syncTopJumpBar(jumpItems) {
+  const top = els.panel?.querySelector(".panel-top");
+  if (!top) return;
+  const existing = top.querySelector(".jump-bar");
+  const html = jumpBarHtml(jumpItems);
+  if (existing && html) existing.outerHTML = html;
+  else if (existing) existing.remove();
+  else if (html) top.insertAdjacentHTML("beforeend", html);
+}
+
+function renderEditPanel(node) {
+  disconnectRailObserver();
+  els.panel.innerHTML = `
+    <div class="panel-top">
+      <div class="panel-bar"><button type="button" class="textish" data-act="cancel-edit">Cancel</button><span>Edit topic</span><button type="button" class="textish strong" data-act="save">Save</button></div>
+    </div>
+    <div class="panel-body">
+    <label class="field">Title<input id="f-title" value="${escapeHtml(node.title)}"></label>
+    <label class="field">Summary<textarea id="f-summary" rows="3">${escapeHtml(node.summary)}</textarea></label>
+    <label class="field">Your notes <span class="hint-text">tidied version, shown first in Source notes</span><textarea id="f-tidy" rows="12">${escapeHtml(node.tidy || node.text || "")}</textarea></label>
+    <label class="field">Original wording <span class="hint-text">kept verbatim; toggle inside Source notes</span><textarea id="f-text" rows="8">${escapeHtml(node.text)}</textarea></label>
+    <label class="field">Expanded explanation <span class="hint-text">added by Grokimus; yours to edit</span><textarea id="f-expanded" rows="10">${escapeHtml(node.expanded || "")}</textarea></label>
+    <label class="field">Key points <span class="hint-text">3–5 short revision bullets, one per line. Leave blank on headings and glossaries.</span><textarea id="f-keypoints" rows="5">${escapeHtml((node.keyPoints || []).join("\n"))}</textarea></label>
+    <p class="hint-text">Lines that start with @@ name a source. ### is a heading, “- ” is a bullet, and “| a | b |” is a table.</p>
+    <label class="field">Sources <span class="hint-text">codes, comma separated</span><input id="f-docs" value="${escapeHtml((node.docs || []).join(", "))}"></label>
+    <label class="field">Tags<input id="f-tags" value="${escapeHtml((node.tags || []).join(", "))}"></label>
+    <div class="row-actions"><button type="button" class="solid" data-act="save">Save on this device</button></div>
+    </div>`;
+  syncPanelStickyHeight();
 }
 
 export function renderPanel() {
@@ -357,10 +436,11 @@ export function renderPanel() {
   }
   noteOpenedTopic(id);
   const node = state.index.byId.get(id);
-  const crumbs = [...ancestorIds(state.index, id)].reverse();
-  const crumbHtml = crumbs
-    .map((cid) => `<button type="button" data-act="open" data-id="${escapeHtml(cid)}">${escapeHtml(state.index.byId.get(cid).title)}</button>`)
-    .join(`<span class="sep">/</span>`);
+  if (state.editing) {
+    renderEditPanel(node);
+    return;
+  }
+
   const kidLinks = (state.index.children.get(id) || [])
     .map((kid) => {
       const child = state.index.byId.get(kid);
@@ -383,79 +463,86 @@ export function renderPanel() {
   const orphan = !node.parentId && id !== state.index.rootId || (node.parentId && !state.index.byId.has(node.parentId));
   const orphanNote = orphan ? `<p class="banner">This topic has a missing parent and is not shown in the outline.</p>` : "";
 
-  if (state.editing) {
-    disconnectRailObserver();
-    els.panel.innerHTML = `
-      <div class="panel-top">
-        <div class="panel-bar"><button type="button" class="textish" data-act="cancel-edit">Cancel</button><span>Edit topic</span><button type="button" class="textish strong" data-act="save">Save</button></div>
-      </div>
-      <div class="panel-body">
-      <label class="field">Title<input id="f-title" value="${escapeHtml(node.title)}"></label>
-      <label class="field">Summary<textarea id="f-summary" rows="3">${escapeHtml(node.summary)}</textarea></label>
-      <label class="field">Your notes <span class="hint-text">tidied version, shown first on the topic</span><textarea id="f-tidy" rows="12">${escapeHtml(node.tidy || node.text || "")}</textarea></label>
-      <label class="field">Original wording <span class="hint-text">kept verbatim; one tap away on the topic page</span><textarea id="f-text" rows="8">${escapeHtml(node.text)}</textarea></label>
-      <label class="field">Expanded explanation <span class="hint-text">added by Grokimus; yours to edit</span><textarea id="f-expanded" rows="10">${escapeHtml(node.expanded || "")}</textarea></label>
-      <label class="field">Key points <span class="hint-text">3–5 short revision bullets, one per line. Leave blank on headings and glossaries.</span><textarea id="f-keypoints" rows="5">${escapeHtml((node.keyPoints || []).join("\n"))}</textarea></label>
-      <p class="hint-text">Lines that start with @@ name a source. ### is a heading, “- ” is a bullet, and “| a | b |” is a table.</p>
-      <label class="field">Sources <span class="hint-text">codes, comma separated</span><input id="f-docs" value="${escapeHtml((node.docs || []).join(", "))}"></label>
-      <label class="field">Tags<input id="f-tags" value="${escapeHtml((node.tags || []).join(", "))}"></label>
-      <div class="row-actions"><button type="button" class="solid" data-act="save">Save on this device</button></div>
-      </div>`;
-    syncPanelStickyHeight();
-    return;
-  }
-
   const ownNotes = String(node.tidy || "").trim() || String(node.text || "").trim();
   const hasExpanded = Boolean(String(node.expanded || "").trim());
-  const grokimusAdded = (node.tags || []).includes("grokimus-added");
-  const grokBadge = grokimusAdded
+  const grokBadge = (node.tags || []).includes("grokimus-added")
     ? `<span class="added-badge">Added by Grokimus</span>`
     : "";
-  const canToggle = hasOriginalToggle(node);
-  const yourNotes = ownNotes
-    ? `<section class="your-notes">
-         <div class="your-notes-bar">
-           <div class="your-notes-label">${escapeHtml(YOUR_NOTES_LABEL)}</div>
-           ${canToggle ? `<button type="button" class="wording-toggle" data-act="wording" aria-pressed="${state.showOriginal ? "true" : "false"}">${state.showOriginal ? escapeHtml(SHOW_TIDIED) : escapeHtml(SHOW_ORIGINAL)}</button>` : ""}
-         </div>
-         <div id="your-notes-body" class="notes"></div>
-       </section>`
-    : "";
-  // Teaching lead (before Exam tips). If there is no owner text, show it in the open.
-  // Exam tips, Memory aids and Practice are always visible, never behind More depth.
   const leadHtml = hasExpanded ? renderLead(node) : "";
   const hasLead = Boolean(leadHtml);
-  const expandInOpen = hasLead && !ownNotes;
-  const more = hasLead
-    ? (expandInOpen
-      ? `<div id="depth-body" class="notes grokimus-open"></div>`
-      : `<button type="button" class="depth-btn" data-act="depth" aria-expanded="${state.depthOpen ? "true" : "false"}">${state.depthOpen ? "Hide depth" : "More depth"}</button>
-       <div id="depth-body" class="notes" ${state.depthOpen ? "" : "hidden"}></div>`)
-    : "";
-  const studyLayers = renderStudyLayers(node);
+  const showOwnOpen = Boolean(ownNotes) && !hasLead;
+  const primaryMd = hasLead ? splitExpanded(node.expanded || "").lead : displayNotes(node, state.showOriginal);
+  const showSummary = shouldShowSummary(node, primaryMd);
+  const studyParts = hasExpanded
+    ? renderStudyParts(node)
+    : { exam: "", memory: "", practice: "", seeAlso: "", hasPractice: false };
+  const keyPointsHtml = renderKeyPoints(node);
+  const keyTermsHtml = renderKeyTerms(node);
   const fullSecs = sectionsOf(node);
-  const fullNotes = fullSecs.length
-    ? `<details class="full-notes" ${state.fullNotesOpen ? "open" : ""}>
-         <summary>${escapeHtml(FULL_NOTES_LABEL)}</summary>
-         <div id="full-notes-body" class="full-notes-body notes"></div>
-       </details>`
+  const canToggle = hasOriginalToggle(node);
+  const wordingBtn = canToggle
+    ? `<div class="source-notes-bar"><button type="button" class="wording-toggle" data-act="wording" aria-pressed="${state.showOriginal ? "true" : "false"}">${state.showOriginal ? escapeHtml(SHOW_TIDIED) : escapeHtml(SHOW_ORIGINAL)}</button></div>`
     : "";
 
-  const keyTermsHtml = renderKeyTerms(node);
-  const keyPointsHtml = renderKeyPoints(node);
-  const jumpItems = [];
-  if (node.summary || ownNotes || hasLead) jumpItems.push({ id: "panel-explanation", label: "Explanation" });
-  if (keyPointsHtml) jumpItems.push({ id: "panel-key-points", label: "Key points" });
-  if (studyLayers.includes("id=\"panel-exam-tips\"")) jumpItems.push({ id: "panel-exam-tips", label: "Exam tips" });
-  if (studyLayers.includes("id=\"panel-memory-aids\"")) jumpItems.push({ id: "panel-memory-aids", label: "Memory aids" });
-  if (studyLayers.includes("id=\"panel-practice\"")) jumpItems.push({ id: "panel-practice", label: "Practice" });
-  if (keyTermsHtml) jumpItems.push({ id: "panel-key-terms", label: "Key terms" });
+  const openFallbackHtml = showOwnOpen
+    ? `<div class="explanation-prose">${wordingBtn}<div id="your-notes-body" class="notes"></div></div>`
+    : "";
+  const drawerHasOwn = !showOwnOpen && Boolean(ownNotes);
+  const drawerHasFull = fullSecs.length > 0;
+  const sourceNotesHtml = buildSourceNotesHtml({
+    label: escapeHtml(SOURCE_NOTES_LABEL),
+    open: state.fullNotesOpen,
+    drawerHasOwn,
+    drawerHasFull,
+    wordingBtn,
+  });
+
+  const related = railRelatedFor(node);
+  const seeAlsoBlockHtml = studyParts.seeAlso || mobileRelatedHtml(related);
+  const recall = recallPanelState({
+    recallMode: state.recallMode,
+    revealedForId: state.recallRevealedId,
+    nodeId: id,
+    hasPractice: studyParts.hasPractice,
+  });
+
+  const explanationHtml = `<div id="panel-explanation">
+    ${showSummary ? `<p class="summary">${escapeHtml(node.summary)}</p>` : ""}
+    ${link}
+    ${docs || tags ? `<div class="chips">${docs}${tags}</div>` : ""}
+    ${keyPointsHtml}
+    ${hasLead ? leadHtml : openFallbackHtml}
+  </div>`;
+  const calloutStackHtml = (studyParts.exam || studyParts.memory || (!recall.active && studyParts.practice))
+    ? `<div class="study-stack">${studyParts.exam}${studyParts.memory}${recall.active ? "" : studyParts.practice}</div>`
+    : "";
+
+  const jumpMeta = {
+    showExplanation: Boolean(showSummary || hasLead || showOwnOpen),
+    keyPointsHtml,
+    studyParts,
+    keyTermsHtml,
+    hasSeeAlso: Boolean(seeAlsoBlockHtml),
+  };
+  ui.lastJumpMeta = jumpMeta;
+  const jumpItems = buildJumpItems({ ...jumpMeta, bodyHidden: recall.bodyHidden });
   ui.lastJumpItems = jumpItems;
+
+  const studyFlowHtml = buildStudyFlowHtml({
+    recall,
+    hasPractice: studyParts.hasPractice,
+    practiceHtml: studyParts.practice,
+    personalNote: personalNoteHtml(id),
+    explanationHtml,
+    calloutStackHtml,
+    sourceNotesHtml,
+    keyTermsHtml,
+    seeAlsoBlockHtml,
+  });
 
   els.panel.innerHTML = `
     <div class="panel-top" style="--c:${branchColor(id)}">
       <div class="panel-bar">
-        <div class="crumbs">${crumbHtml}</div>
         ${topicReadinessHtml(node)}
         ${panelStudyActions(id)}
       </div>
@@ -465,20 +552,8 @@ export function renderPanel() {
     <div class="panel-body">
     <div class="panel-main">
     ${hiddenNote}${orphanNote}
-    <div id="panel-explanation">
-    ${node.summary ? `<p class="summary">${escapeHtml(node.summary)}</p>` : ""}
-    ${link}
-    ${docs || tags ? `<div class="chips">${docs}${tags}</div>` : ""}
-    ${yourNotes}
-    ${expandInOpen ? more : ""}
-    ${keyPointsHtml}
-    ${!expandInOpen ? more : ""}
-    </div>
-    ${studyLayers}
-    ${keyTermsHtml}
-    ${fullNotes}
-    ${kidLinks ? `<h2 class="subhead">Subtopics</h2><div class="subtopics">${kidLinks}</div>` : ""}
-    ${personalNoteHtml(id)}
+    ${studyFlowHtml}
+    ${kidLinks ? `<h2 class="subhead" data-toc-skip>Subtopics</h2><div class="subtopics">${kidLinks}</div>` : ""}
     ${backlinksHtml(id)}
     ${topicPagerHtml(id)}
     </div>
@@ -486,13 +561,9 @@ export function renderPanel() {
 
   const notesBody = $("your-notes-body");
   if (notesBody) notesBody.innerHTML = renderYourNotes(node, state.showOriginal);
-  if ((expandInOpen || state.depthOpen) && hasLead) {
-    const box = $("depth-body");
-    if (box) box.innerHTML = renderDepth(node);
-  }
   if (state.fullNotesOpen && fullSecs.length) fillFullNotes(node);
   applyAbbrs();
-  rebuildPageRail(node, jumpItems);
+  rebuildPageRail(node, jumpItems, { hideTerms: recall.bodyHidden });
   requestAnimationFrame(() => {
     syncPanelStickyHeight();
     updateRailCurrent();
@@ -508,7 +579,34 @@ export function onPanelClick(e) {
   else if (act === "open-ref") openNode(btn.dataset.id, { push: true });
   else if (act === "open-glossary") openGlossary({ push: true });
   else if (act === "bookmark") toggleBookmark(state.selected);
-  else if (act === "revise-branch") {
+  else if (act === "toggle-recall") {
+    state.recallMode = !state.recallMode;
+    state.recallRevealedId = null;
+    writeRecallMode(localStorage, state.recallMode);
+    renderPanel();
+  } else if (act === "reveal-study") {
+    const node = state.index.byId.get(state.selected);
+    const body = $("panel-study-body");
+    if (!node || !body) return;
+    const reveal = state.recallRevealedId !== state.selected;
+    state.recallRevealedId = reveal ? state.selected : null;
+    body.hidden = !reveal;
+    btn.setAttribute("aria-expanded", String(reveal));
+    btn.classList.toggle("is-revealed", reveal);
+    btn.textContent = reveal ? "Hide explanation" : "Reveal explanation";
+    const jumpItems = ui.lastJumpMeta
+      ? buildJumpItems({ ...ui.lastJumpMeta, bodyHidden: !reveal })
+      : [];
+    ui.lastJumpItems = jumpItems;
+    syncTopJumpBar(jumpItems);
+    if (reveal) applyAbbrs();
+    rebuildPageRail(node, jumpItems, { hideTerms: !reveal });
+    scheduleTableMark();
+    requestAnimationFrame(() => {
+      syncPanelStickyHeight();
+      updateRailCurrent();
+    });
+  } else if (act === "revise-branch") {
     const id = state.selected;
     const subject = subjectOfNode(state.index, state.subjects, id);
     if (subject) {
@@ -547,22 +645,10 @@ export function onPanelClick(e) {
     const box = $("your-notes-body");
     if (box && node) box.innerHTML = renderYourNotes(node, state.showOriginal);
     applyAbbrs();
-    rebuildPageRail(node, ui.lastJumpItems || []);
+    const hideTerms = Boolean(state.recallMode && state.recallRevealedId !== state.selected);
+    rebuildPageRail(node, ui.lastJumpItems || [], { hideTerms });
     btn.setAttribute("aria-pressed", state.showOriginal ? "true" : "false");
     btn.textContent = state.showOriginal ? SHOW_TIDIED : SHOW_ORIGINAL;
-  } else if (act === "depth") {
-    state.depthOpen = !state.depthOpen;
-    const box = $("depth-body");
-    const node = state.index.byId.get(state.selected);
-    if (state.depthOpen && box && node && !box.dataset.ready) {
-      box.innerHTML = renderDepth(node);
-      box.dataset.ready = "1";
-      applyAbbrs();
-    }
-    if (box) box.hidden = !state.depthOpen;
-    rebuildPageRail(node, ui.lastJumpItems || []);
-    btn.setAttribute("aria-expanded", state.depthOpen ? "true" : "false");
-    btn.textContent = state.depthOpen ? "Hide depth" : "More depth";
   } else if (act === "edit") {
     state.editing = true;
     renderPanel();
