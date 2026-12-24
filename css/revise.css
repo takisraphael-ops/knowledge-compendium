@@ -15,7 +15,6 @@
   line-height: 1;
 }
 body.revise-open #stage { display: none !important; }
-body.revise-open .search-wrap,
 body.revise-open .util-field,
 body.revise-open #doc-filter,
 body.revise-open #count { display: none; }

@@ -102,12 +102,14 @@ export function renderNav() {
       const span = document.createElement("span");
       span.className = "current";
       span.textContent = crumb.label;
+      span.title = crumb.label;
       span.setAttribute("aria-current", "page");
       li.appendChild(span);
     } else {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = crumb.label;
+      btn.title = crumb.label;
       if (crumb.kind === "home") btn.dataset.nav = "home";
       else if (crumb.kind === "glossary") btn.dataset.nav = "glossary";
       else if (crumb.kind === "subject") {

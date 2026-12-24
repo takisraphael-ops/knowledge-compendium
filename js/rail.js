@@ -36,7 +36,7 @@ export function relatedPages({ id, parentId, childrenOf, titleOf, cap = RELATED_
 }
 
 function railLabel(item) {
-  if (item.id === "panel-practice") return "Practice puzzle(s)";
+  if (item.id === "panel-practice") return "Practice";
   return item.label;
 }
 

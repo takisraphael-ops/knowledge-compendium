@@ -3,22 +3,11 @@
  * Supports Coach Mode (untimed, instant 4-option rationales, trap badges, log to topic note)
  * and Timed Exam Mode (15Q / 50Q, live countdown, navigator, flag, Score Report & review).
  */
-import { escapeHtml } from "./notes.js";
+import { escapeHtml, inline } from "./notes.js";
 import {
-  EXAM_PRESETS,
-  PASS_SCALED,
-  SY0_801_DOMAINS,
-  buildExamSession,
-  clearExamStore,
-  filterQuestions,
-  gradeExamSession,
-  loadExamStore,
-  loadMcqPack,
-  missedQuestionIds,
-  originalOptionIndex,
-  recordExamAttempt,
-  recordQuestionOutcome,
-  saveExamStore,
+  EXAM_PRESETS, PASS_SCALED, SY0_801_DOMAINS, buildExamSession, clearExamStore,
+  filterQuestions, gradeExamSession, loadExamStore, loadMcqPack, missedQuestionIds,
+  originalOptionIndex, recordExamAttempt, recordQuestionOutcome, saveExamStore,
 } from "./mcq.js";
 import { R, reviseApi } from "./revise-state.js";
 
@@ -82,7 +71,8 @@ export function tickExamClock() {
   const left = (R.exam.endsAt || 0) - Date.now();
   const el = R.hooks?.els?.revise?.querySelector("[data-exam-clock]");
   if (el) {
-    el.textContent = reviseApi.formatClock(left);
+    const next = reviseApi.formatClock(left);
+    if (el.textContent !== next) el.textContent = next;
     el.classList.toggle("is-warn", left > 60 * 1000 && left <= 5 * 60 * 1000);
     el.classList.toggle("is-low", left <= 60 * 1000);
   }
@@ -220,13 +210,13 @@ function rationaleListHtml(item, showResult) {
         <span class="exam-rat-letter">${LETTERS[dispPos]}</span>
         <span class="exam-rat-mark">${mark}</span>
       </div>
-      <p class="exam-rat-opt">${escapeHtml(q.options[origIdx])}</p>
-      <p class="exam-rat-why">${escapeHtml(q.rationales[origIdx])}</p>
+      <p class="exam-rat-opt">${inline(q.options[origIdx])}</p>
+      <p class="exam-rat-why">${inline(q.rationales[origIdx])}</p>
     </li>`;
   }).join("");
   return `<div class="exam-rationales">
     <div class="exam-rat-bar">
-      <h4>Option Breakdown</h4>
+      <h2>Option Breakdown</h2>
       <span class="exam-trap-badge">${escapeHtml(q.trapType)}</span>
     </div>
     <ul class="exam-rat-list">${rows}</ul>
@@ -268,7 +258,7 @@ function optionListHtml(item, isLocked) {
     return `<div class="exam-opt-row ${cls}">
       <button type="button" class="exam-opt-btn" data-act="exam-pick" data-pos="${dispPos}" aria-pressed="${picked ? "true" : "false"}" ${isLocked ? "disabled" : ""}>
         <span class="exam-opt-letter">${letter}</span>
-        <span class="exam-opt-text">${escapeHtml(item.question.options[origIdx])}</span>
+        <span class="exam-opt-text">${inline(item.question.options[origIdx])}</span>
         ${statusGlyph}
       </button>
       <button type="button" class="exam-strike-btn" data-act="exam-strike" data-pos="${dispPos}" aria-pressed="${struck ? "true" : "false"}" aria-label="${struck ? `Restore option ${letter}` : `Strike through option ${letter}`}" ${isLocked ? "disabled" : ""}>${struck ? "Undo" : "Strike"}</button>
@@ -399,6 +389,7 @@ export function finishExam(reason = "user") {
       store = recordExamAttempt(store, exam, report, exam.finishedAt);
     }
     saveExamStore(reviseApi.safeStorage(), store);
+    R.hooks?.onStudyDataChanged?.();
     exam.saved = true;
   }
   R.examReviewFilter = "missed-flagged";
@@ -552,6 +543,7 @@ export function onExamClick(act, btn) {
   if (act === "exam-clear") {
     if (!window.confirm("Clear all SY0-801 MCQ progress and timed exam history?")) return;
     clearExamStore(reviseApi.safeStorage());
+    R.hooks?.onStudyDataChanged?.();
     R.examDomain = "all";
     reviseApi.render();
     R.hooks?.toast?.("Mock exam history cleared.");
@@ -635,6 +627,7 @@ export function onExamClick(act, btn) {
     const ok = item.pickedPos === item.correctPos;
     const store = recordQuestionOutcome(loadExamStore(reviseApi.safeStorage()), item.question.id, ok);
     saveExamStore(reviseApi.safeStorage(), store);
+    R.hooks?.onStudyDataChanged?.();
     reviseApi.render();
   } else if (act === "exam-flag") {
     item.flagged = !item.flagged;
@@ -695,6 +688,7 @@ export function onExamKey(e) {
     item.locked = true;
     const store = recordQuestionOutcome(loadExamStore(reviseApi.safeStorage()), item.question.id, item.pickedPos === item.correctPos);
     saveExamStore(reviseApi.safeStorage(), store);
+    R.hooks?.onStudyDataChanged?.();
     reviseApi.render();
   }
 }

@@ -28,33 +28,6 @@
   color: var(--teal);
 }
 
-.ov-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  margin: 0 0 18px;
-  padding: 12px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-}
-.ov-strip-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ov-strip-stat span {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.ov-strip-stat strong { font-size: 15px; font-weight: 750; color: var(--ink); }
-.ov-strip-continue {
-  margin-left: auto;
-  max-width: min(100%, 280px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .ov-mock-status {
   margin: 0 0 16px;
   font-size: 14px;
@@ -71,23 +44,6 @@
   text-transform: uppercase;
 }
 
-.rev-mock-setup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin: 4px 0 8px;
-}
-.rev-mock-setup select {
-  font-weight: 450;
-  color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  min-height: 44px;
-  min-width: 5.5rem;
-}
 .mock-history { margin-top: 16px; }
 .mock-stats { margin-bottom: 8px; }
 .mock-trend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
@@ -106,11 +62,6 @@
 .mock-fail {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 14%, var(--panel));
-}
-.mock-verdict {
-  display: inline-flex;
-  margin: 0 0 10px;
-  font-size: 14px;
 }
 .mock-attempt {
   border: 1px solid var(--line);
@@ -167,15 +118,8 @@
 .rev-mock-grades { grid-template-columns: 1fr 1fr; }
 
 @media (max-width: 700px) {
-  .ov-strip { padding: 10px 12px; }
-  .ov-strip-continue { margin-left: 0; max-width: 100%; }
-  .rev-mock-setup { align-items: stretch; }
-  .rev-mock-setup .rev-start,
-  .rev-mock-setup .rev-new-limit,
-  .rev-mock-setup select { width: 100%; }
   .mock-domains li { align-items: flex-start; }
   .mock-domains li span:last-child { white-space: normal; text-align: right; }
-  .bookmark-btn { min-height: 44px; }
   .ready-drill { width: 100%; }
   .ready-strip { align-items: stretch; }
   .ready-score, .ready-weak { flex: 1 1 100%; }

@@ -160,7 +160,8 @@ export function tickDrillClock() {
     return;
   }
   if (el) {
-    el.textContent = formatClock(left);
+    const next = formatClock(left);
+    if (el.textContent !== next) el.textContent = next;
     el.classList.toggle("is-low", left <= 60 * 1000);
   }
 }
@@ -178,7 +179,8 @@ export function tickMockClock() {
   const left = R.mock.endsAt - Date.now();
   const el = R.hooks?.els?.revise?.querySelector("[data-mock-clock]");
   if (el) {
-    el.textContent = formatClock(left);
+    const next = formatClock(left);
+    if (el.textContent !== next) el.textContent = next;
     el.classList.toggle("is-low", left <= 60 * 1000);
   }
   if (left <= 0) finishMock("time");

@@ -393,7 +393,7 @@ mark.own-passage, .own-passage-block {
 .notes img {
   max-width: 100%;
 }
-.notes .table-wrap, .your-notes .table-wrap, .expanded-block .table-wrap, .full-notes .table-wrap {
+.notes .table-wrap, .full-notes .table-wrap {
   max-width: 100%;
   width: 100%;
   min-width: 0;
@@ -401,7 +401,7 @@ mark.own-passage, .own-passage-block {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
-.notes .table-wrap > table, .your-notes .table-wrap > table, .expanded-block .table-wrap > table, .full-notes .table-wrap > table {
+.notes .table-wrap > table, .full-notes .table-wrap > table {
   width: 100%;
   min-width: 100%;
   max-width: none;
@@ -412,7 +412,7 @@ mark.own-passage, .own-passage-block {
   border-top: 1px solid var(--line);
   margin: 1.1em 0;
 }
-.notes, .your-notes, .expanded-block, .study-callout, .key-terms, .term-run, .full-notes, .study-stack {
+.notes, .study-callout, .key-terms, .term-run, .full-notes, .study-stack {
   max-width: 100%;
   min-width: 0;
   overflow-x: hidden;

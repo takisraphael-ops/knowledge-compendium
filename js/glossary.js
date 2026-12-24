@@ -818,10 +818,6 @@ function bindGlossaryDom(root, opts) {
       filterTimer = setTimeout(() => paintList(root, { ...opts, query: q }), 80);
     });
   }
-  if (io) {
-    io.disconnect();
-    io = null;
-  }
 }
 
 export function initGlossary(nextHooks) {
@@ -844,6 +840,12 @@ export function showGlossary({ slug, branch, returnTo, query } = {}) {
 }
 
 export function hideGlossary() {
+  clearTimeout(filterTimer);
+  filterTimer = 0;
+  if (io) {
+    io.disconnect();
+    io = null;
+  }
   if (!hooks?.els?.glossary) return;
   const el = hooks.els.glossary;
   el.innerHTML = "";
@@ -859,4 +861,5 @@ export function isGlossaryVisible() {
 
 export function clearGlossarySession() {
   hideGlossary();
+  catalog = { entries: [], bySlug: new Map(), size: 0 };
 }

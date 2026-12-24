@@ -6,7 +6,10 @@
  * are the reader's own `kc-pbq-v1` map.
  */
 import { decryptJson, encryptJson } from "./crypto.js";
+import { loadExamStore, mergeExamStore, sanitizeExamStore, saveExamStore } from "./mcq.js";
 import { loadPbqProgress, mergePbqProgress, sanitizePbqProgress, savePbqProgress } from "./pbq.js";
+import { RECALL_MODE_KEY } from "./reader-content.js";
+import { TEXT_SIZE_KEY } from "./reader-polish.js";
 import { loadStore, sanitizeScope, sanitizeStore, saveStore } from "./schedule.js";
 
 export const PROGRESS_VERSION = 1;
@@ -16,12 +19,11 @@ export const RECENT_KEY = "kc-recent-v1";
 export const NOTES_KEY = "kc-notes-v1";
 export const INBOX_KEY = "kc-inbox-v1";
 export const MOCK_HISTORY_KEY = "kc-mock-history-v1";
+export const LENS_CHOICE_KEY = "kc-lens-choice-v1";
 export const NOTE_TEXT_CAP = 50000;
 export const INBOX_TEXT_CAP = 8000;
 export const INBOX_CAP = 400;
 export const THEME_KEY = "kc-theme-v1";
-export const VIEW_MODE_KEY = "kc-view-mode-v1";
-export const AUTOFOLD_KEY = "kc-autofold-v1";
 export const HISTORY_CAP = 50;
 export const RECENT_CAP = 40;
 export const BOOKMARK_CAP = 500;
@@ -40,10 +42,12 @@ function hasOwn(obj, key) {
   return Boolean(obj) && Object.prototype.hasOwnProperty.call(obj, key);
 }
 
+const FORBIDDEN_IDS = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString"]);
+
 export function cleanId(id, max = 120) {
   if (typeof id !== "string") return "";
   const s = id.trim();
-  if (!s || s.length > max || !ID_RE.test(s)) return "";
+  if (!s || s.length > max || !ID_RE.test(s) || FORBIDDEN_IDS.has(s)) return "";
   return s;
 }
 
@@ -87,7 +91,7 @@ export function sanitizeNotes(raw) {
     const text = rec.text.length > NOTE_TEXT_CAP ? rec.text.slice(0, NOTE_TEXT_CAP) : rec.text;
     if (!text.trim()) continue;
     const at = Number(rec.updatedAt);
-    const prev = out[clean];
+    const prev = hasOwn(out, clean) ? out[clean] : null;
     const note = { text, updatedAt: Number.isFinite(at) ? at : 0 };
     if (!prev || note.updatedAt >= prev.updatedAt) out[clean] = note;
   }
@@ -100,7 +104,7 @@ export function mergeNotes(current, incoming) {
   const inc = sanitizeNotes(incoming);
   const out = { ...cur };
   for (const [id, note] of Object.entries(inc)) {
-    const prev = out[id];
+    const prev = hasOwn(out, id) ? out[id] : null;
     if (!prev || note.updatedAt > prev.updatedAt) out[id] = note;
   }
   return out;
@@ -303,22 +307,23 @@ export function sanitizePrefs(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   const prefs = {};
   if (src.theme === "dark" || src.theme === "light") prefs.theme = src.theme;
-  if (src.viewMode === "map" || src.viewMode === "outline") prefs.viewMode = src.viewMode;
-  if (typeof src.autoFold === "boolean") prefs.autoFold = src.autoFold;
-  else if (src.autoFold === "0" || src.autoFold === "1" || src.autoFold === "false" || src.autoFold === "true") {
-    prefs.autoFold = src.autoFold === "1" || src.autoFold === "true";
-  }
   if (src.examVersion === "701" || src.examVersion === "801") prefs.examVersion = src.examVersion;
+  if (src.lensId === "sy0-801" || src.lensId === "sy0-701" || src.lensId === "cs0-003") prefs.lensId = src.lensId;
+  if (typeof src.recallMode === "boolean") prefs.recallMode = src.recallMode;
+  else if (src.recallMode === "0" || src.recallMode === "1") prefs.recallMode = src.recallMode === "1";
+  if (src.textSize === "compact" || src.textSize === "default" || src.textSize === "large") prefs.textSize = src.textSize;
   return prefs;
 }
 
 export function normalizePrefs(raw) {
   const p = sanitizePrefs(raw);
+  const examVersion = p.examVersion === "701" ? "701" : "801";
   return {
-    theme: p.theme || "light",
-    viewMode: p.viewMode || "map",
-    autoFold: p.autoFold !== false,
-    examVersion: p.examVersion === "701" ? "701" : "801",
+    theme: p.theme || "dark",
+    examVersion,
+    lensId: p.lensId || (examVersion === "701" ? "sy0-701" : "sy0-801"),
+    recallMode: Boolean(p.recallMode),
+    textSize: p.textSize || "default",
   };
 }
 
@@ -587,7 +592,7 @@ function stampScope(store, examVersion) {
   return store;
 }
 
-export function buildProgressBundle({ srs, mockHistory, bookmarks, recent, notes, inbox, pbq, prefs, exportedAt } = {}) {
+export function buildProgressBundle({ srs, mockHistory, bookmarks, recent, notes, inbox, pbq, exam, prefs, exportedAt } = {}) {
   const normPrefs = normalizePrefs(prefs);
   const store = stampScope(sanitizeStore(srs), normPrefs.examVersion);
   const when = typeof exportedAt === "string" && exportedAt.trim() ? exportedAt : new Date().toISOString();
@@ -603,6 +608,7 @@ export function buildProgressBundle({ srs, mockHistory, bookmarks, recent, notes
     notes: sanitizeNotes(notes),
     inbox: sanitizeInbox(inbox),
     pbq: sanitizePbqProgress(pbq),
+    exam: sanitizeExamStore(exam),
     prefs: normPrefs,
   };
 }
@@ -610,7 +616,7 @@ export function buildProgressBundle({ srs, mockHistory, bookmarks, recent, notes
 export function coerceToBundle(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw progressError("malformed");
   const legacy = !hasOwn(raw, "version") && raw.cards && typeof raw.cards === "object";
-  const versioned = raw.version === PROGRESS_VERSION && ["srs", "mockHistory", "bookmarks", "recent", "prefs", "notes", "inbox", "pbq"].some((k) => hasOwn(raw, k));
+  const versioned = raw.version === PROGRESS_VERSION && ["srs", "mockHistory", "bookmarks", "recent", "prefs", "notes", "inbox", "pbq", "exam"].some((k) => hasOwn(raw, k));
   if (!legacy && !versioned) throw progressError("malformed");
   if (raw.version != null && raw.version !== PROGRESS_VERSION && !legacy) throw progressError("malformed");
   const prefs = sanitizePrefs(legacy ? {} : raw.prefs);
@@ -625,6 +631,7 @@ export function coerceToBundle(raw) {
     notes: legacy ? {} : sanitizeNotes(raw.notes),
     inbox: legacy || !hasOwn(raw, "inbox") ? [] : sanitizeInbox(raw.inbox),
     pbq: legacy || !hasOwn(raw, "pbq") ? {} : sanitizePbqProgress(raw.pbq),
+    exam: legacy || !hasOwn(raw, "exam") ? sanitizeExamStore(null) : sanitizeExamStore(raw.exam),
     prefs,
     has: {
       srs: legacy || hasOwn(raw, "srs"),
@@ -634,6 +641,7 @@ export function coerceToBundle(raw) {
       notes: !legacy && hasOwn(raw, "notes"),
       inbox: !legacy && hasOwn(raw, "inbox"),
       pbq: !legacy && hasOwn(raw, "pbq"),
+      exam: !legacy && hasOwn(raw, "exam"),
       prefs: !legacy && hasOwn(raw, "prefs"),
     },
     legacy: Boolean(legacy),
@@ -645,9 +653,10 @@ export function mergeProgress(localBundle, incomingRaw, { replace = false } = {}
   const incoming = incomingRaw?.has && incomingRaw?.srs ? incomingRaw : coerceToBundle(incomingRaw);
   const prefs = { ...normalizePrefs(local.prefs) };
   if (incoming.prefs.theme) prefs.theme = incoming.prefs.theme;
-  if (incoming.prefs.viewMode) prefs.viewMode = incoming.prefs.viewMode;
-  if (typeof incoming.prefs.autoFold === "boolean") prefs.autoFold = incoming.prefs.autoFold;
   if (incoming.prefs.examVersion) prefs.examVersion = incoming.prefs.examVersion;
+  if (incoming.prefs.lensId) prefs.lensId = incoming.prefs.lensId;
+  if (typeof incoming.prefs.recallMode === "boolean") prefs.recallMode = incoming.prefs.recallMode;
+  if (incoming.prefs.textSize) prefs.textSize = incoming.prefs.textSize;
   const notes = incoming.has?.notes === false
     ? local.notes
     : (replace ? incoming.notes : mergeNotes(local.notes, incoming.notes));
@@ -659,6 +668,10 @@ export function mergeProgress(localBundle, incomingRaw, { replace = false } = {}
   const pbq = incoming.has?.pbq
     ? (replace ? incoming.pbq : mergePbqProgress(local.pbq, incoming.pbq))
     : local.pbq;
+  // A file written before the Mock Exam bank existed has no `exam` field. Leave local stats alone.
+  const exam = incoming.has?.exam
+    ? (replace ? incoming.exam : mergeExamStore(local.exam, incoming.exam))
+    : local.exam;
 
   if (replace) {
     return buildProgressBundle({
@@ -670,6 +683,7 @@ export function mergeProgress(localBundle, incomingRaw, { replace = false } = {}
       notes,
       inbox,
       pbq,
+      exam,
       prefs,
     });
   }
@@ -683,6 +697,7 @@ export function mergeProgress(localBundle, incomingRaw, { replace = false } = {}
     notes,
     inbox,
     pbq,
+    exam,
     prefs,
   });
 }
@@ -731,13 +746,15 @@ export async function readProgressPayload(text, key) {
 export function readPrefs(storage, srs) {
   const store = srs || loadStore(storage);
   const theme = storage?.getItem?.(THEME_KEY);
-  const viewMode = storage?.getItem?.(VIEW_MODE_KEY);
-  const auto = storage?.getItem?.(AUTOFOLD_KEY);
+  const lensId = storage?.getItem?.(LENS_CHOICE_KEY);
+  const recallRaw = storage?.getItem?.(RECALL_MODE_KEY);
+  const textSize = storage?.getItem?.(TEXT_SIZE_KEY);
   return normalizePrefs({
     theme: theme === "dark" || theme === "light" ? theme : undefined,
-    viewMode: viewMode === "outline" || viewMode === "map" ? viewMode : undefined,
-    autoFold: auto == null ? undefined : !(auto === "0" || auto === "false" || auto === "off"),
     examVersion: store?.settings?.scope?.examVersion,
+    lensId: lensId === "sy0-801" || lensId === "sy0-701" || lensId === "cs0-003" ? lensId : undefined,
+    recallMode: recallRaw == null ? undefined : recallRaw === "1",
+    textSize: textSize === "compact" || textSize === "default" || textSize === "large" ? textSize : undefined,
   });
 }
 
@@ -754,6 +771,7 @@ export function collectProgress(storage, { srs, theme, examVersion } = {}) {
     notes: loadNotes(storage),
     inbox: loadInbox(storage),
     pbq: loadPbqProgress(storage),
+    exam: loadExamStore(storage),
     prefs,
   });
 }
@@ -768,9 +786,13 @@ export function writeProgress(storage, bundle) {
   saveNotes(safe.notes, storage);
   saveInbox(safe.inbox, storage);
   savePbqProgress(safe.pbq, storage);
+  saveExamStore(storage, safe.exam);
   if (safe.prefs.theme) storage.setItem(THEME_KEY, safe.prefs.theme);
-  if (safe.prefs.viewMode) storage.setItem(VIEW_MODE_KEY, safe.prefs.viewMode);
-  storage.setItem(AUTOFOLD_KEY, safe.prefs.autoFold ? "1" : "0");
+  if (safe.prefs.lensId) storage.setItem(LENS_CHOICE_KEY, safe.prefs.lensId);
+  if (safe.prefs.recallMode) storage.setItem(RECALL_MODE_KEY, "1");
+  else storage.removeItem?.(RECALL_MODE_KEY);
+  if (safe.prefs.textSize === "compact" || safe.prefs.textSize === "large") storage.setItem(TEXT_SIZE_KEY, safe.prefs.textSize);
+  else storage.removeItem?.(TEXT_SIZE_KEY);
   return safe;
 }
 

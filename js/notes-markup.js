@@ -64,19 +64,28 @@ function italicize(s) {
   return s.replace(/(?<![A-Za-z0-9\\])\*(?![\s*])([^*\n]*?[^\s*])\*(?![A-Za-z0-9])/g, "<em>$1</em>");
 }
 
+function inlineCore(t) {
+  let out = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  return out;
+}
+
 export function inline(s) {
   let t = escapeHtml(s);
-  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
-  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  const links = [];
   t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_m, label, url) => {
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    const idx = links.length;
+    links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${inlineCore(label)}</a>`);
+    return `\u0000LINK${idx}\u0000`;
   });
-  t = mapTextOutsideProtectedTags(t, (seg) => seg.replace(/https?:\/\/[^\s<]+/g, (m) => {
+  t = inlineCore(t);
+  t = mapTextOutsideProtectedTags(t, (seg) => seg.replace(/https?:\/\/[^\s<\u0000]+/g, (m) => {
     const trail = m.match(/[),.;:]+$/)?.[0] || "";
     const core = trail ? m.slice(0, -trail.length) : m;
     return `<a href="${core}" target="_blank" rel="noopener noreferrer">${core}</a>${trail}`;
   }));
   t = mapTextOutsideProtectedTags(t, italicize);
+  t = t.replace(/\u0000LINK(\d+)\u0000/g, (_m, idx) => links[Number(idx)] || "");
   return t;
 }
 
@@ -444,7 +453,7 @@ export function renderTermRuns(parsed) {
   const rows = parsed.items.map((item) => {
     const id = termLinker ? String(termLinker(item.term) || "").trim().replace(/^#/, "") : "";
     const name = id
-      ? `<a class="term-run-link" href="${SITE}/#${escapeHtml(id)}">${inline(item.term)}</a>`
+      ? `<a class="term-run-link" href="#${escapeHtml(id)}">${inline(item.term)}</a>`
       : `<span class="term-run-name">${inline(item.term)}</span>`;
     return `<div class="term-item"><dt>${name}</dt><dd>${inline(item.def)}</dd></div>`;
   }).join("");

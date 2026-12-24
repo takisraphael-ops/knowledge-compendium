@@ -75,7 +75,7 @@ button { cursor: pointer; }
 .solid:disabled { opacity: 0.6; cursor: progress; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
 .row-actions button, #edits-menu button, .tool,
-.outline-toolbar button, .rev-back, .panel-revise, .depth-btn,
+.outline-toolbar button, .rev-back, .panel-revise,
 .inbox-export button, .inbox-item-actions button {
   background: var(--panel-elevated);
   color: var(--ink);
@@ -87,7 +87,7 @@ button { cursor: pointer; }
   box-shadow: var(--shadow-sm);
 }
 .row-actions button:hover, #edits-menu button:hover, .tool:hover,
-.outline-toolbar button:hover, .rev-back:hover, .panel-revise:hover, .depth-btn:hover,
+.outline-toolbar button:hover, .rev-back:hover, .panel-revise:hover,
 .inbox-export button:hover, .inbox-item-actions button:hover {
   border-color: color-mix(in srgb, var(--teal) 55%, var(--line-strong));
   color: var(--teal);
@@ -218,6 +218,7 @@ body.glossary-open #outline-toggle { display: none !important; }
   min-width: 0;
   max-width: 100%;
 }
+.map-breadcrumb li:first-child { flex: 0 0 auto; }
 .map-breadcrumb li + li::before {
   content: "›";
   margin: 0 6px;
@@ -507,10 +508,6 @@ kbd {
   border-radius: 50%;
   background: currentColor;
   flex: none;
-}
-#edits-btn.has-edits {
-  background: color-mix(in srgb, var(--teal) 14%, transparent);
-  color: var(--teal);
 }
 @media (max-width: 960px) {
   .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }

@@ -81,7 +81,7 @@ function sanitizeStore(raw) {
   store.settings.scope = sanitizeScope(raw.settings?.scope);
   const cards = raw.cards && typeof raw.cards === "object" ? raw.cards : {};
   for (const [id, rec] of Object.entries(cards)) {
-    if (typeof id !== "string" || !/^[qt]:[^:]+:/.test(id)) continue;
+    if (typeof id !== "string" || !/^(?:[qt]:[^:]+:|k:[^:]+$)/.test(id)) continue;
     const clean = sanitizeCard(rec);
     if (clean) store.cards[id] = clean;
   }

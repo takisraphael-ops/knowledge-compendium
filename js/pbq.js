@@ -63,11 +63,13 @@ export async function loadPbqPack(key, deps = {}) {
   return pending;
 }
 
+const FORBIDDEN_IDS = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString"]);
+
 function asId(v, max = 120) {
   if (typeof v === "number" && Number.isInteger(v) && v >= 0) v = String(v);
   if (typeof v !== "string") return "";
   const s = v.trim();
-  if (!s || s.length > max || !ID_RE.test(s)) return "";
+  if (!s || s.length > max || !ID_RE.test(s) || FORBIDDEN_IDS.has(s)) return "";
   return s;
 }
 
@@ -448,7 +450,8 @@ export function mergePbqProgress(current, incoming) {
   const inc = sanitizePbqProgress(incoming);
   const out = { ...cur };
   for (const [id, rec] of Object.entries(inc)) {
-    out[id] = mergePbqRecord(out[id], rec);
+    const prev = Object.prototype.hasOwnProperty.call(out, id) ? out[id] : null;
+    out[id] = mergePbqRecord(prev, rec);
   }
   return out;
 }

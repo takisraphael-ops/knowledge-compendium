@@ -365,13 +365,21 @@ export function wireChrome() {
       downOutside = false;
     });
   }
+  els.palette?.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    closePalette({ restoreFocus: true });
+  });
   els.search.addEventListener("input", () => {
     state.query = els.search.value;
     clearTimeout(ui.searchTimer);
     ui.searchTimer = setTimeout(() => runSearch({ focus: false }), 100);
   });
   els.search.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closePalette({ restoreFocus: true });
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       movePaletteCursor(e.key === "ArrowDown" ? 1 : -1);
     } else if (e.key === "Enter") {

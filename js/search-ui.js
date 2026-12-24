@@ -51,8 +51,13 @@ export function refreshPaletteIfOpen() {
   runSearch({ focus: false });
 }
 
+let lastFocusBeforePalette = null;
+
 export function openPalette() {
   if (!els.palette || !els.search || !state.index) return;
+  if (!els.palette.open && typeof document !== "undefined") {
+    lastFocusBeforePalette = document.activeElement;
+  }
   app.closeUtilMenu?.();
   if (ui.inboxOpen) app.closeInbox?.({ focus: false });
   ensureSearchBuilt();
@@ -67,17 +72,42 @@ export function openPalette() {
   runSearch({ focus: false });
 }
 
-export function closePalette() {
+export function closePalette({ restoreFocus = true } = {}) {
   const dialog = els.palette;
+  const target = lastFocusBeforePalette;
+  lastFocusBeforePalette = null;
   if (!dialog) return;
+  els.search?.setAttribute("aria-expanded", "false");
+  els.search?.removeAttribute("aria-activedescendant");
   if (dialog.open) {
     if (typeof dialog.close === "function") dialog.close();
     else dialog.removeAttribute("open");
   }
+  if (restoreFocus && target && typeof target.focus === "function" && typeof document !== "undefined" && document.contains(target) && !els.app?.hidden) {
+    target.focus({ preventScroll: true });
+  }
 }
 
 export function hideSearchDropdown() {
-  closePalette();
+  closePalette({ restoreFocus: false });
+}
+
+export function clearSearchSession() {
+  clearTimeout(ui.searchTimer);
+  ui.searchTimer = 0;
+  closePalette({ restoreFocus: false });
+  state.query = "";
+  state.searchIndex = null;
+  state.searchFilter = "all";
+  state.dropdownHits = [];
+  state.paletteFlat = [];
+  state.paletteCursor = 0;
+  state.hits = [];
+  state.hitCursor = 0;
+  state.hitAncestors = new Set();
+  if (els.search) els.search.value = "";
+  if (els.searchResults) els.searchResults.innerHTML = "";
+  if (els.matchLabel) els.matchLabel.textContent = "";
 }
 
 export function dropdownLimit() {
@@ -168,9 +198,18 @@ export function markCurrentHit() {
   app.flushOutlineScroll?.();
 }
 
+function cleanSnippetText(s) {
+  return String(s || "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1$2")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*|`/g, "");
+}
+
 export function snippetHtml(snippet) {
   if (!snippet) return "";
-  return `<span class="sr-snip">${escapeHtml(snippet.before)}<mark class="sr-mark">${escapeHtml(snippet.match)}</mark>${escapeHtml(snippet.after)}</span>`;
+  return `<span class="sr-snip">${escapeHtml(cleanSnippetText(snippet.before))}<mark class="sr-mark">${escapeHtml(cleanSnippetText(snippet.match))}</mark>${escapeHtml(cleanSnippetText(snippet.after))}</span>`;
 }
 
 function paletteItemHtml(item, q) {
@@ -185,18 +224,19 @@ function paletteItemHtml(item, q) {
         : "sr-badge";
   const mine = item.noteMatch ? `<span class="sr-badge sr-note">My note</span>` : "";
   const badge = item.badge ? `<span class="${badgeCls}">${escapeHtml(item.badge)}</span>` : "";
+  const cleanSub = item.subtitle ? cleanSnippetText(item.subtitle) : "";
   const snip = item.snippet
     ? snippetHtml(item.snippet)
-    : item.subtitle
-      ? `<span class="sr-snip">${escapeHtml(item.subtitle.slice(0, 115))}${item.subtitle.length > 115 ? "…" : ""}</span>`
+    : cleanSub
+      ? `<span class="sr-snip">${escapeHtml(cleanSub.slice(0, 115))}${cleanSub.length > 115 ? "…" : ""}</span>`
       : "";
-  return `<button type="button" id="${optId}" class="sr-item${active ? " active" : ""}" role="option" aria-selected="${active ? "true" : "false"}" data-pal-index="${item.flatIndex}">
+  return `<div id="${optId}" class="sr-item${active ? " active" : ""}" role="option" tabindex="-1" aria-selected="${active ? "true" : "false"}" data-pal-index="${item.flatIndex}">
     <span class="sr-top">
       <span class="sr-title">${highlightTitle(item.title, item.alt || q)}</span>
       <span class="sr-badges">${mine}${badge}</span>
     </span>
     ${snip}
-  </button>`;
+  </div>`;
 }
 
 export function renderSearchDropdown(paletteArg, topicHitsArg) {
@@ -230,8 +270,10 @@ export function renderSearchDropdown(paletteArg, topicHitsArg) {
     ? `<div class="sr-more">${topicHits.length - 5} more matching topics — refine your query to narrow down</div>`
     : "";
 
-  box.innerHTML = `<div class="sr-filters" role="group" aria-label="Filter topics">${filters}</div>${altNote}<div class="sr-list" role="listbox" aria-label="Search results">${groupsHtml}</div>${empty}${more}`;
-  const activeItem = (palette.flat || [])[state.paletteCursor];
+  box.innerHTML = `<div class="sr-filters" role="group" aria-label="Filter topics">${filters}</div>${altNote}<div id="search-results-list" class="sr-list" role="listbox" aria-label="Search results">${groupsHtml}</div>${empty}${more}`;
+  const flat = palette.flat || [];
+  const activeItem = flat[state.paletteCursor];
+  els.search?.setAttribute("aria-expanded", String(Boolean(els.palette?.open && flat.length)));
   if (activeItem && els.search) els.search.setAttribute("aria-activedescendant", `cmd-opt-${activeItem.flatIndex}`);
   else els.search?.removeAttribute("aria-activedescendant");
 }

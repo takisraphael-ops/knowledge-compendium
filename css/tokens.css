@@ -42,11 +42,11 @@
   --code-bg: #f1f5f9;
   --ink: #0f172a;
   --ink-soft: #334155;
-  --muted: #64748b;
+  --muted: #475569;
   --line: #e2e8f0;
   --line-strong: #cbd5e1;
-  --teal: #0284c7;
-  --good: #059669;
+  --teal: #035e91;
+  --good: #047857;
   --danger: #dc2626;
   --amber: #b45309;
   --on-accent: #ffffff;
@@ -58,7 +58,7 @@
   --tint-mint-ink: #065f46;
   --tint-lavender-bg: #f0f9ff;
   --tint-lavender-border: #bae6fd;
-  --tint-lavender-ink: #0369a1;
+  --tint-lavender-ink: #035e91;
   --diagram-bg: #ffffff;
   --diagram-border: #cbd5e1;
   --specular-top: inset 0 1px 0 transparent;

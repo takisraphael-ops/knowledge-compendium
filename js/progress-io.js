@@ -17,6 +17,8 @@ import {
   getReviseStore,
   reloadReviseFromStorage,
 } from "./revise.js";
+import { writeRecallMode } from "./reader-content.js";
+import { applyTextSize, writeTextSize } from "./reader-polish.js";
 import { rebuildSearchIndex } from "./search-ui.js";
 import { app, els, state, store, ui } from "./state.js";
 import { closeModal, downloadText, openModal, toast } from "./ui-kit.js";
@@ -58,6 +60,18 @@ export function applyImportedPrefs(prefs) {
   if (!prefs) return;
   if (prefs.theme === "dark" || prefs.theme === "light") app.applyTheme(prefs.theme);
   if (prefs.examVersion === "701" || prefs.examVersion === "801") applyImportedExamVersion(prefs.examVersion);
+  if (prefs.lensId === "sy0-801" || prefs.lensId === "sy0-701" || prefs.lensId === "cs0-003") {
+    app.syncActiveLens?.(prefs.lensId);
+  }
+  if (typeof prefs.recallMode === "boolean") {
+    state.recallMode = prefs.recallMode;
+    state.recallRevealedId = null;
+    try { writeRecallMode(localStorage, prefs.recallMode); } catch { /* ignore */ }
+  }
+  if (prefs.textSize === "compact" || prefs.textSize === "default" || prefs.textSize === "large") {
+    try { writeTextSize(localStorage, prefs.textSize); } catch { /* ignore */ }
+    applyTextSize(prefs.textSize, document, els.textSizeBtn);
+  }
   if (!state.index || state.mode === "revise" || state.mode === "glossary") return;
   app.syncSurface();
 }

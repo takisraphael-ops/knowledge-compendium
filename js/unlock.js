@@ -1,21 +1,25 @@
 // Passphrase gate, branch loading/decryption, remembered unlock, and lock flow.
 
+import { clearAbbrIndex } from "./abbr.js";
 import { wireChrome } from "./chrome.js";
 import { b64ToBytes, decryptJson, DEFAULT_ITERATIONS, deriveKey } from "./crypto.js";
 import { cancelDeferredBuild, prefetchExamSidecars, rebuildDerived, refreshDueBadge } from "./derived.js";
+import { closeDiagramLightbox } from "./diagram-lightbox.js";
 import { loadEdits } from "./edits-overlay.js";
 import { clearGlossarySession } from "./glossary.js";
 import { forgetKey, LEGACY_KEY_STORE, readSavedKey, saveKey } from "./keystore.js";
+import { emptyEdits } from "./model.js";
 import { closeUtilMenu } from "./nav.js";
+import { setTermLinker } from "./notes-markup.js";
 import { wireOfflineStatus } from "./offline.js";
 import { wireOutlineDrawer } from "./outline-view.js";
-import { closeInbox, flushPersonalNote } from "./personal-notes.js";
+import { closeInbox, discardPersonalNoteDraft, flushPersonalNote } from "./personal-notes.js";
 import { ensureGistSync, paintGistSync } from "./progress-io.js";
 import { clearReviseSession } from "./revise.js";
 import { applyRoute } from "./router.js";
-import { hideSearchDropdown } from "./search-ui.js";
-import { DATA_BASE, deferred, els, LOCK_FLAG, state, store, ui } from "./state.js";
-import { toast } from "./ui-kit.js";
+import { clearSearchSession } from "./search-ui.js";
+import { cardScopeCache, DATA_BASE, deferred, els, LOCK_FLAG, state, store, ui } from "./state.js";
+import { closeModal, toast } from "./ui-kit.js";
 
 export async function boot() {
   wireChrome();
@@ -117,7 +121,7 @@ export async function onPassphrase(event) {
     els.gateStatus.textContent = "Decrypting notes…";
     await openCompendium(key);
   } catch (err) {
-    console.error(err);
+    if (err?.code !== "decrypt") console.error(err);
     if (!state.key) store.lock();
     els.gateError.textContent = unlockFailureMessage(err);
     els.gateStatus.textContent = "";
@@ -198,24 +202,41 @@ export async function openCompendium(key) {
 export function lock() {
   closeUtilMenu();
   flushPersonalNote();
+  discardPersonalNoteDraft();
   ui.gistSync?.clearMemoryToken();
   closeInbox({ focus: false });
-  hideSearchDropdown();
+  closeModal();
+  closeDiagramLightbox();
+  clearSearchSession();
   clearReviseSession();
   clearGlossarySession();
+  clearAbbrIndex();
+  setTermLinker(null);
   store.lock();
   state.key = null;
   ui.railObserver?.disconnect?.();
   ui.railObserver = null;
+  clearTimeout(ui.tableMarkTimer);
+  ui.tableMarkTimer = 0;
   cancelDeferredBuild();
   deferred.glossary = false;
   deferred.search = false;
-  state.searchIndex = null;
-  state.dropdownHits = [];
-  state.paletteFlat = [];
-  state.paletteCursor = 0;
-  state.hits = [];
-  state.searchFilter = "all";
+  cardScopeCache.clear();
+  state.baseNodes = [];
+  state.baseById = new Map();
+  state.edits = emptyEdits();
+  state.sections = {};
+  state.index = null;
+  state.selected = null;
+  state.lastPanelId = null;
+  state.editing = false;
+  state.recallRevealedId = null;
+  state.glossaryReturn = null;
+  state.reviseReturn = null;
+  state.expanded = new Set();
+  state.mode = "overview";
+  state.slug = null;
+  state.focusId = null;
   state.outlineFilter = "all";
   state.lensPack = null;
   state.pbqPack = null;
@@ -223,20 +244,31 @@ export function lock() {
   state.sy0801NodeIds = new Set();
   state.activeLensId = "";
   state.activeLensNodeIds = new Set();
-  state.baseNodes = [];
-  state.sections = {};
-  state.index = null;
-  state.selected = null;
-  state.editing = false;
-  state.recallRevealedId = null;
-  state.expanded = new Set();
-  state.mode = "overview";
-  state.slug = null;
-  state.focusId = null;
   state.subjects = [];
   state.nodeBranch = new Map();
   state.backlinks = new Map();
   state.drawerOpen = false;
+  if (els.panel) {
+    els.panel.innerHTML = "";
+    els.panel.hidden = true;
+  }
+  if (els.overviewGrid) {
+    els.overviewGrid.innerHTML = "";
+    els.overviewGrid.dataset.key = "";
+    els.overviewGrid.hidden = true;
+  }
+  if (els.editsMenu) {
+    els.editsMenu.innerHTML = "";
+    els.editsMenu.hidden = true;
+  }
+  if (els.breadcrumb) els.breadcrumb.replaceChildren();
+  if (els.subjectSwitch) {
+    els.subjectSwitch.innerHTML = "";
+    els.subjectSwitch.dataset.html = "";
+  }
+  if (els.docFilter) els.docFilter.innerHTML = "";
+  if (els.brand) els.brand.textContent = "Knowledge Compendium";
+  document.title = "Knowledge Compendium";
   if (els.outlineTree) {
     els.outlineTree.innerHTML = "";
     els.outlineTree.dataset.key = "";

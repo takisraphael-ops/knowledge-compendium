@@ -28,14 +28,12 @@
 :root[data-theme="dark"] #subject-switch,
 :root[data-theme="dark"] .subtopic,
 :root[data-theme="dark"] .rev-card,
-:root[data-theme="dark"] .gloss-card,
 :root[data-theme="dark"] .outline-toolbar button {
   background: var(--panel-elevated);
   border-color: var(--line-strong);
   color: var(--ink);
 }
-:root[data-theme="dark"] .rev-card,
-:root[data-theme="dark"] .gloss-card {
+:root[data-theme="dark"] .rev-card {
   box-shadow: var(--specular-top), var(--shadow-sm);
 }
 :root[data-theme="dark"] .ov-card {
@@ -47,13 +45,11 @@
   border-color: var(--line);
   color: var(--ink-soft);
 }
-:root[data-theme="dark"] .search-wrap input { background: transparent; color: var(--ink); }
 :root[data-theme="dark"] .sr-mark,
 :root[data-theme="dark"] .sr-title mark {
   background: color-mix(in srgb, var(--amber) 32%, transparent);
   color: var(--ink);
 }
-:root[data-theme="dark"] .match-nav button:hover,
 :root[data-theme="dark"] .icon-btn:hover,
 :root[data-theme="dark"] .tool:hover {
   background: color-mix(in srgb, var(--ink) 8%, var(--panel-elevated));
