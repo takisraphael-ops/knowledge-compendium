@@ -1,5 +1,6 @@
 import { renderPuzzleBlock } from "./puzzle.js";
 import { hasExplodedParts } from "./exploded.js";
+import { dedupeKeyPoints } from "./reader-content.js";
 import {
   SITE, collectUntilHeading, escapeHtml, extractPracticePairs, formatInlineBold, inline,
   renderParagraph, renderTable, sanitizeOneSvg, splitRow, studyCalloutKind, wrapStudyCallout,
@@ -269,6 +270,7 @@ export function renderNotes(text, opts = {}) {
 export const EXPANDED_LABEL = "Expanded explanation (added by Grokimus)";
 
 export const YOUR_NOTES_LABEL = "Your notes";
+export const SOURCE_NOTES_LABEL = "Source notes";
 export const SHOW_ORIGINAL = "Show original wording";
 export const SHOW_TIDIED = "Show tidied version";
 
@@ -401,14 +403,14 @@ function renderPractice(body) {
   return { html, seeAlso: after };
 }
 
-/** Teaching lead only (before Exam tips). Used under More depth, or open when there are no owner notes. */
+/** Teaching lead only (before Exam tips). Rendered open as calm editorial prose. */
 export function renderLead(node) {
   const { lead } = splitExpanded(node?.expanded || "");
   if (!lead.trim()) return "";
-  return `<section class="expanded-block"><div class="expanded-label">Further explanation</div>${renderNotes(lead)}</section>`;
+  return `<div class="explanation-prose notes">${renderNotes(lead)}</div>`;
 }
 
-/** Expanded explanation only (shown under More depth). Study layers are rendered separately, always open. */
+/** Expanded explanation only (kept for back-compat). */
 export function renderExpanded(node) {
   return renderLead(node);
 }
@@ -418,8 +420,8 @@ export function renderDepth(node) {
   return renderLead(node);
 }
 
-/** Exam tips, Memory aids and Practice, always visible in the panel flow. */
-export function renderStudyLayers(node) {
+/** Individual study layer fragments so Recall Mode can place Practice above the hidden body. */
+export function renderStudyParts(node) {
   const parts = splitExpanded(node?.expanded || "");
   const examPeeled = peelSeeAlso(parts.exam);
   const memPeeled = peelSeeAlso(parts.memory);
@@ -427,9 +429,18 @@ export function renderStudyLayers(node) {
   const memory = memPeeled.body.trim() ? wrapStudyCallout("memory", renderNotes(memPeeled.body)) : "";
   const prac = renderPractice(parts.practice);
   const seeSrc = [prac.seeAlso, memPeeled.seeAlso, examPeeled.seeAlso].find((s) => String(s || "").trim()) || "";
-  const seeHtml = seeSrc.trim() ? renderNotes(seeSrc) : "";
-  if (!exam && !memory && !prac.html && !seeHtml) return "";
-  return `<div class="study-stack">${exam}${memory}${prac.html}</div>${seeHtml}`;
+  let seeAlso = seeSrc.trim() ? renderNotes(seeSrc) : "";
+  if (seeAlso && !seeAlso.includes("see-also-block")) {
+    seeAlso = `<section id="panel-see-also" class="see-also-block" aria-label="See also">${seeAlso}</section>`;
+  }
+  return { exam, memory, practice: prac.html, seeAlso, hasPractice: Boolean(prac.html) };
+}
+
+/** Exam tips, Memory aids and Practice, always visible in the panel flow. */
+export function renderStudyLayers(node) {
+  const { exam, memory, practice, seeAlso } = renderStudyParts(node);
+  if (!exam && !memory && !practice && !seeAlso) return "";
+  return `<div class="study-stack">${exam}${memory}${practice}</div>${seeAlso}`;
 }
 
 export const FULL_NOTES_LABEL = "Full notes (from your original document)";
@@ -597,16 +608,16 @@ export function renderKeyTerms(node) {
   </details>`;
 }
 
-/** Always-visible Key points box: 3–5 revision bullets, never behind More depth. */
+/** Un-boxed editorial Key points list with render-time echo deduplication against Exam tips. */
 export function renderKeyPoints(node) {
-  const items = Array.isArray(node?.keyPoints) ? node.keyPoints.map((s) => String(s || "").trim()).filter(Boolean) : [];
+  const { items } = dedupeKeyPoints(node?.keyPoints, splitExpanded(node?.expanded || "").exam);
   if (!items.length) return "";
   const lis = items.map((s) => `<li>${inline(s)}</li>`).join("");
   const note = node?.keyPointsFromOwner
     ? `<p class="key-points-note">Drawn from the Key Points table in your notes on this page.</p>`
     : "";
-  return `<section id="panel-key-points" class="study-callout study-callout-keypoints">
-    <div class="study-callout-label">Key points</div>
+  return `<section id="panel-key-points" class="key-points-section">
+    <h2 class="section-eyebrow" data-toc-skip>Key points</h2>
     <ul class="key-points-list">${lis}</ul>
     ${note}
   </section>`;

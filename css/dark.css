@@ -112,18 +112,13 @@
 :root[data-theme="dark"] figure.kc-diagram figcaption a {
   color: var(--teal);
 }
-:root[data-theme="dark"] .your-notes,
-:root[data-theme="dark"] .expanded-block,
+:root[data-theme="dark"] .source-notes,
 :root[data-theme="dark"] .full-notes,
 :root[data-theme="dark"] .src-block {
   background: var(--panel);
   border-color: var(--line);
   color: var(--ink);
 }
-:root[data-theme="dark"] .your-notes { border-left-color: var(--amber); }
-:root[data-theme="dark"] .your-notes-label { color: var(--amber); }
-:root[data-theme="dark"] .expanded-block { border-left-color: var(--good); }
-:root[data-theme="dark"] .expanded-label { color: var(--good); }
 :root[data-theme="dark"] .notes th {
   background: var(--surface);
   color: var(--ink);

@@ -221,7 +221,7 @@ function renderSeeAlso(text) {
   const last = buf.trim().replace(/^[;·,\s]+|[;·,\s]+$/g, "");
   if (last) parts.push(last);
   if (parts.length < 2) return "";
-  return `<p class="see-also-label">See also</p><ul class="see-also-list">${parts.map((item) => `<li>${inline(item)}</li>`).join("")}</ul>`;
+  return `<section id="panel-see-also" class="see-also-block" aria-label="See also"><h2 class="see-also-label" data-toc-skip>See also</h2><ul class="see-also-list">${parts.map((item) => `<li>${inline(item)}</li>`).join("")}</ul></section>`;
 }
 
 export function renderParagraph(trimmed) {

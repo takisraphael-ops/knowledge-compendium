@@ -26,6 +26,7 @@ export function captureReturnState() {
     depthOpen: !!state.depthOpen,
     fullNotesOpen: !!state.fullNotesOpen,
     showOriginal: !!state.showOriginal,
+    recallRevealedId: state.recallRevealedId || null,
     details,
     branch: app.subjectBySlug(state.slug)?.slug || state.nodeBranch.get(state.selected) || "",
     selectedId: state.selected,

@@ -150,10 +150,12 @@ export function applyRoute({ restore = null } = {}) {
     state.depthOpen = !!restore.depthOpen;
     state.fullNotesOpen = !!restore.fullNotesOpen;
     state.showOriginal = !!restore.showOriginal;
+    state.recallRevealedId = restore.recallRevealedId || null;
   } else {
     state.depthOpen = false;
     state.fullNotesOpen = false;
     state.showOriginal = false;
+    state.recallRevealedId = null;
   }
   if (state.mode === "subject" && state.focusId) state.expanded.add(state.focusId);
   if (state.selected) {
@@ -184,6 +186,7 @@ export function openOverview({ push = true } = {}) {
   state.depthOpen = false;
   state.fullNotesOpen = false;
   state.showOriginal = false;
+  state.recallRevealedId = null;
   writeRoute({ push });
   app.draw();
   app.renderPanel();
@@ -210,6 +213,7 @@ export function openSubject(slug, { focusId = null, selectedId = null, push = tr
   state.depthOpen = false;
   state.fullNotesOpen = false;
   state.showOriginal = false;
+  state.recallRevealedId = null;
   state.expanded.add(nextFocus);
   if (state.selected) {
     for (const a of ancestorIds(state.index, state.selected)) state.expanded.add(a);
@@ -247,6 +251,7 @@ export function clearSelection({ push = true } = {}) {
   state.editing = false;
   state.depthOpen = false;
   state.fullNotesOpen = false;
+  state.recallRevealedId = null;
   writeRoute({ push });
   app.draw();
   app.renderPanel();
@@ -271,6 +276,7 @@ export function select(id, { toggle = false, push = true } = {}) {
     state.depthOpen = false;
     state.fullNotesOpen = false;
     state.showOriginal = false;
+    state.recallRevealedId = null;
     writeRoute({ push });
     app.draw();
     app.renderPanel();
@@ -281,6 +287,7 @@ export function select(id, { toggle = false, push = true } = {}) {
   state.depthOpen = false;
   state.fullNotesOpen = false;
   state.showOriginal = false;
+  state.recallRevealedId = null;
   const kids = app.visibleKids(id);
   const canToggle = toggle && kids.length && id !== app.layoutRoot();
   const closing = canToggle && state.expanded.has(id);

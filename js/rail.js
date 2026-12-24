@@ -79,6 +79,7 @@ function relLabel(rel) {
   if (rel === "parent") return "Parent";
   if (rel === "child") return "Child";
   if (rel === "sibling") return "Sibling";
+  if (rel === "see-also") return "See also";
   return "";
 }
 

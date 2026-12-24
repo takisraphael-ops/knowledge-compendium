@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v32";
+const CACHE = "kc-app-v33";
 const SHELL = [
   "./",
   "./index.html",
@@ -53,6 +53,7 @@ const SHELL = [
   "./js/search.js",
   "./js/notes.js",
   "./js/notes-markup.js",
+  "./js/reader-content.js",
   "./js/crypto.js",
   "./js/route.js",
   "./js/cards.js",

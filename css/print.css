@@ -32,7 +32,9 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  .rev-tabs, .pbq-moves, .rev-pbq-actions, .ready-drill, .ready-clock, .ready-timeup, .ready-actions { display: none !important; }
+  .rev-tabs, .pbq-moves, .rev-pbq-actions, .ready-drill, .ready-clock, .ready-timeup, .ready-actions,
+  .recall-toggle, .recall-bar, .recall-cue { display: none !important; }
+  #panel-study-body[hidden] { display: block !important; }
   #revise { overflow: visible !important; height: auto !important; background: #fff !important; }
   .rev-top { position: static !important; background: none !important; }
   .ready-domain, .ready-tile { break-inside: avoid; page-break-inside: avoid; }

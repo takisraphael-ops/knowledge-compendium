@@ -128,6 +128,8 @@ export const state = {
   depthOpen: false,
   fullNotesOpen: false,
   showOriginal: false,
+  recallMode: false,
+  recallRevealedId: null,
   sections: {},
   query: "",
   searchFilter: "all",
@@ -180,4 +182,5 @@ export const ui = {
   diagramReturnFocus: null,
   tableMarkTimer: 0,
   railObserver: null,
+  lastJumpMeta: null,
 };

@@ -17,6 +17,7 @@ import { runSiteShell, runSiteShellFinal, runArchitectureChecks } from "../tests
 import { runSealedStorage } from "../tests/sealed-storage.mjs";
 import { runUxPart2 } from "../tests/ux-part2.mjs";
 import { runMcq } from "../tests/mcq.mjs";
+import { runReaderRedesign } from "../tests/reader-redesign.mjs";
 
 await runNotes();
 await runModel();
@@ -38,6 +39,7 @@ await runSiteShell();
 await runHighlight();
 await runSealedStorage();
 await runUxPart2();
+await runReaderRedesign();
 await runSiteShellFinal();
 await runArchitectureChecks();
 
