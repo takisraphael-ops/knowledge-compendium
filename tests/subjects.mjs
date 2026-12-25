@@ -602,9 +602,108 @@ export async function runSubjects() {
     humDeepEIds.every((id) => checkDeepLeaf(id, "edeep")) &&
     humDeepHIds.every((id) => checkDeepLeaf(id, "hdeep"));
 
+  // --- Biology PR 1: 20 reparentings, hygiene, 28 worked examples, 8 blook* Look-Alikes ---
+  const bioReparents = [
+    ["bio8", "bio7", "bio5"], ["bio23", "bio22", "bio20"], ["bio28", "bio25", "bio20"], ["bio32", "bio31", "bio20"],
+    ["bio35", "bio34", "bio33"], ["bio44", "bio43", "bio33"], ["bio48", "bio47", "bio46"], ["bio51", "bio50", "bio46"],
+    ["bio61", "bio60", "bio46"], ["bio63", "bio62", "bio46"], ["bio75", "bio74", "bio66"], ["bio82", "bio81", "bio79"],
+    ["bio90", "bio89", "bio88"], ["bio94", "bio93", "bio88"], ["bio113", "bio112", "bio96"], ["bio115", "bio114", "bio96"],
+    ["bio128", "bio127", "bio125"], ["bio131", "bio130", "bio125"], ["bio136", "bio135", "bio125"], ["bio141", "bio140", "bio138"],
+  ];
+  const bioChildren = new Map();
+  for (const n of byId.values()) {
+    if (!bioChildren.has(n.parentId)) bioChildren.set(n.parentId, []);
+    bioChildren.get(n.parentId).push(n.id);
+  }
+  const bioNodes = [...byId.values()].filter((n) => n.id === "p2" || /^bio\d/.test(n.id) || n.id === "blook" || n.id.startsWith("blook-"));
+  const bioSingleChildCount = bioNodes.filter((n) => (bioChildren.get(n.id) || []).length === 1).length;
+  const bioReparentOk =
+    bioSingleChildCount === 0 &&
+    (bioChildren.get("bio51") || []).length === 6 &&
+    bioReparents.every(([child, unlocked, newParent]) => {
+      const c = byId.get(child);
+      const u = byId.get(unlocked);
+      if (!c || c.parentId !== newParent || !u || (bioChildren.get(unlocked) || []).length !== 0) return false;
+      const p = parsePracticePairs(u.expanded || "");
+      const dk = dedupeKeyPoints(u.keyPoints, splitExpanded(u.expanded || "").exam);
+      return p.ok && p.items.length === 3 && u.keyPoints?.length >= 3 && dk.items.length === u.keyPoints.length && dk.droppedExam === 0;
+    });
+
+  let bioStarLeaks = 0;
+  let bioBadKps = 0;
+  for (const n of bioNodes) {
+    for (const field of ["text", "tidy", "expanded"]) {
+      const lines = String(n[field] || "").replace(/\r\n/g, "\n").split("\n");
+      let inFence = false;
+      let inBlock = false;
+      for (const raw of lines) {
+        const s = raw.trim();
+        if (/^```/.test(s)) { inFence = !inFence; continue; }
+        if (!inFence && /^:::\s*\w+/.test(s)) { inBlock = true; continue; }
+        if (!inFence && inBlock && s === ":::") { inBlock = false; continue; }
+        if (inFence || inBlock) continue;
+        const stripped = inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "");
+        if (stripped.includes("*")) bioStarLeaks += 1;
+      }
+    }
+    if (n.summary && inline(n.summary).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) {
+      bioStarLeaks += 1;
+    }
+    for (const kp of n.keyPoints || []) {
+      const s = String(kp);
+      if ((s.match(/\(/g) || []).length !== (s.match(/\)/g) || []).length) bioBadKps += 1;
+      if ((s.match(/\*\*/g) || []).length % 2 !== 0) bioBadKps += 1;
+      if (inline(s).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) bioStarLeaks += 1;
+    }
+  }
+  const bioHygieneOk =
+    bioStarLeaks === 0 &&
+    bioBadKps === 0 &&
+    ["bio115", "bio131", "bio195", "bio196"].every((id) => {
+      const t = byId.get(id)?.title || "";
+      return t.length > 0 && t.length <= 60 && !/:\s*$/.test(t);
+    });
+
+  const bioBackfillIds = [
+    "bio220", "bio222", "bio224", "bio231", "bio235", "bio237",
+    "bio146", "bio155", "bio158", "bio176", "bio183", "bio193",
+    "bio130", "bio134", "bio210", "bio214", "bio277", "bio279", "bio112", "bio208",
+    "bio297", "bio298", "bio291", "bio311", "bio316", "bio327", "bio25", "bio37",
+  ];
+  const bioDiagCounts = [["bio220", 2], ["bio297", 1], ["bio316", 1]];
+  const bioBackfillOk =
+    bioDiagCounts.every(([id, cnt]) => ((byId.get(id)?.expanded || "").match(/:::\s*diagram[\s\S]*?^:::/gm) || []).length === cnt) &&
+    bioBackfillIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || !/### Worked example/i.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded || "");
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && n.keyPoints?.length >= 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
+  const bioLookAlikeIds = [
+    "blook-cells", "blook-neuro", "blook-hormones", "blook-acidbase",
+    "blook-immune", "blook-metabolism", "blook-nutrition",
+  ];
+  const bioLookAlikesOk =
+    byId.get("blook")?.parentId === "p2" &&
+    !("text" in (byId.get("blook") || {})) &&
+    !/^###\s+Practice\b/im.test(byId.get("blook")?.expanded || "") &&
+    /^\|.*\|/m.test(byId.get("blook")?.expanded || "") &&
+    (byId.get("blook")?.keyPoints?.length || 0) >= 2 &&
+    dedupeKeyPoints(byId.get("blook")?.keyPoints, splitExpanded(byId.get("blook")?.expanded || "").exam).droppedExam === 0 &&
+    bioLookAlikeIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "blook" || "text" in n) return false;
+      if (!/^\|.*\|/m.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded || "");
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && n.keyPoints?.length >= 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,714 unique nodes with valid parents and seven subjects",
-    byId.size === 2714 &&
+    "decrypted data preserves all 2,722 unique nodes with valid parents and seven subjects",
+    byId.size === 2722 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -634,6 +733,10 @@ export async function runSubjects() {
   check("Humanities 28 backfilled leaves preserve all 9 diagrams with worked examples, 3 practice pairs, and 100% keyPoints", humBackfillOk);
   check("Humanities Look-Alikes cluster (hlook + 7 hlook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", humLookAlikesOk);
   check("Humanities deep-dive pillars (edeep + 5 edeep-*, hdeep + 5 hdeep-*) omit text with worked examples, 3 practice pairs, and 100% keyPoints", humDeepDivesOk);
+  check("Biology reparentings unlock all 20 single-child traps (leaving bio51 with 6 kids) with 3 practice pairs and 100% keyPoints", bioReparentOk);
+  check("Biology hygiene leaves 0 literal * or ** leaks, 0 malformed keyPoints, and clean bio115/bio131/bio195/bio196 titles", bioHygieneOk);
+  check("Biology 28 backfilled leaves preserve all 4 diagrams with worked examples, 3 practice pairs, and 100% keyPoints", bioBackfillOk);
+  check("Biology Look-Alikes cluster (blook + 7 blook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", bioLookAlikesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
