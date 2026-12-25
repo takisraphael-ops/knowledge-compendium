@@ -359,9 +359,44 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
     });
 
+  const netReparentOk =
+    byId.get("nm4-flags")?.parentId === "nproto" &&
+    byId.get("nm7-zones")?.parentId === "nproto" &&
+    byId.get("naddr-portsheet")?.parentId === "naddr" &&
+    ["nm4", "nm7", "nm6"].every((id) => {
+      const kids = [...byId.values()].filter((n) => n.parentId === id);
+      const p = parsePracticePairs(byId.get(id)?.expanded || "");
+      return kids.length === 0 && p.ok && p.items.length === 3;
+    }) &&
+    /:::diagram/.test(byId.get("nm4")?.expanded || "");
+  const netBackfillIds = [
+    "naddr-v4", "naddr-special", "naddr-v6", "nm4-flags", "nm5", "nm7-zones", "nm16-relay", "nm33",
+    "nm35", "nm30-ndp", "nproto-icmp", "nsw-eth", "nsw-fwd", "nsw-vlan", "nsw-ivl", "nsw-stp",
+    "nsw-lag", "nrt-static", "nrt-ospf", "nrt-bgp", "nrt-fhrp", "nsvc-nat", "nwifi-bands",
+    "nts-ping", "nts-host", "nts-dns", "nts-pcap", "nts-symptoms", "nm4", "nm7", "nm6",
+  ];
+  const netBackfillOk = netBackfillIds.every((id) => {
+    const n = byId.get(id);
+    if (!n || !/### Worked example/i.test(n.expanded || "")) return false;
+    const p = parsePracticePairs(n.expanded);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+  });
+  const netLookAlikeIds = ["nlook-media", "nlook-l2", "nlook-ip", "nlook-routing", "nlook-transport", "nlook-wifi", "nlook-telemetry", "nlook-cli"];
+  const netLookAlikesOk =
+    byId.get("nlook")?.parentId === "net" &&
+    !("text" in (byId.get("nlook") || {})) &&
+    netLookAlikeIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "nlook" || "text" in n) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,659 unique nodes with valid parents and seven subjects",
-    byId.size === 2659 &&
+    "decrypted data preserves all 2,668 unique nodes with valid parents and seven subjects",
+    byId.size === 2668 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -377,6 +412,9 @@ export async function runSubjects() {
   check("Hardware Look-Alikes cluster (hw326 + hw327-hw334) omits text with valid 3-pair practice blocks and keyPoints", hwLookAlikesOk);
   check("Hardware 27 backfilled legacy nodes have worked examples, 3 practice pairs, and non-empty keyPoints", hwBackfillOk);
   check("Hardware deep-dive pillar (hw335 + hw336-hw342) omits text with worked examples, 3 practice pairs, and 100% keyPoints", hwDeepDivesOk);
+  check("Networking reparentings leave nm4 (with diagram), nm7, and nm6 as leaves with 3 practice pairs", netReparentOk);
+  check("Networking 31 backfilled leaves have worked examples, 3 practice pairs, and 100% keyPoints", netBackfillOk);
+  check("Networking Look-Alikes cluster (nlook + 8 nlook-*) omits text with 3 practice pairs and 100% keyPoints", netLookAlikesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
