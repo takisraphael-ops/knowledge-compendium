@@ -216,4 +216,39 @@ export async function runNotesExtra() {
     extAndSameSite.includes('<a href="https://example.com" target="_blank" rel="noopener noreferrer">Docs</a>') &&
     extAndSameSite.includes('<a href="https://takisraphael-ops.github.io/knowledge-compendium/#ldeep-bayes" target="_blank" rel="noopener noreferrer">Bayes</a>')
   );
+
+  // Bold-italic & nested emphasis
+  check(
+    "inline() renders all four bold+italic combinations and bold-inside-italic",
+    inline("***bold italic***") === "<strong><em>bold italic</em></strong>" &&
+    inline("**bold *italic* bold**") === "<strong>bold <em>italic</em> bold</strong>" &&
+    inline("**bold *italic***") === "<strong>bold <em>italic</em></strong>" &&
+    inline("***italic* bold**") === "<strong><em>italic</em> bold</strong>" &&
+    inline("*(Verdict: do **not** wait)*") === "<em>(Verdict: do <strong>not</strong> wait)</em>"
+  );
+  check(
+    "inline() renders real corpus c5b, his3, his36, and c449 strings without star leaks while preserving c248-gloss mask",
+    inline("- **ID Token says *who*; Access Token says *what you can touch*.**") ===
+      "- <strong>ID Token says <em>who</em>; Access Token says <em>what you can touch</em>.</strong>" &&
+    inline("the play ***Götz von Berlichingen*** (1773)") ===
+      "the play <strong><em>Götz von Berlichingen</em></strong> (1773)" &&
+    inline("His major printed work, ***Der grossen Wundartzney***") ===
+      "His major printed work, <strong><em>Der grossen Wundartzney</em></strong>" &&
+    inline('**Principal "*" + Effect Allow = open to the planet.**') ===
+      "<strong>Principal &quot;*&quot; + Effect Allow = open to the planet.</strong>" &&
+    inline("***-**-1234") === "***-**-1234"
+  );
+  check(
+    "inline() preserves code shielding, arithmetic *, unbalanced **, and formatted links",
+    inline("`***literal***` and `**a *b***`") ===
+      "<code>***literal***</code> and <code>**a *b***</code>" &&
+    inline("2 * 3 * 4") === "2 * 3 * 4" &&
+    inline("**2 * 3 = 6**") === "<strong>2 * 3 = 6</strong>" &&
+    inline("Identity (13%)** is **access**") === "Identity (13%)** is <strong>access</strong>" &&
+    inline("**TKIP is the old WPA cipher") === "**TKIP is the old WPA cipher" &&
+    inline("[**bold *it***](#log1) and [**`***code***`**](#log2)") ===
+      '<a href="#log1"><strong>bold <em>it</em></strong></a> and <a href="#log2"><strong><code>***code***</code></strong></a>' &&
+    inline("**See [Bayes](#ldeep-bayes) *now***") ===
+      '<strong>See <a href="#ldeep-bayes">Bayes</a> <em>now</em></strong>'
+  );
 }
