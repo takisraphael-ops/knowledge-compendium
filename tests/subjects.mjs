@@ -5,9 +5,10 @@ import { check, root } from "./harness.mjs";
 import { parsePracticePairs } from "../js/cards.js";
 import { b64ToBytes, decryptJson, deriveKey } from "../js/crypto.js";
 import { buildIndex, diffNode, emptyEdits, materialize, normalizeNode, searchBlob } from "../js/model.js";
-import { displayNotes, hasOriginalToggle, originalWording } from "../js/notes.js";
+import { displayNotes, hasOriginalToggle, originalWording, splitExpanded } from "../js/notes.js";
 import { splitRow } from "../js/notes-markup.js";
 import { gradePbq, normalizePbqPack } from "../js/pbq.js";
+import { dedupeKeyPoints } from "../js/reader-content.js";
 import { LEGACY_SUBJECTS, formatHash, legacySubject, parseHash, sortSubjects } from "../js/route.js";
 import { createSearchIndex, searchTopics } from "../js/search.js";
 
@@ -314,9 +315,40 @@ export async function runSubjects() {
     return Boolean(n && /### Worked example/i.test(n.expanded || "") && parsePracticePairs(n.expanded).ok && parsePracticePairs(n.expanded).items.length === 3);
   });
 
+  const hwLookAlikeIds = ["hw327", "hw328", "hw329", "hw330", "hw331", "hw332", "hw333", "hw334"];
+  const hwLookAlikesOk =
+    byId.get("hw326")?.parentId === "s-computers" &&
+    !("text" in (byId.get("hw326") || {})) &&
+    hwLookAlikeIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "hw326" || "text" in n) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && dk.items.length > 0;
+    });
+  const hwBackfillIds = [
+    "hw65", "hw128", "hw129", "hw130", "hw298", "cmp7", "hw220", "hw224", "hw134", "hw135",
+    "hw203", "hw204", "hw167", "hw169", "hw148", "hw214", "hw215", "hw218", "hw229", "hw230",
+    "hw231", "hw237", "hw280", "hw305", "hw302", "hw299", "cmp12",
+  ];
+  const hwBackfillOk = hwBackfillIds.every((id) => {
+    const n = byId.get(id);
+    if (!n || !/### Worked example/i.test(n.expanded || "")) return false;
+    const p = parsePracticePairs(n.expanded);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return p.ok && p.items.length === 3 && dk.items.length > 0;
+  });
+  const hw215Children = [...byId.values()].filter((n) => n.parentId === "hw215");
+  const hwReparentOk =
+    byId.get("hw216")?.parentId === "hw213" &&
+    byId.get("hw141")?.parentId === "hw20" &&
+    hw215Children.length === 0 &&
+    parsePracticePairs(byId.get("hw215")?.expanded || "").ok &&
+    parsePracticePairs(byId.get("hw215")?.expanded || "").items.length === 3;
+
   check(
-    "decrypted data preserves all 2,642 unique nodes with valid parents and seven subjects",
-    byId.size === 2642 &&
+    "decrypted data preserves all 2,651 unique nodes with valid parents and seven subjects",
+    byId.size === 2651 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -328,6 +360,9 @@ export async function runSubjects() {
   check("SY0-801 Batch 2 nodes (c45a-c464) exist under expected parents with valid practice pairs", batch2Ok);
   check("SY0-801 Look-Alikes cluster (c470 + c471-c478) exists under cyber with valid 3-pair practice blocks", lookAlikesOk);
   check("SY0-801 25 backfilled legacy nodes have worked examples and valid 3-pair practice blocks", backfillOk);
+  check("Hardware reparentings (hw216->hw213, hw141->hw20) leave hw215 as a leaf with 3 practice pairs", hwReparentOk);
+  check("Hardware Look-Alikes cluster (hw326 + hw327-hw334) omits text with valid 3-pair practice blocks and keyPoints", hwLookAlikesOk);
+  check("Hardware 27 backfilled legacy nodes have worked examples, 3 practice pairs, and non-empty keyPoints", hwBackfillOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
