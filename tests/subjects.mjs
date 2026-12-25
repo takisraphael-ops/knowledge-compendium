@@ -1021,9 +1021,84 @@ export async function runSubjects() {
   }
   const elecBranchOk = elecNoSingleChild && elecContainersOk && elecLeavesOk && elecGlossOk && elecStarLeaks === 0 && elecDeadLinks === 0;
 
+  // --- Electrical Science PR 2 regression guard (+11 nodes, 7 SVG :::diagram blocks) ---
+  const elecPr2Containers = ["elec-machines", "elec-semi"];
+  const elecPr2Leaves = [
+    "elec-magnetism", "elec-transformers", "elec-threephase", "elec-motors", "elec-generators",
+    "elec-diodes", "elec-rectifiers", "elec-switching", "elec-diagnostics",
+  ];
+  const elecPr2DiagramIds = [
+    "elec-magnetism", "elec-transformers", "elec-threephase", "elec-motors",
+    "elec-diodes", "elec-rectifiers", "elec-switching",
+  ];
+  const elecPr2Parents = {
+    "elec-machines": "s-electrical",
+    "elec-magnetism": "elec-machines", "elec-transformers": "elec-machines",
+    "elec-threephase": "elec-machines", "elec-motors": "elec-machines", "elec-generators": "elec-machines",
+    "elec-semi": "s-electrical",
+    "elec-diodes": "elec-semi", "elec-rectifiers": "elec-semi", "elec-switching": "elec-semi", "elec-diagnostics": "elec-semi",
+  };
+  const elecAllContainers = [...elecContainers, ...elecPr2Containers];
+  const elecAllNoSingleChild = elecAllContainers.every((cid) => [...byId.values()].filter((x) => x.parentId === cid).length >= 2);
+  const elecPr2ContainersOk = elecPr2Containers.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== elecPr2Parents[id] || n.text !== undefined) return false;
+    const exp = String(n.expanded || "");
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return /^\|.*\|/m.test(exp) && (!p.ok || p.items.length === 0) && n.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+  });
+  const elecPr2LeavesOk = elecPr2Leaves.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== elecPr2Parents[id] || n.text !== undefined) return false;
+    const exp = String(n.expanded || "");
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  const elecPr2DiagramsOk = elecPr2DiagramIds.every((id) => {
+    const exp = String(byId.get(id)?.expanded || "");
+    const ds = exp.match(/:::diagram[\s\S]*?:::/g) || [];
+    return ds.length === 1 && /<svg\b[^>]*viewBox="[^"]+"/.test(ds[0]) && /<\/svg>/.test(ds[0]) && !/\bstyle\s*=|<style\b/i.test(ds[0]);
+  });
+  let elecPr2StarLeaks = 0, elecPr2DeadLinks = 0, elecPr2BadTables = 0;
+  for (const id of [...elecPr2Containers, ...elecPr2Leaves]) {
+    const n = byId.get(id);
+    if (!n) { elecPr2StarLeaks += 1; continue; }
+    const lines = String(n.expanded || "").replace(/\r\n/g, "\n").split("\n");
+    let inF = false, inD = false, tRows = [];
+    const flushT = () => {
+      if (tRows.length >= 2) {
+        const ws = tRows.map((r) => splitRow(r).length);
+        if (!ws.every((x) => x === ws[0])) elecPr2BadTables += 1;
+      }
+      tRows = [];
+    };
+    for (const raw of lines) {
+      const s = raw.trim();
+      if (/^```/.test(s)) { inF = !inF; flushT(); continue; }
+      if (!inF && /^:::\s*diagram\b/.test(s)) { inD = true; flushT(); continue; }
+      if (!inF && inD && s === ":::") { inD = false; continue; }
+      if (inF || inD) continue;
+      if (/^\|.*\|$/.test(s)) tRows.push(s);
+      else flushT();
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecPr2StarLeaks += 1;
+      for (const m of raw.matchAll(/\[[^\]]+\]\(#([a-zA-Z0-9_-]+)\)/g)) {
+        if (!byId.has(m[1])) elecPr2DeadLinks += 1;
+      }
+    }
+    flushT();
+    if (inline(n.summary || "").replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecPr2StarLeaks += 1;
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecPr2StarLeaks += 1;
+    }
+  }
+  const elecPr2Ok = elecAllNoSingleChild && elecPr2ContainersOk && elecPr2LeavesOk && elecPr2DiagramsOk && elecPr2StarLeaks === 0 && elecPr2DeadLinks === 0 && elecPr2BadTables === 0;
+
   check(
-    "decrypted data preserves all 2,782 unique nodes with valid parents and eight subjects",
-    byId.size === 2782 &&
+    "decrypted data preserves all 2,793 unique nodes with valid parents and eight subjects",
+    byId.size === 2793 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-electrical,s-humanities,s-language,s-logic" &&
@@ -1065,6 +1140,7 @@ export async function runSubjects() {
   check("Biology deep-dive leaves (12 bdeep-* across 6 sub-pillars of 4 kids) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", bioDeepDivesOk);
   check("Mathematics p8 upgrade (mat1-mat17 worked examples/100% KP + mdeep + 6 mdeep-*) preserves diagrams/puzzle with 0 star leaks", mathUpgradeOk);
   check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
+  check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
