@@ -6,7 +6,7 @@ import { parsePracticePairs } from "../js/cards.js";
 import { b64ToBytes, decryptJson, deriveKey } from "../js/crypto.js";
 import { buildIndex, diffNode, emptyEdits, materialize, normalizeNode, searchBlob } from "../js/model.js";
 import { displayNotes, hasOriginalToggle, originalWording, splitExpanded } from "../js/notes.js";
-import { splitRow } from "../js/notes-markup.js";
+import { inline, splitRow } from "../js/notes-markup.js";
 import { gradePbq, normalizePbqPack } from "../js/pbq.js";
 import { dedupeKeyPoints } from "../js/reader-content.js";
 import { LEGACY_SUBJECTS, formatHash, legacySubject, parseHash, sortSubjects } from "../js/route.js";
@@ -482,9 +482,105 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
     });
 
+  // --- Humanities PR 1 guards (reparentings, hygiene, 28 backfills, 8 Look-Alikes) ---
+  const humChildren = new Map();
+  for (const n of byId.values()) {
+    if (!humChildren.has(n.parentId)) humChildren.set(n.parentId, []);
+    humChildren.get(n.parentId).push(n.id);
+  }
+  const humReparents = {
+    his10: "his2", his31: "his29", his36: "his29", his39: "his37", his45: "his37", his53: "his46", his72: "his66",
+    eco29: "eco1", eco39: "eco35", eco42: "eco35", eco48: "eco35", eco54: "eco50", eco56: "eco50", eco62: "eco57",
+    eco69: "eco64", eco74: "eco71", eco76: "eco71",
+  };
+  const humUnlocked = [
+    "his9", "his30", "his35", "his38", "his44", "his52", "his71",
+    "eco28", "eco38", "eco41", "eco47", "eco53", "eco55", "eco61", "eco68", "eco73", "eco75",
+  ];
+  const humReparentOk =
+    Object.entries(humReparents).every(([cid, pid]) => byId.get(cid)?.parentId === pid) &&
+    humUnlocked.every((id) => {
+      const n = byId.get(id);
+      if (!n || (humChildren.get(id) || []).length !== 0) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && n.keyPoints?.length > 0 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
+  let humStarLeaks = 0;
+  let humBadKps = 0;
+  for (const n of byId.values()) {
+    let cur = n;
+    let inHum = false;
+    while (cur) {
+      if (cur.id === "s-humanities") { inHum = true; break; }
+      cur = byId.get(cur.parentId);
+    }
+    if (!inHum) continue;
+    for (const field of ["text", "tidy", "expanded"]) {
+      const lines = String(n[field] || "").replace(/\r\n/g, "\n").split("\n");
+      let inFence = false;
+      let inBlock = false;
+      for (const raw of lines) {
+        const s = raw.trim();
+        if (/^```/.test(s)) { inFence = !inFence; continue; }
+        if (!inFence && /^:::\s*\w+/.test(s)) { inBlock = true; continue; }
+        if (!inFence && inBlock && s === ":::") { inBlock = false; continue; }
+        if (inFence || inBlock) continue;
+        if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").includes("**")) humStarLeaks += 1;
+      }
+    }
+    if (n.summary && inline(n.summary).replace(/<code[\s\S]*?<\/code>/g, "").includes("**")) humStarLeaks += 1;
+    for (const kp of n.keyPoints || []) {
+      const s = String(kp);
+      if ((s.match(/\(/g) || []).length !== (s.match(/\)/g) || []).length) humBadKps += 1;
+      if ((s.match(/\*\*/g) || []).length % 2 !== 0) humBadKps += 1;
+      if (inline(s).replace(/<code[\s\S]*?<\/code>/g, "").includes("**")) humStarLeaks += 1;
+    }
+  }
+  const humHygieneOk =
+    humStarLeaks === 0 &&
+    humBadKps === 0 &&
+    (byId.get("his89")?.title || "").length <= 60 &&
+    ["his158", "his159", "his160", "his161", "his162", "his163", "his164"].every((id) => !/:\s*$/.test(byId.get(id)?.title || "")) &&
+    byId.get("his166")?.title !== byId.get("his204")?.title;
+
+  const humBackfillIds = [
+    "eco4", "eco5", "eco8", "eco19", "eco21", "eco22", "eco23", "eco28", "eco34", "eco38",
+    "eco41", "eco68", "eco79", "eco80", "eco81", "eco82", "eco83",
+    "his228", "his44", "his49", "his59", "his71", "his101", "his106", "his111", "his116", "his231", "his233",
+  ];
+  const humDiagramIds = ["eco4", "eco5", "eco19", "eco22", "eco23", "eco79", "eco80", "eco81", "his228"];
+  const humBackfillOk =
+    humDiagramIds.every((id) => /^:::\s*diagram\b/m.test(byId.get(id)?.expanded || "")) &&
+    humBackfillIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || !/### Worked example/i.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && n.keyPoints?.length > 0 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
+  const humLookAlikeIds = [
+    "hlook-value", "hlook-micro", "hlook-trade", "hlook-class",
+    "hlook-strategy", "hlook-history", "hlook-scripture",
+  ];
+  const humLookAlikesOk =
+    byId.get("hlook")?.parentId === "s-humanities" &&
+    !("text" in (byId.get("hlook") || {})) &&
+    !/^###\s+Practice\b/im.test(byId.get("hlook")?.expanded || "") &&
+    humLookAlikeIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "hlook" || "text" in n) return false;
+      if (!/^\|.*\|/m.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && n.keyPoints?.length > 0 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,694 unique nodes with valid parents and seven subjects",
-    byId.size === 2694 &&
+    "decrypted data preserves all 2,702 unique nodes with valid parents and seven subjects",
+    byId.size === 2702 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -509,6 +605,10 @@ export async function runSubjects() {
   check("Logic Look-Alikes cluster (llook + 7 llook-*) omits text with 3 practice pairs and 100% keyPoints", logicLookAlikesOk);
   check("Logic hygiene repairs shorten log70 title and leave 0 unclosed-paren keyPoints", logicHygieneOk);
   check("Logic deep-dive pillar (ldeep + 10 ldeep-*) omits text with worked examples, 3 practice pairs, and 100% keyPoints", logicDeepDivesOk);
+  check("Humanities reparentings unlock all 17 single-child traps as leaves with 3 practice pairs and 100% keyPoints", humReparentOk);
+  check("Humanities hygiene leaves 0 literal ** leaks, 0 malformed keyPoints, clean his89/his158-164 titles, and distinct his166/his204", humHygieneOk);
+  check("Humanities 28 backfilled leaves preserve all 9 diagrams with worked examples, 3 practice pairs, and 100% keyPoints", humBackfillOk);
+  check("Humanities Look-Alikes cluster (hlook + 7 hlook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", humLookAlikesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
