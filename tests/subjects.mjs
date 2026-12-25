@@ -847,9 +847,56 @@ export async function runSubjects() {
     langDeepP3Ids.every((id) => checkLangDeepLeaf(id, "langdeep")) &&
     langDeepP5Ids.every((id) => checkLangDeepLeaf(id, "lrndeep"));
 
+  // --- Biology PR 2: 12 strictly additive bdeep-* leaves (2 per thin sub-pillar) ---
+  const bioDeepParents = {
+    "bdeep-lipids-transport": "bio206",
+    "bdeep-lipids-betaox": "bio206",
+    "bdeep-hpa-feedback": "bio209",
+    "bdeep-hpa-labs": "bio209",
+    "bdeep-thyroid-synth": "bio212",
+    "bdeep-thyroid-labs": "bio212",
+    "bdeep-ach-receptors": "bio203",
+    "bdeep-ach-clinical": "bio203",
+    "bdeep-ne-receptors": "bio200",
+    "bdeep-ne-clinical": "bio200",
+    "bdeep-adh-countercurrent": "bio215",
+    "bdeep-adh-disorders": "bio215",
+  };
+  const bioDeepContainers = ["bio206", "bio209", "bio212", "bio203", "bio200", "bio215"];
+  const bioDeepContainersOk = bioDeepContainers.every(
+    (cid) => [...byId.values()].filter((n) => n.parentId === cid).length === 4
+  );
+  let bioDeepStarLeaks = 0;
+  for (const id of Object.keys(bioDeepParents)) {
+    const n = byId.get(id);
+    if (!n) { bioDeepStarLeaks += 1; continue; }
+    const lines = String(n.expanded || "").replace(/\r\n/g, "\n").split("\n");
+    let inFence = false;
+    for (const raw of lines) {
+      if (/^```/.test(raw.trim())) { inFence = !inFence; continue; }
+      if (inFence) continue;
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) bioDeepStarLeaks += 1;
+    }
+    if (inline(n.summary || "").replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) bioDeepStarLeaks += 1;
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) bioDeepStarLeaks += 1;
+    }
+  }
+  const bioDeepDivesOk =
+    bioDeepContainersOk &&
+    bioDeepStarLeaks === 0 &&
+    Object.entries(bioDeepParents).every(([id, parent]) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== parent || "text" in n) return false;
+      if (!/### Worked example/i.test(n.expanded || "") || !/^\|.*\|/m.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded || "");
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,742 unique nodes with valid parents and seven subjects",
-    byId.size === 2742 &&
+    "decrypted data preserves all 2,754 unique nodes with valid parents and seven subjects",
+    byId.size === 2754 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -888,6 +935,7 @@ export async function runSubjects() {
   check("Language 28 backfilled leaves (14 p3 + 14 p5) have worked examples, 3 practice pairs, and 100% keyPoints", langBackfillOk);
   check("Language Look-Alikes cluster (langlook + 7 langlook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", langLookAlikesOk);
   check("Language deep-dive pillars (langdeep + 5 langdeep-*, lrndeep + 5 lrndeep-*) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", langDeepDivesOk);
+  check("Biology deep-dive leaves (12 bdeep-* across 6 sub-pillars of 4 kids) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", bioDeepDivesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
