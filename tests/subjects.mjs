@@ -701,9 +701,114 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && n.keyPoints?.length >= 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
     });
 
+  // --- Language & Learning PR 1: reparentings, hygiene, 28 worked examples, 8 langlook* ---
+  const langChildren = new Map();
+  for (const n of byId.values()) {
+    if (!langChildren.has(n.parentId)) langChildren.set(n.parentId, []);
+    langChildren.get(n.parentId).push(n.id);
+  }
+  const langNodes = [...byId.values()].filter(
+    (n) => n.id === "s-language" || n.id === "p3" || n.id === "p5" || /^(?:lang|lrn)\d/.test(n.id) || n.id === "langlook" || n.id.startsWith("langlook-")
+  );
+  const langSingleChildCount = langNodes.filter((n) => (langChildren.get(n.id) || []).length === 1).length;
+  const lang168 = byId.get("lang168");
+  const lang168P = parsePracticePairs(lang168?.expanded || "");
+  const lang168Dk = dedupeKeyPoints(lang168?.keyPoints, splitExpanded(lang168?.expanded || "").exam);
+  const langReparentOk =
+    langSingleChildCount === 0 &&
+    byId.get("lang169")?.parentId === "lang162" &&
+    (langChildren.get("lang168") || []).length === 0 &&
+    lang168P.ok && lang168P.items.length === 3 &&
+    lang168?.keyPoints?.length >= 3 && lang168Dk.items.length === lang168.keyPoints.length && lang168Dk.droppedExam === 0 &&
+    byId.get("lang97")?.parentId === "lang1" &&
+    (langChildren.get("lang97") || []).sort().join(",") === "lang98,lang99";
+
+  const langBackfillIds = [
+    "lang179", "lang180", "lang2", "lang3", "lang4", "lang5", "lang6", "lang7",
+    "lang181", "lang182", "lang183", "lang184", "lang8", "lang168",
+    "lrn2", "lrn5", "lrn6", "lrn9", "lrn10", "lrn12", "lrn14", "lrn15",
+    "lrn18", "lrn19", "lrn20", "lrn21", "lrn22", "lrn23",
+  ];
+  const langLookAlikeIds = [
+    "langlook-clauses", "langlook-verbs", "langlook-modifiers", "langlook-semantics",
+    "langlook-vocab", "langlook-clt", "langlook-study",
+  ];
+  const langTouchedAndNew = new Set([
+    "lang169", "lang97", "lang98", "lang17", "langlook",
+    ...langBackfillIds, ...langLookAlikeIds,
+    "lang13", "lang20", "lang26", "lang27", "lang30", "lang32", "lang34", "lang52",
+    "lang66", "lang70", "lang73", "lang78", "lang84", "lang90", "lang106",
+    "lang111", "lang115", "lang116", "lang117", "lang138", "lang140", "lang141", "lang146",
+    "lang157", "lang166", "lang172", "lang173", "lang174", "lang175", "lrn16",
+  ]);
+  let langDblLeaks = 0;
+  let langSglLeaksTouched = 0;
+  let langBadKps = 0;
+  const danglingRe = /(?:\b(?:a|an|the|of|to|in|on|at|by|for|with|from|into|as|and|or|but|that|which|who|where|when|while|because|if|than|between|is|are|was|were|be|has|have|had|can|could|may|might|must|will|would|not|no|its|their|this|these|those|such|even|his|her|our|your)|[,;:\-–—(])$/i;
+  for (const n of langNodes) {
+    const checkSingle = langTouchedAndNew.has(n.id);
+    for (const field of ["text", "tidy", "expanded"]) {
+      const lines = String(n[field] || "").replace(/\r\n/g, "\n").split("\n");
+      let inFence = false;
+      let inBlock = false;
+      for (const raw of lines) {
+        const s = raw.trim();
+        if (/^```/.test(s)) { inFence = !inFence; continue; }
+        if (!inFence && /^:::\s*\w+/.test(s)) { inBlock = true; continue; }
+        if (!inFence && inBlock && s === ":::") { inBlock = false; continue; }
+        if (inFence || inBlock) continue;
+        const html = inline(raw).replace(/<code[\s\S]*?<\/code>/g, "");
+        if (html.includes("**")) langDblLeaks += 1;
+        if (checkSingle && html.replace(/<[^>]+>/g, "").includes("*")) langSglLeaksTouched += 1;
+      }
+    }
+    if (n.summary) {
+      const html = inline(n.summary).replace(/<code[\s\S]*?<\/code>/g, "");
+      if (html.includes("**")) langDblLeaks += 1;
+      if (checkSingle && html.replace(/<[^>]+>/g, "").includes("*")) langSglLeaksTouched += 1;
+    }
+    for (const kp of n.keyPoints || []) {
+      const s = String(kp).trim();
+      const html = inline(s).replace(/<code[\s\S]*?<\/code>/g, "");
+      if (html.includes("**")) langDblLeaks += 1;
+      if (checkSingle && html.replace(/<[^>]+>/g, "").includes("*")) langSglLeaksTouched += 1;
+      if ((s.match(/\(/g) || []).length !== (s.match(/\)/g) || []).length) langBadKps += 1;
+      if ((s.match(/\*\*/g) || []).length % 2 !== 0) langBadKps += 1;
+      if (danglingRe.test(s)) langBadKps += 1;
+    }
+  }
+  const t98 = byId.get("lang98")?.title || "";
+  const langHygieneOk =
+    t98.length > 0 && t98.length <= 60 && !/:\s*$/.test(t98) &&
+    langDblLeaks === 0 && langSglLeaksTouched === 0 && langBadKps === 0;
+
+  const langBackfillOk = langBackfillIds.every((id) => {
+    const n = byId.get(id);
+    if (!n || !/### Worked example/i.test(n.expanded || "")) return false;
+    const p = parsePracticePairs(n.expanded || "");
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length >= 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+  });
+
+  const langLookAlikesOk =
+    byId.get("langlook")?.parentId === "s-language" &&
+    !("text" in (byId.get("langlook") || {})) &&
+    !/^###\s+Practice\b/im.test(byId.get("langlook")?.expanded || "") &&
+    /^\|.*\|/m.test(byId.get("langlook")?.expanded || "") &&
+    byId.get("langlook")?.keyPoints?.length === 3 &&
+    dedupeKeyPoints(byId.get("langlook")?.keyPoints, splitExpanded(byId.get("langlook")?.expanded || "").exam).droppedExam === 0 &&
+    langLookAlikeIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "langlook" || "text" in n) return false;
+      if (!/^\|.*\|/m.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded || "");
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && n.keyPoints?.length >= 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,722 unique nodes with valid parents and seven subjects",
-    byId.size === 2722 &&
+    "decrypted data preserves all 2,730 unique nodes with valid parents and seven subjects",
+    byId.size === 2730 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -737,6 +842,10 @@ export async function runSubjects() {
   check("Biology hygiene leaves 0 literal * or ** leaks, 0 malformed keyPoints, and clean bio115/bio131/bio195/bio196 titles", bioHygieneOk);
   check("Biology 28 backfilled leaves preserve all 4 diagrams with worked examples, 3 practice pairs, and 100% keyPoints", bioBackfillOk);
   check("Biology Look-Alikes cluster (blook + 7 blook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", bioLookAlikesOk);
+  check("Language reparentings unlock lang168 (lang169->lang162) and relocate lang97->lang1 with 0 single-child traps", langReparentOk);
+  check("Language hygiene cleans lang98 title and leaves 0 literal ** leaks, 0 touched * leaks, and 0 broken/dangling keyPoints", langHygieneOk);
+  check("Language 28 backfilled leaves (14 p3 + 14 p5) have worked examples, 3 practice pairs, and 100% keyPoints", langBackfillOk);
+  check("Language Look-Alikes cluster (langlook + 7 langlook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", langLookAlikesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
