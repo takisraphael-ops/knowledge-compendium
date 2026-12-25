@@ -37,7 +37,21 @@ export async function runReaderPolish() {
       detectCodeBadge("GET /admin HTTP/1.1\nHost: example.com", "") === "HTTP" &&
       detectCodeBadge("const x = 1 + 2;", "") === "CODE" &&
       detectCodeBadge("echo hi", "language-bash") === "CLI" &&
-      detectCodeBadge("select 1", "language-sql") === "SQL"
+      detectCodeBadge("select 1", "language-sql") === "SQL" &&
+      detectCodeBadge("echo hi", "language-powershell") === "CLI" &&
+      detectCodeBadge('{"a": 1}', "language-json") === "JSON" &&
+      detectCodeBadge("def f():\n  return 1", "language-python") === "PYTHON"
+    );
+    check(
+      "detectCodeBadge classifies explicit text fences and plain ASCII traces/tables as TEXT while preserving CLI",
+      detectCodeBadge("Segment | Fluid mOsm/kg\n--------+--------------\nLoop    | 1200", "language-text") === "TEXT" &&
+      detectCodeBadge("Substrate: Palmitate (n = 16 carbons)\n1 NADH = 2.5 ATP | 1 FADH2 = 1.5 ATP", "language-txt") === "TEXT" &&
+      detectCodeBadge("PARSE A --> VP-Attachment\n[S [NP I] [VP [V saw]]]", "language-plain") === "TEXT" &&
+      detectCodeBadge("Step 1 -> find the root cause", "language-plaintext") === "TEXT" &&
+      detectCodeBadge("Segment | Fluid mOsm/kg\n--------+--------------\nLoop    | 1200", "") === "TEXT" &&
+      detectCodeBadge("PARSE A --> [NP I] [VP saw]", "") === "TEXT" &&
+      detectCodeBadge("$ sudo tcpdump -i eth0 -nn port 53", "") === "CLI" &&
+      detectCodeBadge("ps aux | grep sshd", "") === "CLI"
     );
   }
 

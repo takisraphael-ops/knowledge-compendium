@@ -58,22 +58,40 @@ function mapTextOutsideProtectedTags(html, fn) {
 }
 
 function italicize(s) {
-  // *emphasis* only. Opening/closing marks must not sit against a letter or
-  // digit, so 3*4 + 5*6 is left alone. Underscore _emphasis_ is not supported:
-  // it would mangle snake_case, file names and similar identifiers.
-  return s.replace(/(?<![A-Za-z0-9\\])\*(?![\s*])([^*\n]*?[^\s*])\*(?![A-Za-z0-9])/g, "<em>$1</em>");
+  // *emphasis* only. Opening/closing marks must not sit against a letter,
+  // digit, backslash, or another *, so 3*4 + 5*6 and ***-**-1234 stay literal.
+  return s.replace(/(?<![A-Za-z0-9\\*])\*(?![\s*])([^*\n]*?[^\s*])\*(?![A-Za-z0-9*])/g, "<em>$1</em>");
 }
 
-function inlineCore(t) {
-  let out = t.replace(/`([^`]+)`/g, "<code>$1</code>");
-  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  return out;
+const TRIPLE_RE = /(?<!\*)\*\*\*(?![\s*])([^*\n]*?[^\s*])\*\*\*(?!\*)/g;
+const BOLD_RE = /(?<!\*)\*\*(?!\s)((?:[^*\n]|(?<![A-Za-z0-9\\])\*(?![\s*])[^*\n]*?[^\s*]\*(?![A-Za-z0-9])|(?<!\*)\*(?!\*))+?)(?<!\s)\*\*(?!\*)/g;
+
+function formatEmphasis(t) {
+  const boldTokens = [];
+  let out = t.replace(TRIPLE_RE, (_m, inner) => {
+    const idx = boldTokens.length;
+    boldTokens.push(`<strong><em>${inner}</em></strong>`);
+    return `\u0000BLD${idx}\u0000`;
+  });
+  out = out.replace(BOLD_RE, (_m, inner) => {
+    const idx = boldTokens.length;
+    boldTokens.push(`<strong>${italicize(inner)}</strong>`);
+    return `\u0000BLD${idx}\u0000`;
+  });
+  out = mapTextOutsideProtectedTags(out, italicize);
+  return out.replace(/\u0000BLD(\d+)\u0000/g, (_m, idx) => boldTokens[Number(idx)] || "");
 }
 
 const REL_ANCHOR_RE = /^#[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 function formatLinkLabel(label) {
-  return mapTextOutsideProtectedTags(inlineCore(label), italicize);
+  const codeTokens = [];
+  const masked = label.replace(/`([^`]+)`/g, (_m, code) => {
+    const idx = codeTokens.length;
+    codeTokens.push(`<code>${code}</code>`);
+    return `\u0000LTK${idx}\u0000`;
+  });
+  return formatEmphasis(masked).replace(/\u0000LTK(\d+)\u0000/g, (_m, idx) => codeTokens[Number(idx)] || "");
 }
 
 export function inline(s) {
@@ -93,13 +111,12 @@ export function inline(s) {
       return `\u0000TOK${idx}\u0000`;
     }
   );
-  t = inlineCore(t);
+  t = formatEmphasis(t);
   t = mapTextOutsideProtectedTags(t, (seg) => seg.replace(/https?:\/\/[^\s<\u0000]+/g, (m) => {
     const trail = m.match(/[),.;:]+$/)?.[0] || "";
     const core = trail ? m.slice(0, -trail.length) : m;
     return `<a href="${core}" target="_blank" rel="noopener noreferrer">${core}</a>${trail}`;
   }));
-  t = mapTextOutsideProtectedTags(t, italicize);
   t = t.replace(/\u0000TOK(\d+)\u0000/g, (_m, idx) => tokens[Number(idx)] || "");
   return t;
 }

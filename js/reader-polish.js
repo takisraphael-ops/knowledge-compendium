@@ -102,6 +102,7 @@ export function applyTextSize(size, doc = typeof document !== "undefined" ? docu
 const FENCE_BADGE = {
   sql: "SQL",
   http: "HTTP",
+  json: "JSON",
   bash: "CLI",
   sh: "CLI",
   shell: "CLI",
@@ -113,14 +114,25 @@ const FENCE_BADGE = {
   console: "CLI",
   log: "LOG",
   logs: "LOG",
+  text: "TEXT",
+  txt: "TEXT",
+  plain: "TEXT",
+  plaintext: "TEXT",
+  python: "PYTHON",
+  py: "PYTHON",
 };
 
-const CLI_BIN_RE = /\b(?:grep|egrep|fgrep|awk|sed|cut|sort|uniq|ss|ip|dig|tcpdump|journalctl|iptables|nft|chmod|chown|umask|find|sudo|ssh|sshd|systemctl|curl|wget|nc|nmap|openssl|powershell(?:\.exe)?|robocopy|diskpart|lsof)\b/i;
+const CLI_CMD_RE = /(?:^|[;&|]\s*|^\s*[$#]\s+)(?:sudo\s+)?(?:grep|egrep|fgrep|awk|sed|cut|sort|uniq|ss|ip|dig|tcpdump|journalctl|iptables|nft|chmod|chown|umask|find|ssh|sshd|systemctl|curl|wget|nc|nmap|openssl|powershell(?:\.exe)?|robocopy|diskpart|lsof)\b/im;
+const CLI_PIPE_RE = /\|\s*(?:grep|egrep|fgrep|awk|sed|cut|sort|uniq|head|tail|wc|tr|xargs|tee|less|jq)\b/i;
+const PLAIN_TRACE_RE = /(?:^\s*[-+=]{3,}|^\s*[^|;\n]{2,}\s+\|\s+[^|;\n]{2,}|-->|→|\bPARSE\s+[A-Z]\b|\bStep\s+[A-Z0-9]\b)/m;
+const CODE_SYNTAX_RE = /\b(?:const|let|var|function|return|import|export|class|def|public|private)\b|[;{}]/;
 
 export function detectCodeBadge(rawText, langClass = "") {
   const langMatch = String(langClass || "").match(/\blanguage-([a-z0-9_-]+)\b/i);
   const lang = langMatch ? langMatch[1].toLowerCase() : "";
-  if (lang && FENCE_BADGE[lang]) return FENCE_BADGE[lang];
+  if (lang && Object.prototype.hasOwnProperty.call(FENCE_BADGE, lang)) {
+    return FENCE_BADGE[lang];
+  }
 
   const src = String(rawText || "");
   if (/\b(?:SELECT\b[\s\S]{0,60}\bFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|UNION\s+SELECT|OR\s+1\s*=\s*1)\b/i.test(src)) {
@@ -138,8 +150,11 @@ export function detectCodeBadge(rawText, langClass = "") {
   ) {
     return "LOG";
   }
-  if (CLI_BIN_RE.test(src) || /^\s*\$\s+\S/m.test(src) || /\s\|[\s]+\w+/.test(src)) {
+  if (CLI_CMD_RE.test(src) || CLI_PIPE_RE.test(src) || /^\s*\$\s+\S/m.test(src)) {
     return "CLI";
+  }
+  if (!lang && PLAIN_TRACE_RE.test(src) && !CODE_SYNTAX_RE.test(src)) {
+    return "TEXT";
   }
   return "CODE";
 }
