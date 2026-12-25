@@ -1096,6 +1096,47 @@ export async function runSubjects() {
   }
   const elecPr2Ok = elecAllNoSingleChild && elecPr2ContainersOk && elecPr2LeavesOk && elecPr2DiagramsOk && elecPr2StarLeaks === 0 && elecPr2DeadLinks === 0 && elecPr2BadTables === 0;
 
+  // --- Corpus-wide legacy hygiene regression guard (all 2,793 nodes) ---
+  const kpDanglingRe = /(?:\b(?:a|an|the|of|to|in|on|at|by|for|with|from|into|as|and|or|but|that|which|who|where|when|while|because|if|than|between|is|are|was|were|be|has|have|had|can|could|may|might|must|will|would|not|no|its|their|this|these|those|such|even|his|her|our|your|via|per|under|over|among|using|including|e\.g\.|i\.e\.|vs\.?)|[,;:\-–—(/]|\.\.\.|…)$/i;
+  const childCountsAll = new Map();
+  for (const n of byId.values()) {
+    if (n.parentId) childCountsAll.set(n.parentId, (childCountsAll.get(n.parentId) || 0) + 1);
+  }
+  let colonTitlesAll = 0, unclosedParenKpAll = 0, oddBoldKpAll = 0, kpStarLeaksAll = 0, truncKpAll = 0, substantiveNoPracticeAll = 0;
+  for (const n of byId.values()) {
+    if (/:\s*$/.test(n.title || "")) colonTitlesAll += 1;
+    for (const kp of n.keyPoints || []) {
+      const t = kp.trim();
+      if ((kp.match(/\(/g) || []).length !== (kp.match(/\)/g) || []).length) unclosedParenKpAll += 1;
+      if ((kp.replace(/`[^`]*`/g, "").match(/\*\*/g) || []).length % 2 !== 0) oddBoldKpAll += 1;
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) kpStarLeaksAll += 1;
+      let prefixCut = false;
+      if (t.length >= 90 && !/[.!?)"'”’\]`]$/.test(t)) {
+        const norm = t.replace(/\s+/g, " ");
+        const exp = String(n.expanded || "").replace(/\s+/g, " ");
+        const idx = exp.indexOf(norm);
+        if (idx !== -1 && idx + norm.length < exp.length && /[A-Za-z0-9]/.test(exp[idx + norm.length])) prefixCut = true;
+      }
+      if (kpDanglingRe.test(t) || prefixCut) truncKpAll += 1;
+    }
+    const isLeaf = (childCountsAll.get(n.id) || 0) === 0 && n.id !== "root";
+    if (isLeaf && !n.id.endsWith("-gloss") && !/^glossary\b|^course \d+\s*[–-]/i.test(n.title || "")) {
+      const p = parsePracticePairs(n.expanded || "");
+      if (!p.ok || p.items.length === 0) substantiveNoPracticeAll += 1;
+    }
+  }
+  const c44aPractice = parsePracticePairs(byId.get("c44a")?.expanded || "");
+  const corpusHygieneOk = (
+    colonTitlesAll === 0 &&
+    unclosedParenKpAll === 0 &&
+    oddBoldKpAll === 0 &&
+    kpStarLeaksAll === 0 &&
+    truncKpAll === 0 &&
+    substantiveNoPracticeAll === 0 &&
+    c44aPractice.ok &&
+    c44aPractice.items.length === 3
+  );
+
   check(
     "decrypted data preserves all 2,793 unique nodes with valid parents and eight subjects",
     byId.size === 2793 &&
@@ -1141,6 +1182,7 @@ export async function runSubjects() {
   check("Mathematics p8 upgrade (mat1-mat17 worked examples/100% KP + mdeep + 6 mdeep-*) preserves diagrams/puzzle with 0 star leaks", mathUpgradeOk);
   check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
   check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
+  check("corpus-wide hygiene across all 2,793 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
