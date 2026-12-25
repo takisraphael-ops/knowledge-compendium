@@ -171,4 +171,49 @@ export async function runNotesExtra() {
     "term-run links use portable relative #id hrefs",
     termRunHtml.includes('href="#c10"') && !termRunHtml.includes("github.io")
   );
+
+  // Relative #id markdown links
+  const multiRel = inline("Compare [Truth tables](#log14) with [De Morgan](#log217_a-b).");
+  check(
+    "inline() renders single and multiple relative #id links without target=_blank",
+    multiRel.includes('<a href="#log14">Truth tables</a>') &&
+    multiRel.includes('<a href="#log217_a-b">De Morgan</a>') &&
+    !multiRel.includes("target=")
+  );
+  const tableRel = renderNotes("| Topic | Focus |\n| --- | --- |\n| [Wireshark](#ndeep-wireshark) | PCAP |");
+  check(
+    "table cells render relative #id markdown links cleanly",
+    tableRel.includes('<td><a href="#ndeep-wireshark">Wireshark</a></td>') &&
+    !tableRel.includes("](#")
+  );
+  const shieldedRel = inline("Literal `[Label](#id)` and `[Docs](https://example.com)` stay code.");
+  check(
+    "inline() shields backtick code spans from relative and external link conversion",
+    shieldedRel.includes("<code>[Label](#id)</code>") &&
+    shieldedRel.includes("<code>[Docs](https://example.com)</code>") &&
+    !shieldedRel.includes("<a ")
+  );
+  const unsafeLinks = [
+    inline("[x](javascript:alert(1))"),
+    inline("[x](#bad id)"),
+    inline('[x](#a"onclick=x)'),
+    inline("[x](#_bad)"),
+  ];
+  check(
+    "inline() rejects unsafe or malformed link targets",
+    unsafeLinks.every((out) => !out.includes("<a"))
+  );
+  const escapedLabel = inline("[A < B](#log1) and [<img src=x>](#log1)");
+  check(
+    "inline() escapes HTML characters inside relative link labels",
+    escapedLabel.includes('<a href="#log1">A &lt; B</a>') &&
+    escapedLabel.includes('<a href="#log1">&lt;img src=x&gt;</a>') &&
+    !escapedLabel.includes("<img")
+  );
+  const extAndSameSite = inline("[Docs](https://example.com) · [Bayes](https://takisraphael-ops.github.io/knowledge-compendium/#ldeep-bayes)");
+  check(
+    "inline() preserves target=_blank rel=noopener noreferrer on external and full https URLs",
+    extAndSameSite.includes('<a href="https://example.com" target="_blank" rel="noopener noreferrer">Docs</a>') &&
+    extAndSameSite.includes('<a href="https://takisraphael-ops.github.io/knowledge-compendium/#ldeep-bayes" target="_blank" rel="noopener noreferrer">Bayes</a>')
+  );
 }
