@@ -394,9 +394,23 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
     });
 
+  const netDeepDiveIds = ["ndeep-show", "ndeep-wireshark", "ndeep-cli", "ndeep-quic", "ndeep-evpn", "ndeep-optical"];
+  const netDeepDivesOk =
+    byId.get("ndeep")?.parentId === "net" &&
+    !("text" in (byId.get("ndeep") || {})) &&
+    !/^###\s+Practice\b/im.test(byId.get("ndeep")?.expanded || "") &&
+    netDeepDiveIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "ndeep" || "text" in n) return false;
+      if (!/### Worked example/i.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,668 unique nodes with valid parents and seven subjects",
-    byId.size === 2668 &&
+    "decrypted data preserves all 2,675 unique nodes with valid parents and seven subjects",
+    byId.size === 2675 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -415,6 +429,7 @@ export async function runSubjects() {
   check("Networking reparentings leave nm4 (with diagram), nm7, and nm6 as leaves with 3 practice pairs", netReparentOk);
   check("Networking 31 backfilled leaves have worked examples, 3 practice pairs, and 100% keyPoints", netBackfillOk);
   check("Networking Look-Alikes cluster (nlook + 8 nlook-*) omits text with 3 practice pairs and 100% keyPoints", netLookAlikesOk);
+  check("Networking deep-dive pillar (ndeep + 6 ndeep-*) omits text with worked examples, 3 practice pairs, and 100% keyPoints", netDeepDivesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
