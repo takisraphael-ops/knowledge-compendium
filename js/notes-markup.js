@@ -70,14 +70,29 @@ function inlineCore(t) {
   return out;
 }
 
+const REL_ANCHOR_RE = /^#[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+function formatLinkLabel(label) {
+  return mapTextOutsideProtectedTags(inlineCore(label), italicize);
+}
+
 export function inline(s) {
   let t = escapeHtml(s);
-  const links = [];
-  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_m, label, url) => {
-    const idx = links.length;
-    links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${inlineCore(label)}</a>`);
-    return `\u0000LINK${idx}\u0000`;
-  });
+  const tokens = [];
+  t = t.replace(
+    /`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+|#[A-Za-z0-9][A-Za-z0-9_-]*)\)/g,
+    (_m, code, label, url) => {
+      const idx = tokens.length;
+      if (code !== undefined) {
+        tokens.push(`<code>${code}</code>`);
+      } else if (REL_ANCHOR_RE.test(url)) {
+        tokens.push(`<a href="${url}">${formatLinkLabel(label)}</a>`);
+      } else {
+        tokens.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${formatLinkLabel(label)}</a>`);
+      }
+      return `\u0000TOK${idx}\u0000`;
+    }
+  );
   t = inlineCore(t);
   t = mapTextOutsideProtectedTags(t, (seg) => seg.replace(/https?:\/\/[^\s<\u0000]+/g, (m) => {
     const trail = m.match(/[),.;:]+$/)?.[0] || "";
@@ -85,7 +100,7 @@ export function inline(s) {
     return `<a href="${core}" target="_blank" rel="noopener noreferrer">${core}</a>${trail}`;
   }));
   t = mapTextOutsideProtectedTags(t, italicize);
-  t = t.replace(/\u0000LINK(\d+)\u0000/g, (_m, idx) => links[Number(idx)] || "");
+  t = t.replace(/\u0000TOK(\d+)\u0000/g, (_m, idx) => tokens[Number(idx)] || "");
   return t;
 }
 

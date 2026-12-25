@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v43";
+const CACHE = "kc-app-v44";
 const SHELL = [
   "./",
   "./index.html",
