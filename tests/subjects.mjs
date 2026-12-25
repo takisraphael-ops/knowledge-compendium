@@ -578,9 +578,33 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && n.keyPoints?.length > 0 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
     });
 
+  const humDeepEIds = ["edeep-macro", "edeep-monetary", "edeep-schools", "edeep-politics", "edeep-ir"];
+  const humDeepHIds = ["hdeep-ancient", "hdeep-modern", "hdeep-ethics", "hdeep-stoic", "hdeep-religions"];
+  const checkDeepContainer = (id, parent) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== parent || "text" in n) return false;
+    if (/^###\s+Practice\b/im.test(n.expanded || "")) return false;
+    if (!/^\|.*\|/m.test(n.expanded || "")) return false;
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return n.keyPoints?.length >= 2 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+  };
+  const checkDeepLeaf = (id, parent) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== parent || "text" in n) return false;
+    if (!/### Worked example/i.test(n.expanded || "") || !/^\|.*\|/m.test(n.expanded || "")) return false;
+    const p = parsePracticePairs(n.expanded);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+  };
+  const humDeepDivesOk =
+    checkDeepContainer("edeep", "p6") &&
+    checkDeepContainer("hdeep", "p7") &&
+    humDeepEIds.every((id) => checkDeepLeaf(id, "edeep")) &&
+    humDeepHIds.every((id) => checkDeepLeaf(id, "hdeep"));
+
   check(
-    "decrypted data preserves all 2,702 unique nodes with valid parents and seven subjects",
-    byId.size === 2702 &&
+    "decrypted data preserves all 2,714 unique nodes with valid parents and seven subjects",
+    byId.size === 2714 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -609,6 +633,7 @@ export async function runSubjects() {
   check("Humanities hygiene leaves 0 literal ** leaks, 0 malformed keyPoints, clean his89/his158-164 titles, and distinct his166/his204", humHygieneOk);
   check("Humanities 28 backfilled leaves preserve all 9 diagrams with worked examples, 3 practice pairs, and 100% keyPoints", humBackfillOk);
   check("Humanities Look-Alikes cluster (hlook + 7 hlook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", humLookAlikesOk);
+  check("Humanities deep-dive pillars (edeep + 5 edeep-*, hdeep + 5 hdeep-*) omit text with worked examples, 3 practice pairs, and 100% keyPoints", humDeepDivesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
