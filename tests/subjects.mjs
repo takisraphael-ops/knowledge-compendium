@@ -408,9 +408,66 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
     });
 
+  const logicReparentOk =
+    byId.get("log163")?.parentId === "log159" &&
+    byId.get("log175")?.parentId === "log172" &&
+    byId.get("log155")?.parentId === "log150" &&
+    byId.get("log187")?.parentId === "log181" &&
+    ["log162", "log174", "log154", "log186"].every((id) => {
+      const kids = [...byId.values()].filter((n) => n.parentId === id);
+      const p = parsePracticePairs(byId.get(id)?.expanded || "");
+      return kids.length === 0 && p.ok && p.items.length === 3;
+    }) &&
+    /:::diagram/.test(byId.get("log162")?.expanded || "") &&
+    /:::diagram/.test(byId.get("log174")?.expanded || "");
+  const logicBackfillIds = [
+    "log9", "log10", "log11", "log12", "log13", "log14", "log216", "log217", "log218",
+    "log215", "log162", "log174", "log175", "log177", "log168", "log219", "log84", "log154", "log186",
+    "log7", "log95", "log184", "log185", "log220", "log221", "log222", "log191", "log203",
+  ];
+  const logicBackfillOk = logicBackfillIds.every((id) => {
+    const n = byId.get(id);
+    if (!n || !/### Worked example/i.test(n.expanded || "")) return false;
+    const p = parsePracticePairs(n.expanded);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+  });
+  const logicLookAlikeIds = [
+    "llook-validity", "llook-conditionals", "llook-reasoning",
+    "llook-connectives", "llook-fallacies", "llook-stats", "llook-biases",
+  ];
+  const logicLookAlikesOk =
+    byId.get("llook")?.parentId === "p4" &&
+    !("text" in (byId.get("llook") || {})) &&
+    !/^###\s+Practice\b/im.test(byId.get("llook")?.expanded || "") &&
+    logicLookAlikeIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "llook" || "text" in n) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+  let logicUnclosedParens = 0;
+  for (const n of byId.values()) {
+    let cur = n;
+    let inLogic = false;
+    while (cur) {
+      if (cur.id === "s-logic") { inLogic = true; break; }
+      cur = byId.get(cur.parentId);
+    }
+    if (!inLogic) continue;
+    for (const kp of n.keyPoints || []) {
+      const s = String(kp);
+      if ((s.match(/\(/g) || []).length !== (s.match(/\)/g) || []).length) logicUnclosedParens += 1;
+    }
+  }
+  const logicHygieneOk =
+    (byId.get("log70")?.title || "").length <= 60 &&
+    logicUnclosedParens === 0;
+
   check(
-    "decrypted data preserves all 2,675 unique nodes with valid parents and seven subjects",
-    byId.size === 2675 &&
+    "decrypted data preserves all 2,683 unique nodes with valid parents and seven subjects",
+    byId.size === 2683 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -430,6 +487,10 @@ export async function runSubjects() {
   check("Networking 31 backfilled leaves have worked examples, 3 practice pairs, and 100% keyPoints", netBackfillOk);
   check("Networking Look-Alikes cluster (nlook + 8 nlook-*) omits text with 3 practice pairs and 100% keyPoints", netLookAlikesOk);
   check("Networking deep-dive pillar (ndeep + 6 ndeep-*) omits text with worked examples, 3 practice pairs, and 100% keyPoints", netDeepDivesOk);
+  check("Logic reparentings leave log162, log174 (with diagrams), log154, and log186 as leaves with 3 practice pairs", logicReparentOk);
+  check("Logic 28 backfilled leaves have worked examples, 3 practice pairs, and 100% keyPoints", logicBackfillOk);
+  check("Logic Look-Alikes cluster (llook + 7 llook-*) omits text with 3 practice pairs and 100% keyPoints", logicLookAlikesOk);
+  check("Logic hygiene repairs shorten log70 title and leave 0 unclosed-paren keyPoints", logicHygieneOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
