@@ -465,9 +465,26 @@ export async function runSubjects() {
     (byId.get("log70")?.title || "").length <= 60 &&
     logicUnclosedParens === 0;
 
+  const logicDeepDiveIds = [
+    "ldeep-boolean", "ldeep-proofs", "ldeep-causal", "ldeep-prob", "ldeep-bayes",
+    "ldeep-ev", "ldeep-paradox", "ldeep-fallacies", "ldeep-biases", "ldeep-gametheory",
+  ];
+  const logicDeepDivesOk =
+    byId.get("ldeep")?.parentId === "p4" &&
+    !("text" in (byId.get("ldeep") || {})) &&
+    !/^###\s+Practice\b/im.test(byId.get("ldeep")?.expanded || "") &&
+    logicDeepDiveIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "ldeep" || "text" in n) return false;
+      if (!/### Worked example/i.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,683 unique nodes with valid parents and seven subjects",
-    byId.size === 2683 &&
+    "decrypted data preserves all 2,694 unique nodes with valid parents and seven subjects",
+    byId.size === 2694 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -491,6 +508,7 @@ export async function runSubjects() {
   check("Logic 28 backfilled leaves have worked examples, 3 practice pairs, and 100% keyPoints", logicBackfillOk);
   check("Logic Look-Alikes cluster (llook + 7 llook-*) omits text with 3 practice pairs and 100% keyPoints", logicLookAlikesOk);
   check("Logic hygiene repairs shorten log70 title and leave 0 unclosed-paren keyPoints", logicHygieneOk);
+  check("Logic deep-dive pillar (ldeep + 10 ldeep-*) omits text with worked examples, 3 practice pairs, and 100% keyPoints", logicDeepDivesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
