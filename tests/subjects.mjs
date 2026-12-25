@@ -806,9 +806,50 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && n.keyPoints?.length >= 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
     });
 
+  // --- Language & Learning PR 2: langdeep + 5 langdeep-* under p3, lrndeep + 5 lrndeep-* under p5 ---
+  const langDeepP3Ids = ["langdeep-craft", "langdeep-phonetics", "langdeep-morphology", "langdeep-syntax", "langdeep-pragmatics"];
+  const langDeepP5Ids = ["lrndeep-memory", "lrndeep-metacog", "lrndeep-practice", "lrndeep-transfer", "lrndeep-reading"];
+  const checkLangDeepContainer = (id, parent) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== parent || "text" in n) return false;
+    if (/^###\s+Practice\b/im.test(n.expanded || "") || !/^\|.*\|/m.test(n.expanded || "")) return false;
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return n.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+  };
+  const checkLangDeepLeaf = (id, parent) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== parent || "text" in n) return false;
+    if (!/### Worked example/i.test(n.expanded || "") || !/^\|.*\|/m.test(n.expanded || "")) return false;
+    const p = parsePracticePairs(n.expanded || "");
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  };
+  let langDeepStarLeaks = 0;
+  for (const id of ["langdeep", "lrndeep", ...langDeepP3Ids, ...langDeepP5Ids]) {
+    const n = byId.get(id);
+    if (!n) { langDeepStarLeaks += 1; continue; }
+    const lines = String(n.expanded || "").replace(/\r\n/g, "\n").split("\n");
+    let inFence = false;
+    for (const raw of lines) {
+      if (/^```/.test(raw.trim())) { inFence = !inFence; continue; }
+      if (inFence) continue;
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) langDeepStarLeaks += 1;
+    }
+    if (inline(n.summary || "").replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) langDeepStarLeaks += 1;
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) langDeepStarLeaks += 1;
+    }
+  }
+  const langDeepDivesOk =
+    langDeepStarLeaks === 0 &&
+    checkLangDeepContainer("langdeep", "p3") &&
+    checkLangDeepContainer("lrndeep", "p5") &&
+    langDeepP3Ids.every((id) => checkLangDeepLeaf(id, "langdeep")) &&
+    langDeepP5Ids.every((id) => checkLangDeepLeaf(id, "lrndeep"));
+
   check(
-    "decrypted data preserves all 2,730 unique nodes with valid parents and seven subjects",
-    byId.size === 2730 &&
+    "decrypted data preserves all 2,742 unique nodes with valid parents and seven subjects",
+    byId.size === 2742 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -846,6 +887,7 @@ export async function runSubjects() {
   check("Language hygiene cleans lang98 title and leaves 0 literal ** leaks, 0 touched * leaks, and 0 broken/dangling keyPoints", langHygieneOk);
   check("Language 28 backfilled leaves (14 p3 + 14 p5) have worked examples, 3 practice pairs, and 100% keyPoints", langBackfillOk);
   check("Language Look-Alikes cluster (langlook + 7 langlook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", langLookAlikesOk);
+  check("Language deep-dive pillars (langdeep + 5 langdeep-*, lrndeep + 5 lrndeep-*) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", langDeepDivesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
