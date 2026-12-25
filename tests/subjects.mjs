@@ -346,9 +346,22 @@ export async function runSubjects() {
     parsePracticePairs(byId.get("hw215")?.expanded || "").ok &&
     parsePracticePairs(byId.get("hw215")?.expanded || "").items.length === 3;
 
+  const hwDeepDiveIds = ["hw336", "hw337", "hw338", "hw339", "hw340", "hw341", "hw342"];
+  const hwDeepDivesOk =
+    byId.get("hw335")?.parentId === "s-computers" &&
+    !("text" in (byId.get("hw335") || {})) &&
+    hwDeepDiveIds.every((id) => {
+      const n = byId.get(id);
+      if (!n || n.parentId !== "hw335" || "text" in n) return false;
+      if (!/### Worked example/i.test(n.expanded || "")) return false;
+      const p = parsePracticePairs(n.expanded);
+      const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(n.expanded || "").exam);
+      return p.ok && p.items.length === 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0;
+    });
+
   check(
-    "decrypted data preserves all 2,651 unique nodes with valid parents and seven subjects",
-    byId.size === 2651 &&
+    "decrypted data preserves all 2,659 unique nodes with valid parents and seven subjects",
+    byId.size === 2659 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -363,6 +376,7 @@ export async function runSubjects() {
   check("Hardware reparentings (hw216->hw213, hw141->hw20) leave hw215 as a leaf with 3 practice pairs", hwReparentOk);
   check("Hardware Look-Alikes cluster (hw326 + hw327-hw334) omits text with valid 3-pair practice blocks and keyPoints", hwLookAlikesOk);
   check("Hardware 27 backfilled legacy nodes have worked examples, 3 practice pairs, and non-empty keyPoints", hwBackfillOk);
+  check("Hardware deep-dive pillar (hw335 + hw336-hw342) omits text with worked examples, 3 practice pairs, and 100% keyPoints", hwDeepDivesOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
