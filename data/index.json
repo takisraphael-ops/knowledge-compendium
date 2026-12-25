@@ -38,6 +38,10 @@
     {
       "id": "networking",
       "file": "networking.enc.json"
+    },
+    {
+      "id": "electrical",
+      "file": "electrical.enc.json"
     }
   ]
 }

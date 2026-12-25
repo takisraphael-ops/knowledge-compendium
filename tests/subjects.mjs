@@ -28,6 +28,7 @@ export async function runSubjects() {
     { id: "s-logic", title: "Logic, maths & reasoning", parentId: "root" },
     { id: "s-humanities", title: "Humanities", parentId: "root" },
     { id: "s-language", title: "Language & learning", parentId: "root" },
+    { id: "s-electrical", title: "Electrical science & circuit theory", parentId: "root" },
     { id: "p0", title: "Computer hardware", parentId: "s-computers" },
     { id: "p1", title: "Computing fundamentals", parentId: "s-computers" },
     { id: "p4", title: "Logic, reasoning & rhetoric", parentId: "s-logic" },
@@ -49,6 +50,7 @@ export async function runSubjects() {
     { slug: "language", rootId: "s-language", title: "Language & learning" },
     { slug: "humanities", rootId: "s-humanities", title: "Humanities" },
     { slug: "logic", rootId: "s-logic", title: "Logic, maths & reasoning" },
+    { slug: "electrical", rootId: "s-electrical", title: "Electrical science & circuit theory" },
     { slug: "networking", rootId: "net", title: "Networking" },
     { slug: "hardware", rootId: "s-computers", title: "Computers & hardware" },
     { slug: "cybersecurity", rootId: "cyber", title: "Cybersecurity" },
@@ -99,17 +101,17 @@ export async function runSubjects() {
     legacySubject("toString") === null
   );
   check(
-    "sortSubjects orders the seven subjects canonically",
-    sortSubjects(subjects).map((s) => s.slug).join() === "cybersecurity,hardware,networking,biology,logic,humanities,language"
+    "sortSubjects orders the eight subjects canonically",
+    sortSubjects(subjects).map((s) => s.slug).join() === "cybersecurity,hardware,networking,electrical,biology,logic,humanities,language"
   );
 
   // --- Catalog integrity ---
   const dataDir = join(root, "data");
   const catalog = JSON.parse(await readFile(join(dataDir, "index.json"), "utf8"));
   const branchIds = (catalog.branches || []).map((b) => b.id);
-  const expectedBranches = ["tree", "biology", "cybersecurity", "hardware", "humanities", "language", "logic", "networking"];
+  const expectedBranches = ["tree", "biology", "cybersecurity", "hardware", "humanities", "language", "logic", "networking", "electrical"];
   check(
-    "data/index.json lists exactly the eight branch files",
+    "data/index.json lists exactly the nine branch files",
     branchIds.join() === expectedBranches.join()
   );
   const retired = Object.keys(LEGACY_SUBJECTS);
@@ -953,12 +955,78 @@ export async function runSubjects() {
   }
   const mathUpgradeOk = matLeavesOk && mdeepContainerOk && mdeepLeavesOk && mathStarLeaks === 0;
 
+  // --- Electrical Science & Circuit Theory 8th branch regression guard ---
+  const elecContainers = ["s-electrical", "elec-fund", "elec-dc", "elec-ac", "elec-uk", "elook"];
+  const elecLeaves = [
+    "elec-charge", "elec-quantities", "elec-ohm-watt",
+    "elec-series", "elec-parallel", "elec-combo",
+    "elec-ac-rms", "elec-reactive", "elec-impedance",
+    "elec-earthing", "elec-protection", "elec-cables",
+    "elook-quantities", "elook-ac-uk",
+  ];
+  const elecAllIds = [...elecContainers, ...elecLeaves, "s-electrical-gloss"];
+  const elecParentMap = {
+    "s-electrical": "root",
+    "elec-fund": "s-electrical", "elec-charge": "elec-fund", "elec-quantities": "elec-fund", "elec-ohm-watt": "elec-fund",
+    "elec-dc": "s-electrical", "elec-series": "elec-dc", "elec-parallel": "elec-dc", "elec-combo": "elec-dc",
+    "elec-ac": "s-electrical", "elec-ac-rms": "elec-ac", "elec-reactive": "elec-ac", "elec-impedance": "elec-ac",
+    "elec-uk": "s-electrical", "elec-earthing": "elec-uk", "elec-protection": "elec-uk", "elec-cables": "elec-uk",
+    elook: "s-electrical", "elook-quantities": "elook", "elook-ac-uk": "elook",
+    "s-electrical-gloss": "s-electrical",
+  };
+  const elecNoSingleChild = elecContainers.every((cid) => [...byId.values()].filter((x) => x.parentId === cid).length >= 2);
+  const elecContainersOk = elecContainers.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== elecParentMap[id] || n.text !== undefined) return false;
+    const exp = String(n.expanded || "");
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return /^\|.*\|/m.test(exp) && (!p.ok || p.items.length === 0) && n.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+  });
+  const elecLeavesOk = elecLeaves.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== elecParentMap[id] || n.text !== undefined) return false;
+    const exp = String(n.expanded || "");
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  const elecGloss = byId.get("s-electrical-gloss");
+  const elecGlossOk = Boolean(
+    elecGloss && elecGloss.parentId === "s-electrical" && elecGloss.text === undefined &&
+    (() => { const p = parsePracticePairs(String(elecGloss.expanded || "")); return !p.ok || p.items.length === 0; })()
+  );
+  let elecStarLeaks = 0, elecDeadLinks = 0;
+  for (const id of elecAllIds) {
+    const n = byId.get(id);
+    if (!n) { elecStarLeaks += 1; continue; }
+    const lines = String(n.expanded || "").replace(/\r\n/g, "\n").split("\n");
+    let inF = false, inD = false;
+    for (const raw of lines) {
+      const s = raw.trim();
+      if (/^```/.test(s)) { inF = !inF; continue; }
+      if (!inF && /^:::\s*\w+/.test(s)) { inD = true; continue; }
+      if (!inF && inD && s === ":::") { inD = false; continue; }
+      if (inF || inD) continue;
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecStarLeaks += 1;
+      for (const m of raw.matchAll(/\[[^\]]+\]\(#([a-zA-Z0-9_-]+)\)/g)) {
+        if (!byId.has(m[1])) elecDeadLinks += 1;
+      }
+    }
+    if (inline(n.summary || "").replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecStarLeaks += 1;
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecStarLeaks += 1;
+    }
+  }
+  const elecBranchOk = elecNoSingleChild && elecContainersOk && elecLeavesOk && elecGlossOk && elecStarLeaks === 0 && elecDeadLinks === 0;
+
   check(
-    "decrypted data preserves all 2,761 unique nodes with valid parents and seven subjects",
-    byId.size === 2761 &&
+    "decrypted data preserves all 2,782 unique nodes with valid parents and eight subjects",
+    byId.size === 2782 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
-    rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
+    rootKids.join() === "cyber,net,p2,s-computers,s-electrical,s-humanities,s-language,s-logic" &&
     parentsOk
   );
   check("decrypted data has zero non-empty text===tidy duplicates", remainingDups === 0);
@@ -996,6 +1064,7 @@ export async function runSubjects() {
   check("Language deep-dive pillars (langdeep + 5 langdeep-*, lrndeep + 5 lrndeep-*) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", langDeepDivesOk);
   check("Biology deep-dive leaves (12 bdeep-* across 6 sub-pillars of 4 kids) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", bioDeepDivesOk);
   check("Mathematics p8 upgrade (mat1-mat17 worked examples/100% KP + mdeep + 6 mdeep-*) preserves diagrams/puzzle with 0 star leaks", mathUpgradeOk);
+  check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
