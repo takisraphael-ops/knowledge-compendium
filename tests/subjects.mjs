@@ -894,9 +894,68 @@ export async function runSubjects() {
       return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
     });
 
+  // --- Mathematics (p8) upgrade: mat1-mat17 worked examples/100% KP + mdeep + 6 mdeep-* ---
+  const matLeafIds = Array.from({ length: 17 }, (_, i) => `mat${i + 1}`);
+  const mdeepLeafIds = ["mdeep-units", "mdeep-logs", "mdeep-vectors", "mdeep-phasors", "mdeep-calculus", "mdeep-matrices"];
+  const matLeavesOk = matLeafIds.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== "p8") return false;
+    const exp = n.expanded || "";
+    if (!/### Worked example/i.test(exp)) return false;
+    if ((id === "mat15" || id === "mat17") && !/:::diagram\b/.test(exp)) return false;
+    if (id === "mat14" && !/:::puzzle\b/.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    const kpsOk = (n.keyPoints || []).every((kp) => (
+      (kp.match(/\(/g) || []).length === (kp.match(/\)/g) || []).length &&
+      ((kp.match(/\*\*/g) || []).length % 2) === 0
+    ));
+    return p.ok && p.items.length === 3 && n.keyPoints?.length >= 3 && dk.items.length === n.keyPoints.length && dk.droppedExam === 0 && kpsOk;
+  });
+  const mdeepNode = byId.get("mdeep");
+  const mdeepContainerOk = Boolean(
+    mdeepNode &&
+    mdeepNode.parentId === "p8" &&
+    !("text" in mdeepNode) &&
+    !/^###\s+Practice\b/im.test(mdeepNode.expanded || "") &&
+    /^\|.*\|/m.test(mdeepNode.expanded || "") &&
+    mdeepNode.keyPoints?.length === 3 &&
+    dedupeKeyPoints(mdeepNode.keyPoints, splitExpanded(mdeepNode.expanded || "").exam).items.length === 3 &&
+    dedupeKeyPoints(mdeepNode.keyPoints, splitExpanded(mdeepNode.expanded || "").exam).droppedExam === 0
+  );
+  const mdeepLeavesOk = mdeepLeafIds.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== "mdeep" || "text" in n) return false;
+    const exp = n.expanded || "";
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  let mathStarLeaks = 0;
+  for (const id of [...matLeafIds.filter((x) => x !== "mat14"), "mdeep", ...mdeepLeafIds]) {
+    const n = byId.get(id);
+    if (!n) { mathStarLeaks += 1; continue; }
+    const lines = String(n.expanded || "").replace(/\r\n/g, "\n").split("\n");
+    let inF = false, inD = false;
+    for (const raw of lines) {
+      const s = raw.trim();
+      if (/^```/.test(s)) { inF = !inF; continue; }
+      if (!inF && /^:::\s*\w+/.test(s)) { inD = true; continue; }
+      if (!inF && inD && s === ":::") { inD = false; continue; }
+      if (inF || inD) continue;
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) mathStarLeaks += 1;
+    }
+    if (inline(n.summary || "").replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) mathStarLeaks += 1;
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) mathStarLeaks += 1;
+    }
+  }
+  const mathUpgradeOk = matLeavesOk && mdeepContainerOk && mdeepLeavesOk && mathStarLeaks === 0;
+
   check(
-    "decrypted data preserves all 2,754 unique nodes with valid parents and seven subjects",
-    byId.size === 2754 &&
+    "decrypted data preserves all 2,761 unique nodes with valid parents and seven subjects",
+    byId.size === 2761 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-humanities,s-language,s-logic" &&
@@ -936,6 +995,7 @@ export async function runSubjects() {
   check("Language Look-Alikes cluster (langlook + 7 langlook-*) omits text with tables, 3 practice pairs, and 100% keyPoints", langLookAlikesOk);
   check("Language deep-dive pillars (langdeep + 5 langdeep-*, lrndeep + 5 lrndeep-*) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", langDeepDivesOk);
   check("Biology deep-dive leaves (12 bdeep-* across 6 sub-pillars of 4 kids) omit text with worked examples, 3 practice pairs, 100% keyPoints, and 0 star leaks", bioDeepDivesOk);
+  check("Mathematics p8 upgrade (mat1-mat17 worked examples/100% KP + mdeep + 6 mdeep-*) preserves diagrams/puzzle with 0 star leaks", mathUpgradeOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
