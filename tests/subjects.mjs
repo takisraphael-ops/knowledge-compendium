@@ -1208,6 +1208,68 @@ export async function runSubjects() {
     c44aPractice.items.length === 3
   );
 
+  // --- Hardware p0 tree rescue regression guard ---
+  const hwRescueParents = {
+    hw145: "hw131", hw62: "hw49", hw38: "hw20", hw122: "hw120",
+    hw9: "hw2", hw27: "hw21", hw82: "hw79", hw84: "hw79",
+    hw88: "hw86", hw90: "hw86", hw97: "hw95", hw99: "hw95",
+    hw124: "hw85", hw140: "hw137", hw194: "hw188", hw229: "hw227", hw233: "hw227",
+  };
+  const hwRescueLeaves = [
+    "hw8", "hw26", "hw37", "hw61", "hw81", "hw83", "hw87", "hw89", "hw96",
+    "hw98", "hw121", "hw123", "hw139", "hw144", "hw193", "hw228", "hw232",
+  ];
+  const hw120Kids = [...byId.values()].filter((n) => n.parentId === "hw120").map((n) => n.id).sort();
+  const hwRescueParentsOk =
+    Object.entries(hwRescueParents).every(([id, p]) => byId.get(id)?.parentId === p) &&
+    hw120Kids.join() === "hw121,hw122";
+  const hwRescueLeavesOk = hwRescueLeaves.every((id) => {
+    const n = byId.get(id);
+    if (!n || (childCountsAll.get(id) || 0) !== 0) return false;
+    const p = parsePracticePairs(n.expanded || "");
+    if (!p.ok || p.items.length !== 3) return false;
+    let inF = false, inB = false;
+    for (const raw of String(n.expanded || "").replace(/\r\n/g, "\n").split("\n")) {
+      const s = raw.trim();
+      if (/^```/.test(s) && !inB) { inF = !inF; continue; }
+      if (!inF && /^:::\s*\w+/.test(s)) { inB = true; continue; }
+      if (!inF && inB && s === ":::") { inB = false; continue; }
+      if (inF || inB) continue;
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) return false;
+    }
+    return true;
+  });
+  const isUnderComputers = (id) => {
+    let cur = byId.get(id);
+    const seen = new Set();
+    while (cur && !seen.has(cur.id)) {
+      if (cur.id === "s-computers") return true;
+      seen.add(cur.id);
+      cur = byId.get(cur.parentId);
+    }
+    return false;
+  };
+  const hwSingleChildP0 = [];
+  const hwSingleChildAll = new Set();
+  for (const n of byId.values()) {
+    if (n.id === "s-computers" || !isUnderComputers(n.id)) continue;
+    if ((childCountsAll.get(n.id) || 0) === 1) {
+      hwSingleChildAll.add(n.id);
+      const p = parsePracticePairs(n.expanded || "");
+      if (!p.ok || p.items.length === 0) hwSingleChildP0.push(n.id);
+    }
+  }
+  hwSingleChildP0.sort();
+  let hwChains = 0;
+  for (const id of hwSingleChildAll) {
+    if (hwSingleChildAll.has(byId.get(id)?.parentId)) hwChains += 1;
+  }
+  const hwTreeRescueOk =
+    hwRescueParentsOk &&
+    hwRescueLeavesOk &&
+    hwSingleChildP0.join() === "cmp3,cmp6,cmp8,hw111" &&
+    hwChains === 0;
+
   check(
     "decrypted data preserves all 2,799 unique nodes with valid parents and eight subjects",
     byId.size === 2799 &&
@@ -1255,6 +1317,7 @@ export async function runSubjects() {
   check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
   check("Electrical Science PR 3 (elook-machines-semi + elec-triage + 4 interactive :::puzzle leaves + synced s-electrical/elook)", elecPr3Ok);
   check("corpus-wide hygiene across all 2,799 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
+  check("Hardware p0 tree rescue: 17 reparentings, 17 Practice-backfilled leaves, 4 remaining single-child P=0 nodes, 0 chains", hwTreeRescueOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
