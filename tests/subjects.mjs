@@ -8,6 +8,7 @@ import { buildIndex, diffNode, emptyEdits, materialize, normalizeNode, searchBlo
 import { displayNotes, hasOriginalToggle, originalWording, splitExpanded } from "../js/notes.js";
 import { inline, splitRow } from "../js/notes-markup.js";
 import { gradePbq, normalizePbqPack } from "../js/pbq.js";
+import { gradePuzzle, parsePuzzle, solvedPlacement } from "../js/puzzle.js";
 import { dedupeKeyPoints } from "../js/reader-content.js";
 import { LEGACY_SUBJECTS, formatHash, legacySubject, parseHash, sortSubjects } from "../js/route.js";
 import { createSearchIndex, searchTopics } from "../js/search.js";
@@ -1096,7 +1097,77 @@ export async function runSubjects() {
   }
   const elecPr2Ok = elecAllNoSingleChild && elecPr2ContainersOk && elecPr2LeavesOk && elecPr2DiagramsOk && elecPr2StarLeaks === 0 && elecPr2DeadLinks === 0 && elecPr2BadTables === 0;
 
-  // --- Corpus-wide legacy hygiene regression guard (all 2,793 nodes) ---
+  // --- Electrical Science PR 3 regression guard (+6 nodes, 4 interactive :::puzzle drills, synced s-electrical/elook) ---
+  const elookKids = [...byId.values()].filter((x) => x.parentId === "elook").map((x) => x.id).sort();
+  const elecTriageLeaves = ["elec-triage-dc", "elec-triage-ac-machines", "elec-triage-uk-power", "elec-triage-semi"];
+  const elecTriageKids = [...byId.values()].filter((x) => x.parentId === "elec-triage").map((x) => x.id).sort();
+  const elecTriageNode = byId.get("elec-triage");
+  const elecTriageOk = Boolean(
+    elecTriageNode && elecTriageNode.parentId === "s-electrical" && elecTriageNode.text === undefined &&
+    elecTriageKids.join() === [...elecTriageLeaves].sort().join() &&
+    (() => {
+      const exp = String(elecTriageNode.expanded || "");
+      const p = parsePracticePairs(exp);
+      const dk = dedupeKeyPoints(elecTriageNode.keyPoints, splitExpanded(exp).exam);
+      return /^\|.*\|/m.test(exp) && (!p.ok || p.items.length === 0) && elecTriageNode.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+    })()
+  );
+  const elecPr3NewLeaves = ["elook-machines-semi", ...elecTriageLeaves];
+  const elecPr3LeavesOk = elecPr3NewLeaves.every((id) => {
+    const n = byId.get(id);
+    const expectParent = id === "elook-machines-semi" ? "elook" : "elec-triage";
+    if (!n || n.parentId !== expectParent || n.text !== undefined) return false;
+    const exp = String(n.expanded || "");
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  const elecPr3PuzzlesOk = elecTriageLeaves.every((id) => {
+    const exp = String(byId.get(id)?.expanded || "");
+    const ms = exp.match(/:::puzzle\s*\n([\s\S]*?)\n:::/g) || [];
+    if (ms.length !== 1) return false;
+    const inner = ms[0].replace(/^:::puzzle\s*\n/, "").replace(/\n:::$/, "");
+    const parsed = parsePuzzle(inner);
+    if (!parsed.ok) return false;
+    const g = gradePuzzle(parsed.puzzle, solvedPlacement(parsed.puzzle));
+    return g.solved && g.score === g.total;
+  });
+  const sElecExp = String(byId.get("s-electrical")?.expanded || "");
+  const sElecLinksOk = ["elec-fund", "elec-dc", "elec-ac", "elec-uk", "elec-machines", "elec-semi", "elec-triage", "elook", "s-electrical-gloss"].every((id) => sElecExp.includes(`(#${id})`));
+  const elookLinksOk = elookKids.join() === "elook-ac-uk,elook-machines-semi,elook-quantities" && String(byId.get("elook")?.expanded || "").includes("(#elook-machines-semi)");
+  let elecPr3StarLeaks = 0, elecPr3DeadLinks = 0, elecPr3BadTables = 0;
+  for (const id of ["elec-triage", ...elecPr3NewLeaves]) {
+    const n = byId.get(id);
+    if (!n) { elecPr3StarLeaks += 1; continue; }
+    const lines = String(n.expanded || "").replace(/\r\n/g, "\n").split("\n");
+    let inF = false, inP = false, tRows = [];
+    const flushT = () => {
+      if (tRows.length >= 2) {
+        const ws = tRows.map((r) => splitRow(r).length);
+        if (!ws.every((x) => x === ws[0])) elecPr3BadTables += 1;
+      }
+      tRows = [];
+    };
+    for (const raw of lines) {
+      const s = raw.trim();
+      if (/^```/.test(s) && !inP) { inF = !inF; flushT(); continue; }
+      if (!inF && /^:::puzzle\b/.test(s)) { inP = true; flushT(); continue; }
+      if (!inF && inP && s === ":::") { inP = false; continue; }
+      if (inF || inP) continue;
+      if (/^\|.*\|$/.test(s)) tRows.push(s);
+      else flushT();
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecPr3StarLeaks += 1;
+      for (const m of raw.matchAll(/\[[^\]]+\]\(#([a-zA-Z0-9_-]+)\)/g)) {
+        if (!byId.has(m[1])) elecPr3DeadLinks += 1;
+      }
+    }
+    flushT();
+    if (inline(n.summary || "").replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecPr3StarLeaks += 1;
+  }
+  const elecPr3Ok = elecTriageOk && elecPr3LeavesOk && elecPr3PuzzlesOk && sElecLinksOk && elookLinksOk && elecPr3StarLeaks === 0 && elecPr3DeadLinks === 0 && elecPr3BadTables === 0;
+
+  // --- Corpus-wide legacy hygiene regression guard (all 2,799 nodes) ---
   const kpDanglingRe = /(?:\b(?:a|an|the|of|to|in|on|at|by|for|with|from|into|as|and|or|but|that|which|who|where|when|while|because|if|than|between|is|are|was|were|be|has|have|had|can|could|may|might|must|will|would|not|no|its|their|this|these|those|such|even|his|her|our|your|via|per|under|over|among|using|including|e\.g\.|i\.e\.|vs\.?)|[,;:\-–—(/]|\.\.\.|…)$/i;
   const childCountsAll = new Map();
   for (const n of byId.values()) {
@@ -1138,8 +1209,8 @@ export async function runSubjects() {
   );
 
   check(
-    "decrypted data preserves all 2,793 unique nodes with valid parents and eight subjects",
-    byId.size === 2793 &&
+    "decrypted data preserves all 2,799 unique nodes with valid parents and eight subjects",
+    byId.size === 2799 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-computers,s-electrical,s-humanities,s-language,s-logic" &&
@@ -1182,7 +1253,8 @@ export async function runSubjects() {
   check("Mathematics p8 upgrade (mat1-mat17 worked examples/100% KP + mdeep + 6 mdeep-*) preserves diagrams/puzzle with 0 star leaks", mathUpgradeOk);
   check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
   check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
-  check("corpus-wide hygiene across all 2,793 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
+  check("Electrical Science PR 3 (elook-machines-semi + elec-triage + 4 interactive :::puzzle leaves + synced s-electrical/elook)", elecPr3Ok);
+  check("corpus-wide hygiene across all 2,799 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
