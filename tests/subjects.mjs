@@ -1270,6 +1270,102 @@ export async function runSubjects() {
     hwSingleChildP0.join() === "cmp3,cmp6,cmp8,hw111" &&
     hwChains === 0;
 
+  // --- Final corpus polish regression guard (traps, italics, SVGs) ---
+  const c10dKids = [...byId.values()].filter((n) => n.parentId === "c10d").map((n) => n.id).sort();
+  const fpAllSingleChild = new Set();
+  const fpTrap1ByRoot = new Map();
+  const fpTrap1All = [];
+  const rootOfNode = (id) => {
+    let cur = byId.get(id);
+    const seen = new Set();
+    while (cur && cur.parentId && cur.parentId !== "root" && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      cur = byId.get(cur.parentId);
+    }
+    return cur?.id || "root";
+  };
+  for (const n of byId.values()) {
+    if (n.id === "root") continue;
+    if ((childCountsAll.get(n.id) || 0) === 1) {
+      fpAllSingleChild.add(n.id);
+      const p = parsePracticePairs(n.expanded || "");
+      if (!p.ok || p.items.length === 0) {
+        fpTrap1All.push(n.id);
+        const r = rootOfNode(n.id);
+        fpTrap1ByRoot.set(r, (fpTrap1ByRoot.get(r) || 0) + 1);
+      }
+    }
+  }
+  let fpChains = 0;
+  for (const id of fpAllSingleChild) {
+    if (fpAllSingleChild.has(byId.get(id)?.parentId)) fpChains += 1;
+  }
+  const fpPracticeIds = [
+    "log39", "log75", "log77", "log94", "log117", "log146", "log179", "log22", "log28", "log81",
+    "c10e", "cad", "ccb", "c329", "cfc", "c145", "c1ef", "c236", "c295",
+  ];
+  const fpPracticeOk = fpPracticeIds.every((id) => {
+    const p = parsePracticePairs(byId.get(id)?.expanded || "");
+    return p.ok && p.items.length === 3;
+  });
+  const fpStarNodes = [];
+  let fpDiagTotal = 0, fpDiagOk = 0, fpDiagStyle = 0;
+  for (const n of byId.values()) {
+    let hasStar = false;
+    const chkStar = (raw) => {
+      const r = inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "");
+      if (!r.includes("**") && r.includes("*")) hasStar = true;
+    };
+    chkStar(n.summary || "");
+    for (const kp of n.keyPoints || []) chkStar(kp);
+    let inF = false, inB = false, bType = "", dBuf = [];
+    for (const raw of String(n.expanded || "").replace(/\r\n/g, "\n").split("\n")) {
+      const s = raw.trim();
+      if (!inB && /^```/.test(s)) { inF = !inF; continue; }
+      if (!inF && !inB) {
+        const dm = s.match(/^:::\s*(\w+)/);
+        if (dm) { inB = true; bType = dm[1].toLowerCase(); dBuf = []; continue; }
+      } else if (inB && s === ":::") {
+        if (bType === "diagram") {
+          fpDiagTotal += 1;
+          const svg = dBuf.join("\n").match(/<svg\b[\s\S]*<\/svg>/i)?.[0] || "";
+          if (/<style\b/i.test(svg) || /\sstyle\s*=/i.test(svg)) fpDiagStyle += 1;
+          const hasVb = Boolean(svg && /\bviewBox\s*=/i.test(svg.match(/<svg\b[^>]*>/i)?.[0] || ""));
+          const st = [];
+          let balanced = hasVb;
+          const clean = svg.replace(/<!--[\s\S]*?-->/g, "");
+          for (const tm of clean.matchAll(/<(\/?)([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g)) {
+            if (tm[4] === "/") continue;
+            if (tm[1] === "/") {
+              if (!st.length || st.pop() !== tm[2]) { balanced = false; break; }
+            } else st.push(tm[2]);
+          }
+          if (balanced && st.length === 0) fpDiagOk += 1;
+        }
+        inB = false; bType = ""; dBuf = []; continue;
+      }
+      if (inB) { if (bType === "diagram") dBuf.push(raw); continue; }
+      if (inF) continue;
+      chkStar(raw);
+    }
+    if (hasStar) fpStarNodes.push(n.id);
+  }
+  fpStarNodes.sort();
+  const fpCybTraps = fpTrap1All.filter((id) => rootOfNode(id) === "cyber").sort();
+  const fpHwTraps = fpTrap1All.filter((id) => rootOfNode(id) === "s-computers").sort();
+  const finalPolishOk =
+    c10dKids.join() === "c10e,c10f" &&
+    fpChains === 0 &&
+    fpTrap1All.length === 18 &&
+    (fpTrap1ByRoot.get("s-logic") || 0) === 0 &&
+    fpHwTraps.join() === "cmp3,cmp6,cmp8,hw111" &&
+    fpCybTraps.join() === "c13e,c16,c17f,c18b,c18e,c190,c1ae,c1ce,c1d3,c1ed,c25f,c27b,c2af,c2e1" &&
+    fpPracticeOk &&
+    fpStarNodes.join() === "c185-gloss,c449,lang57" &&
+    fpDiagTotal === 87 &&
+    fpDiagOk === 87 &&
+    fpDiagStyle === 0;
+
   check(
     "decrypted data preserves all 2,799 unique nodes with valid parents and eight subjects",
     byId.size === 2799 &&
@@ -1318,6 +1414,7 @@ export async function runSubjects() {
   check("Electrical Science PR 3 (elook-machines-semi + elec-triage + 4 interactive :::puzzle leaves + synced s-electrical/elook)", elecPr3Ok);
   check("corpus-wide hygiene across all 2,799 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
   check("Hardware p0 tree rescue: 17 reparentings, 17 Practice-backfilled leaves, 4 remaining single-child P=0 nodes, 0 chains", hwTreeRescueOk);
+  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 87/87 style-free balanced SVGs", finalPolishOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
