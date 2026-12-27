@@ -42,6 +42,10 @@
     {
       "id": "electrical",
       "file": "electrical.enc.json"
+    },
+    {
+      "id": "physics",
+      "file": "physics.enc.json"
     }
   ]
 }
