@@ -21,6 +21,8 @@ export const SUBJECT_ACCENTS = Object.freeze({
   "s-electrical": "var(--subj-electrical)",
   physics: "var(--subj-physics)",
   "s-physics": "var(--subj-physics)",
+  chemistry: "var(--subj-chemistry)",
+  "s-chemistry": "var(--subj-chemistry)",
   ai: "var(--subj-ai)",
   "s-ai": "var(--subj-ai)",
   biology: "var(--subj-biology)",

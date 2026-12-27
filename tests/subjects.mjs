@@ -31,6 +31,7 @@ export async function runSubjects() {
     { id: "s-language", title: "Language & learning", parentId: "root" },
     { id: "s-electrical", title: "Electrical science & circuit theory", parentId: "root" },
     { id: "s-physics", title: "Applied physics & mechanics", parentId: "root" },
+    { id: "s-chemistry", title: "Chemistry & materials science", parentId: "root" },
     { id: "s-ai", title: "Artificial intelligence & machine learning", parentId: "root" },
     { id: "p0", title: "Computer hardware", parentId: "s-computers" },
     { id: "p1", title: "Computing fundamentals", parentId: "s-computers" },
@@ -54,6 +55,7 @@ export async function runSubjects() {
     { slug: "humanities", rootId: "s-humanities", title: "Humanities" },
     { slug: "logic", rootId: "s-logic", title: "Logic, maths & reasoning" },
     { slug: "ai", rootId: "s-ai", title: "Artificial intelligence & machine learning" },
+    { slug: "chemistry", rootId: "s-chemistry", title: "Chemistry & materials science" },
     { slug: "physics", rootId: "s-physics", title: "Applied physics & mechanics" },
     { slug: "electrical", rootId: "s-electrical", title: "Electrical science & circuit theory" },
     { slug: "networking", rootId: "net", title: "Networking" },
@@ -106,17 +108,17 @@ export async function runSubjects() {
     legacySubject("toString") === null
   );
   check(
-    "sortSubjects orders the ten subjects canonically",
-    sortSubjects(subjects).map((s) => s.slug).join() === "cybersecurity,hardware,networking,electrical,physics,ai,biology,logic,humanities,language"
+    "sortSubjects orders the eleven subjects canonically",
+    sortSubjects(subjects).map((s) => s.slug).join() === "cybersecurity,hardware,networking,electrical,physics,chemistry,ai,biology,logic,humanities,language"
   );
 
   // --- Catalog integrity ---
   const dataDir = join(root, "data");
   const catalog = JSON.parse(await readFile(join(dataDir, "index.json"), "utf8"));
   const branchIds = (catalog.branches || []).map((b) => b.id);
-  const expectedBranches = ["tree", "biology", "cybersecurity", "hardware", "humanities", "language", "logic", "networking", "electrical", "physics", "ai"];
+  const expectedBranches = ["tree", "biology", "cybersecurity", "hardware", "humanities", "language", "logic", "networking", "electrical", "physics", "ai", "chemistry"];
   check(
-    "data/index.json lists exactly the eleven branch files",
+    "data/index.json lists exactly the twelve branch files",
     branchIds.join() === expectedBranches.join()
   );
   const retired = Object.keys(LEGACY_SUBJECTS);
@@ -1366,8 +1368,8 @@ export async function runSubjects() {
     fpCybTraps.join() === "c13e,c16,c17f,c18b,c18e,c190,c1ae,c1ce,c1d3,c1ed,c25f,c27b,c2af,c2e1" &&
     fpPracticeOk &&
     fpStarNodes.join() === "c185-gloss,c449,lang57" &&
-    fpDiagTotal === 103 &&
-    fpDiagOk === 103 &&
+    fpDiagTotal === 106 &&
+    fpDiagOk === 106 &&
     fpDiagStyle === 0;
 
   // --- Applied Physics & Mechanics 9th branch guard (15 nodes, 3 SVG schematics) ---
@@ -1910,12 +1912,113 @@ export async function runSubjects() {
     sAiPr3SyncedOk && aiLookSyncedOk &&
     aiPr3BadTables === 0 && aiPr3StarLeaks === 0 && aiPr3DeadLinks === 0;
 
+  // --- Chemistry & Materials Science 11th branch guard (15 nodes, 3 SVG schematics) ---
+  const chemContainers = ["s-chemistry", "chem-bonding", "chem-energetics", "chemlook"];
+  const chemLeaves = [
+    "chem-atoms-periodicity", "chem-bonding-types", "chem-imf", "chem-stoichiometry",
+    "chem-thermochem", "chem-kinetics", "chem-equilibrium", "chem-acids-buffers",
+    "chemlook-bonding", "chemlook-energetics",
+  ];
+  const chemAllIds = [...chemContainers, ...chemLeaves, "s-chemistry-gloss"];
+  const chemParentMap = {
+    "s-chemistry": "root",
+    "chem-bonding": "s-chemistry",
+    "chem-atoms-periodicity": "chem-bonding", "chem-bonding-types": "chem-bonding",
+    "chem-imf": "chem-bonding", "chem-stoichiometry": "chem-bonding",
+    "chem-energetics": "s-chemistry",
+    "chem-thermochem": "chem-energetics", "chem-kinetics": "chem-energetics",
+    "chem-equilibrium": "chem-energetics", "chem-acids-buffers": "chem-energetics",
+    chemlook: "s-chemistry", "chemlook-bonding": "chemlook", "chemlook-energetics": "chemlook",
+    "s-chemistry-gloss": "s-chemistry",
+  };
+  const chemDiagramSet = new Set(["chem-bonding-types", "chem-imf", "chem-thermochem"]);
+  const chemNoSingleChild = chemContainers.every((cid) => (childCountsAll.get(cid) || 0) >= 2);
+  const chemContainersOk = chemContainers.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== chemParentMap[id] || n.text !== undefined || String(n.summary || "").includes("*")) return false;
+    const exp = String(n.expanded || "");
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return /^\|.*\|/m.test(exp) && (!p.ok || p.items.length === 0) && n.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+  });
+  const chemLeavesOk = chemLeaves.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== chemParentMap[id] || n.text !== undefined || String(n.summary || "").includes("*")) return false;
+    const exp = String(n.expanded || "");
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  const chemGloss = byId.get("s-chemistry-gloss");
+  const chemGlossOk = Boolean(
+    chemGloss && chemGloss.parentId === "s-chemistry" && chemGloss.text === undefined &&
+    !String(chemGloss.summary || "").includes("*") &&
+    (() => { const p = parsePracticePairs(String(chemGloss.expanded || "")); return !p.ok || p.items.length === 0; })()
+  );
+  let chemStarLeaks = 0, chemDeadLinks = 0, chemBadTables = 0, chemDiagCount = 0, chemDiagOk = 0;
+  for (const id of chemAllIds) {
+    const n = byId.get(id);
+    if (!n) { chemStarLeaks += 1; continue; }
+    let inF = false, inB = false, bType = "", dBuf = [], tbl = [];
+    const flushTbl = () => {
+      if (tbl.length) {
+        const expected = splitRow(tbl[0]).length;
+        if (tbl.length < 2 || tbl.some((r) => splitRow(r).length !== expected)) chemBadTables += 1;
+        tbl = [];
+      }
+    };
+    for (const raw of String(n.expanded || "").replace(/\r\n/g, "\n").split("\n")) {
+      const s = raw.trim();
+      if (!inB && /^```/.test(s)) { flushTbl(); inF = !inF; continue; }
+      if (!inF && !inB) {
+        const dm = s.match(/^:::\s*(\w+)/);
+        if (dm) { flushTbl(); inB = true; bType = dm[1].toLowerCase(); dBuf = []; continue; }
+      } else if (inB && s === ":::") {
+        if (bType === "diagram") {
+          chemDiagCount += 1;
+          const svg = dBuf.join("\n").match(/<svg\b[\s\S]*<\/svg>/i)?.[0] || "";
+          const open = svg.match(/<svg\b[^>]*>/i)?.[0] || "";
+          const st = [];
+          let bal = chemDiagramSet.has(id) &&
+            /viewBox\s*=\s*"0 0 720 340"/i.test(open) &&
+            !/<style\b/i.test(svg) &&
+            !/\sstyle\s*=/i.test(svg) &&
+            /<title\b/i.test(svg) &&
+            /<desc\b/i.test(svg);
+          for (const tm of svg.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<(\/?)([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g)) {
+            if (tm[4] === "/") continue;
+            if (tm[1] === "/") { if (!st.length || st.pop() !== tm[2]) { bal = false; break; } }
+            else st.push(tm[2]);
+          }
+          if (bal && st.length === 0) chemDiagOk += 1;
+        }
+        inB = false; bType = ""; dBuf = []; continue;
+      }
+      if (inB) { if (bType === "diagram") dBuf.push(raw); continue; }
+      if (inF) continue;
+      if (/^\|.*\|/.test(s)) tbl.push(s); else flushTbl();
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) chemStarLeaks += 1;
+      for (const m of raw.matchAll(/\[[^\]]+\]\(#([a-zA-Z0-9_-]+)\)/g)) {
+        if (!byId.has(m[1])) chemDeadLinks += 1;
+      }
+    }
+    flushTbl();
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) chemStarLeaks += 1;
+    }
+  }
+  const chemBranchOk =
+    chemNoSingleChild && chemContainersOk && chemLeavesOk && chemGlossOk &&
+    chemDiagCount === 3 && chemDiagOk === 3 &&
+    chemBadTables === 0 && chemStarLeaks === 0 && chemDeadLinks === 0;
+
   check(
-    "decrypted data preserves all 2,866 unique nodes with valid parents and ten subjects",
-    byId.size === 2866 &&
+    "decrypted data preserves all 2,881 unique nodes with valid parents and eleven subjects",
+    byId.size === 2881 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
-    rootKids.join() === "cyber,net,p2,s-ai,s-computers,s-electrical,s-humanities,s-language,s-logic,s-physics" &&
+    rootKids.join() === "cyber,net,p2,s-ai,s-chemistry,s-computers,s-electrical,s-humanities,s-language,s-logic,s-physics" &&
     parentsOk
   );
   check("decrypted data has zero non-empty text===tidy duplicates", remainingDups === 0);
@@ -1956,14 +2059,15 @@ export async function runSubjects() {
   check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
   check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
   check("Electrical Science PR 3 (elook-machines-semi + elec-triage + 4 interactive :::puzzle leaves + synced s-electrical/elook)", elecPr3Ok);
-  check("corpus-wide hygiene across all 2,866 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
+  check("corpus-wide hygiene across all 2,881 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
   check("Hardware p0 tree rescue: 17 reparentings, 17 Practice-backfilled leaves, 4 remaining single-child P=0 nodes, 0 chains", hwTreeRescueOk);
-  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 103/103 style-free balanced SVGs", finalPolishOk);
+  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 106/106 style-free balanced SVGs", finalPolishOk);
   check("Applied Physics 9th branch (15 nodes: s-physics, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", phyBranchOk);
   check("Applied Physics PR 2 (+16 nodes -> 31 Physics nodes: phy-waves, phy-fluids, phylook-waves-fluids, phy-triage + 4 puzzles, 8/8 Physics SVGs, 55/55 corpus puzzles, synced s-physics/phylook)", phyPr2Ok);
   check("Artificial Intelligence 10th branch (15 nodes: s-ai, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", aiBranchOk);
   check("Artificial Intelligence PR 2 (+10 nodes -> 25+ AI nodes: ai-transformers + 4, ai-systems + 4, 6/6 PR1-2 AI SVGs, synced s-ai) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", aiPr2Ok);
   check("Artificial Intelligence PR 3 (+11 nodes -> 36 AI nodes: ai-engineering + 4, ailook-systems-agents, ai-triage + 4 puzzles, 8/8 AI SVGs, 55/55 corpus puzzles, synced s-ai/ailook)", aiPr3Ok);
+  check("Chemistry & Materials Science 11th branch (15 nodes: s-chemistry, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", chemBranchOk);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&

@@ -50,6 +50,10 @@
     {
       "id": "ai",
       "file": "ai.enc.json"
+    },
+    {
+      "id": "chemistry",
+      "file": "chemistry.enc.json"
     }
   ]
 }
