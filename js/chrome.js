@@ -2,7 +2,7 @@
 
 import { bindAbbrTooltips, setGlossaryOpener } from "./abbr.js";
 import { refreshDueBadge, syncActiveLens } from "./derived.js";
-import { onDiagramClick, onDiagramLightboxClick, onDiagramLightboxKey } from "./diagram-lightbox.js";
+import { isDiagramLightboxOpen, onDiagramClick, onDiagramLightboxClick, onDiagramLightboxKey, wireDiagramLightbox } from "./diagram-lightbox.js";
 import { confirmDelete, moveTo, saveForm } from "./editor.js";
 import { confirmDiscard, confirmImport, discardEdits, exportEdits, openImport } from "./edits-overlay.js";
 import { renderGistSyncSection } from "./gist-sync.js";
@@ -43,6 +43,7 @@ import {
   openGistSyncDialog,
   promptImportProgress,
 } from "./progress-io.js";
+import { applyZenMode, readZenMode, writeZenMode } from "./reader-enhance.js";
 import { applyTextSize, nextTextSize, wireReadingProgress, writeTextSize } from "./reader-polish.js";
 import { initRevise, isReviseVisible, prepareToLeaveRevise } from "./revise.js";
 import { isUnder } from "./route.js";
@@ -228,6 +229,20 @@ export function toggleReadingPanel() {
   toggleOutlineSidebar();
 }
 
+export function syncZenMode() {
+  const active = Boolean(state.zenMode && state.mode === "subject" && !state.editing && !els.panel?.hidden);
+  return applyZenMode(active, { doc: document, panelEl: els.panel, exitBtn: els.zenExit });
+}
+
+export function toggleZenMode(force) {
+  const next = typeof force === "boolean" ? force : !state.zenMode;
+  state.zenMode = writeZenMode(localStorage, next);
+  syncZenMode();
+  syncPanelStickyHeight();
+  app.syncReadingProgress?.();
+  return state.zenMode;
+}
+
 export function wireChrome() {
   bindAbbrTooltips();
   ensureGistSync();
@@ -290,6 +305,11 @@ export function wireChrome() {
   els.glossary?.addEventListener("click", onGlossaryClick);
   initRailCollapsed();
   initRecallMode();
+  state.zenMode = readZenMode(localStorage);
+  app.syncZenMode = syncZenMode;
+  app.toggleZenMode = toggleZenMode;
+  els.zenExit?.addEventListener("click", () => toggleZenMode(false));
+  wireDiagramLightbox();
   els.textSizeBtn?.addEventListener("click", () => {
     const next = nextTextSize(document.documentElement.dataset.textSize);
     writeTextSize(localStorage, next);
@@ -485,7 +505,7 @@ export function wireChrome() {
     if (focusSearchFromShortcut(e)) return;
     if (inboxShortcut(e)) return;
     if (e.key === "Escape") {
-      if (els.palette?.open) return;
+      if (els.palette?.open || isDiagramLightboxOpen()) return;
       if (ui.inboxOpen) {
         closeInbox();
         return;
@@ -499,6 +519,8 @@ export function wireChrome() {
       } else if (state.editing) {
         state.editing = false;
         renderPanel();
+      } else if (state.zenMode && state.mode === "subject") {
+        toggleZenMode(false);
       }
     } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && state.editing) {
       saveForm();
@@ -510,6 +532,10 @@ export function wireChrome() {
       if (!panelKeysAllowed()) return;
       e.preventDefault();
       toggleReadingPanel();
+    } else if (e.key.toLowerCase() === "z" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.defaultPrevented || !panelKeysAllowed() || ui.inboxOpen || isDiagramLightboxOpen()) return;
+      e.preventDefault();
+      toggleZenMode();
     }
   });
 }

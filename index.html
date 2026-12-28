@@ -37,6 +37,7 @@
   <link rel="stylesheet" href="css/sync-inbox.css">
   <link rel="stylesheet" href="css/puzzle.css">
   <link rel="stylesheet" href="css/exam.css">
+  <link rel="stylesheet" href="css/reader-enhance.css">
 </head>
 <body>
   <div id="gate" role="main">
@@ -149,6 +150,7 @@
     <div id="revise" hidden></div>
     <div id="glossary" hidden></div>
     <div id="inbox" hidden></div>
+    <button type="button" id="zen-exit-btn" class="kc-zen-exit" hidden aria-label="Exit Focus mode (Z or Escape)">Exit Focus <kbd>Z</kbd> / <kbd>Esc</kbd></button>
   </div>
 
   <dialog id="command-palette" class="cmd-palette" closedby="any" aria-label="Search compendium">
@@ -169,15 +171,25 @@
     </div>
   </dialog>
   <div id="modal" hidden></div>
-  <div id="diagram-lightbox" class="diagram-lightbox" hidden>
-    <div class="diagram-lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="diagram-lightbox-title">
+  <dialog id="diagram-lightbox" class="diagram-lightbox" closedby="any" aria-labelledby="diagram-lightbox-title">
+    <div class="diagram-lightbox-dialog">
       <div class="diagram-lightbox-bar">
         <p id="diagram-lightbox-title" class="diagram-lightbox-title">Diagram</p>
-        <button type="button" class="diagram-lightbox-close" id="diagram-lightbox-close" data-diagram-close aria-label="Close diagram">Close</button>
+        <div class="diagram-lightbox-controls" role="toolbar" aria-label="Diagram zoom controls">
+          <div class="diagram-zoom-group">
+            <button type="button" class="diagram-lightbox-btn" id="diagram-zoom-out" data-diagram-zoom="out" aria-label="Zoom out diagram" disabled>−</button>
+            <span id="diagram-zoom-pct" class="diagram-zoom-pct" aria-live="polite">100%</span>
+            <button type="button" class="diagram-lightbox-btn" id="diagram-zoom-in" data-diagram-zoom="in" aria-label="Zoom in diagram">+</button>
+          </div>
+          <button type="button" class="diagram-lightbox-btn" id="diagram-zoom-reset" data-diagram-zoom="reset" aria-label="Reset diagram zoom" disabled>Reset</button>
+          <button type="button" class="diagram-lightbox-close" id="diagram-lightbox-close" data-diagram-close aria-label="Close diagram">× Close</button>
+        </div>
       </div>
-      <div id="diagram-lightbox-body" class="diagram-lightbox-body"></div>
+      <div id="diagram-lightbox-body" class="diagram-lightbox-body">
+        <div id="diagram-lightbox-stage" class="diagram-lightbox-stage"></div>
+      </div>
     </div>
-  </div>
+  </dialog>
   <div id="toast" hidden role="status"></div>
   <noscript>This compendium needs JavaScript to decrypt and display your notes.</noscript>
   <script type="module" src="js/main.js"></script>

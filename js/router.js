@@ -106,6 +106,7 @@ export function applyRoute({ restore = null } = {}) {
     state.glossBranch = null;
     showRevise();
     if (restore?.revise) restoreRevise(restore.revise);
+    app.syncZenMode?.();
     renderNav();
     return;
   }
@@ -126,6 +127,7 @@ export function applyRoute({ restore = null } = {}) {
     const forBtn = returnTo && (returnTo.kind === "topic" || returnTo.kind === "revise") ? returnTo : null;
     ensureGlossaryBuilt();
     showGlossary({ slug: state.glossSlug, branch: state.glossBranch, returnTo: forBtn });
+    app.syncZenMode?.();
     renderNav();
     return;
   }
@@ -180,6 +182,7 @@ export function applyRoute({ restore = null } = {}) {
   }
   app.draw();
   app.renderPanel();
+  app.syncZenMode?.();
   if (restore?.kind === "topic") {
     restorePanelUi(restore);
     requestAnimationFrame(() => restorePanelUi(restore));
@@ -209,6 +212,7 @@ export function openOverview({ push = true } = {}) {
   writeRoute({ push });
   app.draw();
   app.renderPanel();
+  app.syncZenMode?.();
 }
 
 export function openSubject(slug, { focusId = null, selectedId = null, push = true } = {}) {
@@ -244,6 +248,7 @@ export function openSubject(slug, { focusId = null, selectedId = null, push = tr
   writeRoute({ push });
   app.draw();
   app.renderPanel();
+  app.syncZenMode?.();
   if (els.panel) els.panel.scrollTop = 0;
 }
 

@@ -12,7 +12,7 @@ import {
   renderKeyTerms, renderLead, renderStudyParts, renderYourNotes, SHOW_ORIGINAL, SHOW_TIDIED,
   SOURCE_NOTES_LABEL, splitExpanded,
 } from "./notes.js";
-import { draw, prevNextTopics } from "./outline-view.js";
+import { draw } from "./outline-view.js";
 import { isBookmarked, noteOpenedTopic, toggleBookmark, topicHasRevisionCards } from "./overview-view.js";
 import { flushPersonalNote, notePipHtml, personalNoteHtml } from "./personal-notes.js";
 import { initPuzzles } from "./puzzle.js";
@@ -21,6 +21,7 @@ import {
   buildJumpItems, buildSourceNotesHtml, buildStudyFlowHtml, extractSeeAlsoIds,
   readRecallMode, recallPanelState, shouldShowSummary, writeRecallMode,
 } from "./reader-content.js";
+import { appendDiagramTocItem, computeTopicMeta, enhanceStudyBands, renderTopicMetaHtml, siblingPrevNext } from "./reader-enhance.js";
 import { enhanceCodeBlocks, subjectPillHtml, syncTableScrollShadows } from "./reader-polish.js";
 import { tierFor, tierLabel } from "./readiness.js";
 import { getReviseStore } from "./revise.js";
@@ -46,6 +47,7 @@ export function applyAbbrs() {
     initDiagramZoom(els.panel);
     initPuzzles(els.panel);
     initExploded(els.panel);
+    enhanceStudyBands(els.panel);
   }
   wrapPanelAbbrs(els.panel?.querySelector(".panel-body"), branch);
 }
@@ -84,15 +86,17 @@ export function syncPanelStickyHeight() {
 }
 
 export function topicPagerHtml(id) {
-  const { prev, next } = prevNextTopics(id);
+  const { prev, next, position, total } = siblingPrevNext(state.index, id, state.filter);
   if (!prev && !next) return "";
+  const singleCls = prev && next ? "" : " topic-pager-single";
+  const posHtml = total > 1 ? `<span class="pager-pos">${position}/${total}</span>` : "";
   const prevBtn = prev
-    ? `<button type="button" class="pager-btn pager-prev" data-act="open-pager" data-id="${escapeHtml(prev.id)}"><span class="pager-dir">← Previous</span><span class="pager-title">${escapeHtml(prev.title)}</span></button>`
-    : `<span class="pager-spacer" aria-hidden="true"></span>`;
+    ? `<button type="button" class="pager-btn pager-prev" data-act="open-pager" data-id="${escapeHtml(prev.id)}"><span class="pager-dir">← Previous${next ? "" : posHtml}</span><span class="pager-title">${escapeHtml(prev.title)}</span></button>`
+    : "";
   const nextBtn = next
-    ? `<button type="button" class="pager-btn pager-next" data-act="open-pager" data-id="${escapeHtml(next.id)}"><span class="pager-dir">Next →</span><span class="pager-title">${escapeHtml(next.title)}</span></button>`
-    : `<span class="pager-spacer" aria-hidden="true"></span>`;
-  return `<nav class="topic-pager" aria-label="Previous and next topic">${prevBtn}${nextBtn}</nav>`;
+    ? `<button type="button" class="pager-btn pager-next" data-act="open-pager" data-id="${escapeHtml(next.id)}"><span class="pager-dir">Next →${posHtml}</span><span class="pager-title">${escapeHtml(next.title)}</span></button>`
+    : "";
+  return `<nav class="topic-pager${singleCls}" aria-label="Previous and next topic">${prevBtn}${nextBtn}</nav>`;
 }
 
 export function jumpBarHtml(items) {
@@ -194,6 +198,8 @@ export function collectPageHeadings(mainEl, fallbackJumpItems = []) {
       level: el.tagName === "H3" ? 3 : 2,
     });
   });
+
+  appendDiagramTocItem(mainEl, items, seenIds);
 
   const usableFallbacks = (fallbackJumpItems || []).filter((sec) => {
     if (!sec?.id || sec.id === "panel-key-terms" || sec.id === "panel-see-also") return false;
@@ -310,6 +316,7 @@ export function panelStudyActions(id) {
     const on = isBookmarked(id);
     bits.push(`<button type="button" class="icon-btn panel-star${on ? " on" : ""}" data-act="bookmark" aria-pressed="${on ? "true" : "false"}" aria-label="${on ? "Remove bookmark" : "Bookmark topic"}">${on ? "★" : "☆"}</button>`);
   }
+  bits.push(`<button type="button" class="zen-toggle${state.zenMode ? " on" : ""}" data-act="toggle-zen" aria-pressed="${state.zenMode ? "true" : "false"}" aria-keyshortcuts="z" title="Focus mode (Z)"><span class="zen-toggle-label">Focus</span><span aria-hidden="true">⛶</span></button>`);
   return `<div class="panel-tools">${bits.join("")}${moreMenuHtml(id)}</div>`;
 }
 
@@ -515,14 +522,18 @@ export function renderPanel() {
 
   const subject = subjectOfNode(state.index, state.subjects, id);
   const accent = branchColor(id);
+  const childCount = (state.index.children.get(id) || []).filter((kid) => !state.filter || state.filter.has(kid)).length;
+  const metaHtml = renderTopicMetaHtml(computeTopicMeta(node, { childCount }));
+  els.panel.style.setProperty("--subj-accent", accent);
   els.panel.innerHTML = `
-    <div class="panel-top" style="--c:${accent}">
+    <div class="panel-top" style="--c:${accent};--subj-accent:${accent}">
       <div class="panel-bar">
         ${subjectPillHtml(subject?.title, accent)}
         ${topicReadinessHtml(node)}
         ${panelStudyActions(id)}
       </div>
       <h1>${escapeHtml(node.title)}${notePipHtml(id)}${grokBadge}</h1>
+      ${metaHtml}
       ${jumpBarHtml(jumpItems)}
     </div>
     <div class="panel-body">
@@ -540,6 +551,7 @@ export function renderPanel() {
   if (state.fullNotesOpen && fullSecs.length) fillFullNotes(node);
   applyAbbrs();
   rebuildPageRail(node, jumpItems, { hideTerms: recall.bodyHidden });
+  app.syncZenMode?.();
   requestAnimationFrame(() => {
     syncPanelStickyHeight();
     updateRailCurrent();
@@ -552,10 +564,11 @@ export function onPanelClick(e) {
   if (!btn || !els.panel.contains(btn)) return;
   const act = btn.dataset.act;
   if (act === "open") select(btn.dataset.id, { toggle: true });
-  else if (act === "open-pager") select(btn.dataset.id, { toggle: false, push: true });
+  else if (act === "open-pager") { select(btn.dataset.id, { toggle: false, push: true }); if (els.panel) els.panel.scrollTop = 0; }
   else if (act === "open-ref") openNode(btn.dataset.id, { push: true });
   else if (act === "open-glossary") openGlossary({ push: true });
   else if (act === "bookmark") toggleBookmark(state.selected);
+  else if (act === "toggle-zen") app.toggleZenMode?.();
   else if (act === "toggle-recall") {
     state.recallMode = !state.recallMode;
     state.recallRevealedId = null;
