@@ -7,6 +7,7 @@ import { b64ToBytes, decryptJson, deriveKey } from "../js/crypto.js";
 import { buildIndex, diffNode, emptyEdits, materialize, normalizeNode, searchBlob } from "../js/model.js";
 import { displayNotes, hasOriginalToggle, originalWording, splitExpanded } from "../js/notes.js";
 import { inline, splitRow } from "../js/notes-markup.js";
+import { MCQ_AAD, TRAP_TYPES, normalizeMcqPack } from "../js/mcq.js";
 import { gradePbq, normalizePbqPack } from "../js/pbq.js";
 import { gradePuzzle, parsePuzzle, solvedPlacement } from "../js/puzzle.js";
 import { dedupeKeyPoints } from "../js/reader-content.js";
@@ -2199,16 +2200,92 @@ export async function runSubjects() {
   check("Artificial Intelligence PR 3 (+11 nodes -> 36 AI nodes: ai-engineering + 4, ailook-systems-agents, ai-triage + 4 puzzles, 8/8 AI SVGs, 59/59 corpus puzzles, synced s-ai/ailook)", aiPr3Ok);
   check("Chemistry & Materials Science 11th branch (15 nodes: s-chemistry, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", chemBranchOk);
   check("Chemistry & Materials Science PR 2 (+16 nodes -> 31 Chemistry nodes: chem-electrochem + 4, chem-materials + 4, chemlook-electrochem-materials, chem-triage + 4 puzzles, 8/8 Chemistry SVGs, 59/59 corpus puzzles [32/9/18], synced s-chemistry/chemlook)", chemPr2Ok);
+  // --- STEM & AI Exam Sidecar Pack regression guard (+60 MCQs -> 110, +6 PBQs -> 21) ---
+  const mcqsEnc = JSON.parse(await readFile(join(dataDir, "mcqs.enc.json"), "utf8"));
+  const mcqsRaw = await decryptJson(key, mcqsEnc, MCQ_AAD);
+  const mcqsNorm = normalizeMcqPack(mcqsRaw);
+  const stemMcqSubjects = ["physics", "ai", "chemistry"];
+  const stemMcqCounts = { physics: 0, ai: 0, chemistry: 0 };
+  const stemMcqIds = new Set();
+  let stemMcqDupes = 0, stemMcqDead = 0, stemMcqBad = 0, stemMcqStarLeaks = 0;
+  const stemAnsDist = { physics: [0, 0, 0, 0], ai: [0, 0, 0, 0], chemistry: [0, 0, 0, 0] };
+  for (const q of mcqsNorm.questions) {
+    if (stemMcqIds.has(q.id)) stemMcqDupes += 1;
+    stemMcqIds.add(q.id);
+    const subj = stemMcqSubjects.find((s) => q.exams.includes(s));
+    if (!subj) continue;
+    stemMcqCounts[subj] += 1;
+    stemAnsDist[subj][q.answer] += 1;
+    if (!TRAP_TYPES.includes(q.trapType) || q.options.length !== 4 || q.rationales.length !== 4 || !q.nodeIds.length) stemMcqBad += 1;
+    for (const opt of q.options) if (/\b(all|none)\s+of\s+the\s+above\b/i.test(opt)) stemMcqBad += 1;
+    for (const nid of q.nodeIds) if (!byId.has(nid)) stemMcqDead += 1;
+    for (const txt of [q.stem, ...q.options, ...q.rationales]) {
+      if (inline(txt).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) stemMcqStarLeaks += 1;
+    }
+  }
+  const stemPbqIds = [
+    "pbq-16-physics-thermal-fluid",
+    "pbq-17-physics-waves-optics-em",
+    "pbq-18-ai-gpu-inference-sizing",
+    "pbq-19-ai-rag-agent-security",
+    "pbq-20-chem-energetics-kinetics-buffers",
+    "pbq-21-chem-battery-corrosion-materials",
+  ];
+  const stemPbqCounts = { PHYSICS: 0, AI: 0, CHEMISTRY: 0 };
+  let stemPbqPerturbOk = true;
+  let stemPbqOptionClean = true;
+  for (const s of pbqs.scenarios) {
+    for (const e of s.exams || []) if (e in stemPbqCounts) stemPbqCounts[e] += 1;
+    let wrongResp;
+    if (s.type === "order") wrongResp = s.answer.slice().reverse();
+    else if (s.type === "triage" || s.type === "select") wrongResp = [];
+    else {
+      wrongResp = { ...s.answer };
+      const k0 = Object.keys(wrongResp)[0];
+      const pool = s.type === "config" ? (s.items.find((it) => it.id === k0)?.options || []) : (s.options || []);
+      const alt = pool.find((o) => o.id !== wrongResp[k0]);
+      wrongResp[k0] = alt ? alt.id : "__wrong__";
+    }
+    const gBad = gradePbq(s, wrongResp);
+    if (gBad.exact || gBad.pct >= 100) stemPbqPerturbOk = false;
+    if (stemPbqIds.includes(s.id)) {
+      for (const it of s.items || []) {
+        for (const o of it.options || []) {
+          if (String(o.label).includes("`") || String(o.label).includes("*")) stemPbqOptionClean = false;
+        }
+      }
+    }
+  }
+  const stemExamPackOk =
+    (mcqsRaw.questions || []).length === 110 &&
+    mcqsNorm.questions.length === 110 &&
+    stemMcqCounts.physics === 20 &&
+    stemMcqCounts.ai === 20 &&
+    stemMcqCounts.chemistry === 20 &&
+    stemMcqSubjects.every((s) => stemAnsDist[s].every((n) => n === 5)) &&
+    stemMcqDupes === 0 && stemMcqDead === 0 && stemMcqBad === 0 && stemMcqStarLeaks === 0 &&
+    pbqs.scenarios.length === 21 &&
+    stemPbqCounts.PHYSICS === 2 &&
+    stemPbqCounts.AI === 2 &&
+    stemPbqCounts.CHEMISTRY === 2 &&
+    stemPbqIds.every((id) => pbqById.has(id)) &&
+    missingPbqRefs === 0 && pbqSelfGradeOk && stemPbqPerturbOk && stemPbqOptionClean;
+
   check(
-    "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
-    pbqs.scenarios.length === 15 &&
+    "pbqs.enc.json has 21 valid self-grading scenarios including Batch 1, Batch 2 & STEM/AI PBQs",
+    pbqs.scenarios.length === 21 &&
     missingPbqRefs === 0 &&
     pbqSelfGradeOk &&
     pbqById.has("pbq-11-iam-hardening") &&
     pbqById.has("pbq-12-vuln-triage") &&
     pbqById.has("pbq-13-soar-ai-guardrails") &&
     pbqById.has("pbq-14-change-management") &&
-    pbqById.has("pbq-15-security-awareness")
+    pbqById.has("pbq-15-security-awareness") &&
+    stemPbqIds.every((id) => pbqById.has(id))
+  );
+  check(
+    "STEM & AI Exam Sidecar Pack: +60 MCQs (20 physics/20 ai/20 chemistry, 110 total) & +6 PBQs (2 each, 21/21 exact + negative grade) with 0 dupes, 0 dead links, and 0 star leaks",
+    stemExamPackOk
   );
   const malformedTables = [];
   for (const node of byId.values()) {

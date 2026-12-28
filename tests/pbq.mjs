@@ -249,5 +249,13 @@ export async function runPbq(progressKey) {
     scenarioMatches({ exams: ["SY0-801", "CS0-003"], domain: "4.0" }, { examVersion: "CS0-003", domainIds: ["sy0-d1"] }) &&
     !scenarioMatches({ exams: ["SY0-801"], domain: "4.0" }, { examVersion: "CS0-003", domainIds: [] })
   );
+  check(
+    "PHYSICS, AI, and CHEMISTRY PBQ exam tags normalize and filter independently of Security+ domain filters",
+    normalizeExams(["physics", "ai", "chemistry"]).join() === "PHYSICS,AI,CHEMISTRY" &&
+    scenarioMatches({ exams: ["PHYSICS"], domain: "2.0" }, { examVersion: "physics", domainIds: ["sy0-d1"] }) &&
+    scenarioMatches({ exams: ["AI"], domain: "4.0" }, { examVersion: "ai", domainIds: ["sy0-d1"] }) &&
+    scenarioMatches({ exams: ["CHEMISTRY"], domain: "3.0" }, { examVersion: "chemistry", domainIds: ["sy0-d1"] }) &&
+    !scenarioMatches({ exams: ["PHYSICS"], domain: "2.0" }, { examVersion: "SY0-801", domainIds: [] })
+  );
 
 }

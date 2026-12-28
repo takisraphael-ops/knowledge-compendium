@@ -1,13 +1,13 @@
 /**
- * SY0-801 Scenario MCQ Bank & Mock Exam Simulator UI inside Revise.
+ * Scenario MCQ Bank & Mock Exam Simulator UI inside Revise.
  * Supports Coach Mode (untimed, instant 4-option rationales, trap badges, log to topic note)
- * and Timed Exam Mode (15Q / 50Q, live countdown, navigator, flag, Score Report & review).
+ * and Timed Exam Mode (live countdown, navigator, flag, Score Report & review).
  */
 import { escapeHtml, inline } from "./notes.js";
 import {
-  EXAM_PRESETS, PASS_SCALED, SY0_801_DOMAINS, buildExamSession, clearExamStore,
+  EXAM_PRESETS, EXAM_TRACKS, PASS_SCALED, buildExamSession, clearExamStore, examTrackMeta,
   filterQuestions, gradeExamSession, loadExamStore, loadMcqPack, missedQuestionIds,
-  originalOptionIndex, recordExamAttempt, recordQuestionOutcome, saveExamStore,
+  recordExamAttempt, recordQuestionOutcome, saveExamStore,
 } from "./mcq.js";
 import { R, reviseApi } from "./revise-state.js";
 
@@ -40,11 +40,8 @@ function getPack() {
 export async function finishMcqLoad() {
   const epoch = R.mcqEpoch;
   let pack;
-  try {
-    pack = await loadMcqPack(reviseApi.appState()?.key);
-  } catch {
-    pack = { version: 1, questions: [], missing: true };
-  }
+  try { pack = await loadMcqPack(reviseApi.appState()?.key); }
+  catch { pack = { version: 1, questions: [], missing: true }; }
   if (epoch !== R.mcqEpoch) return;
   R.mcqPack = pack;
   R.mcqLoading = false;
@@ -52,10 +49,7 @@ export async function finishMcqLoad() {
 }
 
 export function stopExamTimer() {
-  if (R.examTimer) {
-    clearInterval(R.examTimer);
-    R.examTimer = 0;
-  }
+  if (R.examTimer) { clearInterval(R.examTimer); R.examTimer = 0; }
 }
 
 export function ensureExamTimer() {
@@ -64,10 +58,7 @@ export function ensureExamTimer() {
 }
 
 export function tickExamClock() {
-  if (R.view !== "exam" || R.exam?.mode !== "timed" || R.exam.finishedAt) {
-    stopExamTimer();
-    return;
-  }
+  if (R.view !== "exam" || R.exam?.mode !== "timed" || R.exam.finishedAt) { stopExamTimer(); return; }
   const left = (R.exam.endsAt || 0) - Date.now();
   const el = R.hooks?.els?.revise?.querySelector("[data-exam-clock]");
   if (el) {
@@ -79,27 +70,42 @@ export function tickExamClock() {
   if (left <= 0) finishExam("time");
 }
 
-function bankQuestions(pack) {
-  return filterQuestions(pack?.questions || [], { exam: "sy0-801" });
+function activeTrackId() {
+  return R.examTrack || "sy0-801";
+}
+
+function bankQuestions(pack, exam = activeTrackId()) {
+  return filterQuestions(pack?.questions || [], { exam });
+}
+
+function examTrackControl(pack, currentId) {
+  const tracks = EXAM_TRACKS.filter((t) => t.id === "sy0-801" || !pack || bankQuestions(pack, t.id).length > 0);
+  const buttons = tracks.map((t) => {
+    const on = currentId === t.id;
+    return `<button type="button" class="ready-lens ${on ? "on" : ""}" data-act="exam-track" data-exam="${escapeHtml(t.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(t.label)}</button>`;
+  }).join("");
+  return `<div class="rev-fieldset"><div class="ready-lenses" role="group" aria-label="Exam subject filter">${buttons}</div></div>`;
 }
 
 export function renderExamHub() {
   const pack = getPack();
-  if (!pack && !R.mcqLoading) {
-    R.mcqLoading = true;
-    void finishMcqLoad();
-  }
-  const kicker = "SY0-801 scenario MCQs with option elimination, trap-type diagnostics, and note logging.";
+  if (!pack && !R.mcqLoading) { R.mcqLoading = true; void finishMcqLoad(); }
+  const trackId = activeTrackId();
+  const meta = examTrackMeta(trackId);
+  const trackSwitch = examTrackControl(pack, trackId);
+  const kicker = `${meta.label} scenario MCQs with option elimination, trap-type diagnostics, and note logging.`;
   if (!pack) {
     return examShell(`<section class="rev-card-block" aria-busy="true">
-      <div class="exam-hub-head"><h2>Mock Exam</h2><span class="exam-badge-chip">SY0-801</span></div>
+      <div class="exam-hub-head"><h2>Mock Exam</h2><span class="exam-badge-chip">${escapeHtml(meta.label)}</span></div>
+      ${trackSwitch}
       <p class="pbq-empty" role="status">Loading scenario question bank…</p>
     </section>`, kicker);
   }
-  const pool = bankQuestions(pack);
+  const pool = bankQuestions(pack, trackId);
   if (!pool.length) {
     return examShell(`<section class="rev-card-block">
-      <div class="exam-hub-head"><h2>Mock Exam</h2><span class="exam-badge-chip">SY0-801</span></div>
+      <div class="exam-hub-head"><h2>Mock Exam</h2><span class="exam-badge-chip">${escapeHtml(meta.label)}</span></div>
+      ${trackSwitch}
       <p class="pbq-empty" role="status">No scenario MCQs are available yet.</p>
     </section>`, kicker);
   }
@@ -109,12 +115,13 @@ export function renderExamHub() {
   const missedCount = pool.filter((q) => missedIds.includes(q.id)).length;
   const attemptedCount = pool.filter((q) => (store.stats[q.id]?.attempts || 0) > 0).length;
   const masteredCount = pool.filter((q) => store.stats[q.id]?.lastCorrect === true).length;
-  const latest = store.history[0] || null;
+  const trackHistory = store.history.filter((att) => (att.exam || "sy0-801") === trackId);
+  const latest = trackHistory[0] || store.history[0] || null;
 
   const activeDom = R.examDomain || "all";
   const coachPills = [
     { id: "all", label: `All (${pool.length})` },
-    ...SY0_801_DOMAINS.map((d) => {
+    ...meta.domains.map((d) => {
       const n = pool.filter((q) => q.domain === d.id).length;
       return { id: d.id, label: `D${d.id[0]} · ${d.weight}% (${n})` };
     }),
@@ -126,17 +133,14 @@ export function renderExamHub() {
   const missedDisabled = missedCount === 0;
   const missedPill = `<button type="button" class="exam-pill exam-pill-missed ${missedBtnOn ? "on" : ""}" data-act="exam-domain" data-domain="missed" aria-pressed="${missedBtnOn ? "true" : "false"}" ${missedDisabled ? "disabled" : ""}>Missed Only (${missedCount})</button>`;
 
-  const selectedCount = activeDom === "missed"
-    ? missedCount
-    : activeDom === "all"
-      ? pool.length
-      : pool.filter((q) => q.domain === activeDom).length;
+  const selectedCount = activeDom === "missed" ? missedCount : activeDom === "all" ? pool.length : pool.filter((q) => q.domain === activeDom).length;
 
   const presetsHtml = EXAM_PRESETS.map((p) => {
     const draw = Math.min(p.count, pool.length);
+    const mins = Math.min(p.minutes, draw);
     return `<button type="button" class="exam-preset" data-act="exam-start-timed" data-preset="${escapeHtml(p.id)}">
       <strong>${escapeHtml(p.label)}</strong>
-      <span>${draw} Qs · ${p.minutes} min · weighted</span>
+      <span>${draw} Qs · ${mins} min · weighted</span>
     </button>`;
   }).join("");
 
@@ -160,10 +164,11 @@ export function renderExamHub() {
     <div class="exam-hub-head">
       <div>
         <h2>Scenario MCQ Bank</h2>
-        <p class="rev-fine">${pool.length} exam-grade CompTIA Security+ scenarios mapped to verified topics and official domain weights. Progress saves locally in <code>kc.exam.v1</code>.</p>
+        <p class="rev-fine">${pool.length} exam-grade ${escapeHtml(meta.title)} scenarios mapped to verified topics and balanced domain weights. Progress saves locally in <code>kc.exam.v1</code>.</p>
       </div>
-      <span class="exam-badge-chip">SY0-801</span>
+      <span class="exam-badge-chip">${escapeHtml(meta.label)}</span>
     </div>
+    ${trackSwitch}
     <dl class="rev-stats exam-hub-stats">
       <div><dt>Bank</dt><dd>${pool.length}</dd></div>
       <div><dt>Practiced</dt><dd>${attemptedCount}</dd></div>
@@ -329,12 +334,13 @@ export function renderExamSession() {
       </div>`
     : "";
 
+  const meta = examTrackMeta(exam.exam);
   return `<div class="rev-page rev-study exam-page">
     <div class="rev-top">
       <button type="button" class="rev-back" data-act="exam-exit">Exit</button>
       <div class="rev-top-title">
         <h1>${escapeHtml(exam.label)}</h1>
-        <p class="rev-kicker">SY0-801 · Question ${n} of ${total} · Domain ${escapeHtml(q.domain)} · Obj ${escapeHtml(q.objective)}${flaggedCount ? ` · ${flaggedCount} flagged` : ""}</p>
+        <p class="rev-kicker">${escapeHtml(meta.label)} · Question ${n} of ${total} · Domain ${escapeHtml(q.domain)} · Obj ${escapeHtml(q.objective)}${flaggedCount ? ` · ${flaggedCount} flagged` : ""}</p>
       </div>
       ${clock}
     </div>
@@ -401,11 +407,10 @@ export function finishExam(reason = "user") {
 export function renderExamReport() {
   const exam = R.exam;
   if (!exam) return renderExamHub();
+  const meta = examTrackMeta(exam.exam);
   const report = gradeExamSession(exam);
   const filter = R.examReviewFilter === "all" ? "all" : "missed-flagged";
-  const shown = filter === "all"
-    ? report.reviewItems
-    : report.reviewItems.filter((r) => !r.isCorrect || r.isFlagged);
+  const shown = filter === "all" ? report.reviewItems : report.reviewItems.filter((r) => !r.isCorrect || r.isFlagged);
 
   const domainBars = report.byDomain.map((d) => {
     const tier = d.pct >= 83 ? "is-pass" : d.pct >= 65 ? "is-warn" : "is-fail";
@@ -451,7 +456,7 @@ export function renderExamReport() {
       <button type="button" class="rev-back" data-act="exam-hub">Back</button>
       <div class="rev-top-title">
         <h1>Score Report</h1>
-        <p class="rev-kicker">SY0-801 · ${escapeHtml(exam.label)} · ${reviseApi.formatDuration(Math.round(((exam.finishedAt || Date.now()) - exam.startedAt) / 1000))}${escapeHtml(timeNote)}</p>
+        <p class="rev-kicker">${escapeHtml(meta.label)} · ${escapeHtml(exam.label)} · ${reviseApi.formatDuration(Math.round(((exam.finishedAt || Date.now()) - exam.startedAt) / 1000))}${escapeHtml(timeNote)}</p>
       </div>
     </div>
     <div class="rev-body">
@@ -462,7 +467,7 @@ export function renderExamReport() {
         </div>
         <div class="exam-hero-copy">
           <p class="exam-verdict-line">${report.passed ? "✓ Estimated Pass" : "✕ Below Passing Line"} — benchmark ${PASS_SCALED}/900</p>
-          <p class="rev-fine">Raw accuracy: <strong>${report.correct}/${report.total} (${report.rawPct}%)</strong> · ${report.incorrect} wrong · ${report.unanswered} unanswered · ${report.flagged} flagged. Scaled estimate is for study tracking only, not an official CompTIA score.</p>
+          <p class="rev-fine">Raw accuracy: <strong>${report.correct}/${report.total} (${report.rawPct}%)</strong> · ${report.incorrect} wrong · ${report.unanswered} unanswered · ${report.flagged} flagged. Scaled estimate is for study tracking only.</p>
         </div>
         <div class="exam-hero-actions">
           <button type="button" class="solid" data-act="exam-hub">Mock Exam Hub</button>
@@ -500,11 +505,10 @@ function logMistakeToNote(idx) {
   const primaryId = q.nodeIds?.[0];
   if (!primaryId) return;
   const day = new Date().toISOString().slice(0, 10);
-  const correctText = q.options[q.answer];
+  const tag = examTrackMeta(R.exam?.exam).label;
   const why = String(q.rationales[q.answer] || "").replace(/^Correct\.\s*/i, "");
-  const line = `[SY0-801 ${q.objective} · ${q.trapType} · ${day}] ${q.id.toUpperCase()} takeaway: ${correctText} — ${why}`;
-  const ok = R.hooks?.appendTopicNote?.(primaryId, line);
-  if (ok) {
+  const line = `[${tag} ${q.objective} · ${q.trapType} · ${day}] ${q.id.toUpperCase()} takeaway: ${q.options[q.answer]} — ${why}`;
+  if (R.hooks?.appendTopicNote?.(primaryId, line)) {
     item.noteLogged = true;
     const title = reviseApi.appState()?.index?.byId?.get(primaryId)?.title || primaryId;
     R.hooks?.toast?.(`Logged takeaway to "${title}"`);
@@ -515,33 +519,26 @@ function logMistakeToNote(idx) {
 }
 
 export function onExamClick(act, btn) {
-  if (act === "exam-domain") {
-    R.examDomain = btn.dataset.domain || "all";
+  if (act === "exam-track") {
+    R.examTrack = btn.dataset.exam || "sy0-801";
+    R.examDomain = "all";
     reviseApi.render();
     return;
   }
-  if (act === "exam-hub") {
-    stopExamTimer();
-    R.exam = null;
-    R.view = "hub";
-    R.hubTab = "exam";
-    reviseApi.render();
-    return;
-  }
+  if (act === "exam-domain") { R.examDomain = btn.dataset.domain || "all"; reviseApi.render(); return; }
+  if (act === "exam-hub") { stopExamTimer(); R.exam = null; R.view = "hub"; R.hubTab = "exam"; reviseApi.render(); return; }
   if (act === "exam-exit") {
     if (R.exam?.mode === "timed" && !R.exam.finishedAt) {
       if (!reviseApi.confirmLeaveMock()) return;
     } else {
-      stopExamTimer();
-      R.exam = null;
-      R.view = "hub";
+      stopExamTimer(); R.exam = null; R.view = "hub";
     }
     R.hubTab = "exam";
     reviseApi.render();
     return;
   }
   if (act === "exam-clear") {
-    if (!window.confirm("Clear all SY0-801 MCQ progress and timed exam history?")) return;
+    if (!window.confirm("Clear all MCQ progress and timed exam history?")) return;
     clearExamStore(reviseApi.safeStorage());
     R.hooks?.onStudyDataChanged?.();
     R.examDomain = "all";
@@ -550,45 +547,27 @@ export function onExamClick(act, btn) {
     return;
   }
   if (act === "exam-start-coach") {
-    const pool = bankQuestions(getPack());
+    const trackId = activeTrackId();
+    const meta = examTrackMeta(trackId);
+    const pool = bankQuestions(getPack(), trackId);
     const store = loadExamStore(reviseApi.safeStorage());
     const dom = R.examDomain || "all";
-    const label = dom === "missed" ? "Coach · Missed Only" : dom === "all" ? "Coach Mode · All SY0-801" : `Coach Mode · Domain ${dom}`;
-    R.exam = buildExamSession(pool, {
-      mode: "coach",
-      exam: "sy0-801",
-      domain: dom === "missed" ? "all" : dom,
-      missedOnly: dom === "missed",
-      stats: store.stats,
-      label,
-    });
-    if (!R.exam.items.length) {
-      R.exam = null;
-      R.hooks?.toast?.("No questions match this filter.");
-      return;
-    }
+    const label = dom === "missed" ? `Coach · ${meta.label} Missed` : dom === "all" ? `Coach Mode · All ${meta.label}` : `Coach Mode · ${meta.label} D${dom[0]}`;
+    R.exam = buildExamSession(pool, { mode: "coach", exam: trackId, domain: dom === "missed" ? "all" : dom, missedOnly: dom === "missed", stats: store.stats, label });
+    if (!R.exam.items.length) { R.exam = null; R.hooks?.toast?.("No questions match this filter."); return; }
     R.view = "exam";
     reviseApi.render();
     if (R.hooks?.els?.revise) R.hooks.els.revise.scrollTop = 0;
     return;
   }
   if (act === "exam-start-timed") {
+    const trackId = activeTrackId();
+    const meta = examTrackMeta(trackId);
     const preset = EXAM_PRESETS.find((p) => p.id === btn.dataset.preset) || EXAM_PRESETS[0];
-    const pool = bankQuestions(getPack());
-    R.exam = buildExamSession(pool, {
-      mode: "timed",
-      exam: "sy0-801",
-      domain: "all",
-      count: preset.count,
-      minutes: preset.minutes,
-      presetId: preset.id,
-      label: preset.label,
-    });
-    if (!R.exam.items.length) {
-      R.exam = null;
-      R.hooks?.toast?.("No scenario MCQs available.");
-      return;
-    }
+    const pool = bankQuestions(getPack(), trackId);
+    const draw = Math.min(preset.count, pool.length);
+    R.exam = buildExamSession(pool, { mode: "timed", exam: trackId, domain: "all", count: draw, minutes: Math.min(preset.minutes, draw), presetId: preset.id, label: `${meta.label} · ${preset.label}` });
+    if (!R.exam.items.length) { R.exam = null; R.hooks?.toast?.("No scenario MCQs available."); return; }
     R.view = "exam";
     reviseApi.render();
     if (R.hooks?.els?.revise) R.hooks.els.revise.scrollTop = 0;

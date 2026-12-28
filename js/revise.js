@@ -138,6 +138,7 @@ export function clearReviseSession() {
   R.pbqPack = null;
   R.pbqLoading = false;
   R.pbqRun = null;
+  R.pbqTrack = null;
   clearPbqCache();
   R.lensEpoch += 1;
   R.lensPack = null;
@@ -149,6 +150,7 @@ export function clearReviseSession() {
   R.mcqPack = null;
   R.mcqLoading = false;
   R.exam = null;
+  R.examTrack = "sy0-801";
   R.examDomain = "all";
   R.examReviewFilter = "missed-flagged";
   clearMcqCache();

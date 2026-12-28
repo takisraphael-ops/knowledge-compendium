@@ -92,6 +92,9 @@ function examCode(v) {
   if (s === "801" || s === "SY0-801" || s === "SY0801") return "SY0-801";
   if (s === "701" || s === "SY0-701" || s === "SY0701") return "SY0-701";
   if (s === "003" || s === "CS0-003" || s === "CS0003") return "CS0-003";
+  if (s === "PHYSICS" || s === "PHY" || s === "APPLIEDPHYSICS") return "PHYSICS";
+  if (s === "AI" || s === "AIML" || s === "AI-ML") return "AI";
+  if (s === "CHEMISTRY" || s === "CHEM") return "CHEMISTRY";
   return "";
 }
 
@@ -297,7 +300,7 @@ export function scenarioMatches(scenario, { examVersion = "801", domainIds = [] 
   if (!scenario) return false;
   const code = examCode(examVersion) || "SY0-801";
   if (scenario.exams?.length && !scenario.exams.includes(code)) return false;
-  if (code === "CS0-003") return true;
+  if (code !== "SY0-801" && code !== "SY0-701") return true;
   const wanted = [];
   const seen = new Set();
   for (const id of domainIds || []) {

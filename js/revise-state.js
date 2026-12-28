@@ -42,6 +42,7 @@ export const R = {
   pbqLoading: false,
   pbqEpoch: 0,
   pbqRun: null,
+  pbqTrack: null,
   lensPack: null,
   lensLoading: false,
   lensEpoch: 0,
@@ -52,6 +53,7 @@ export const R = {
   mcqEpoch: 0,
   exam: null,
   examTimer: 0,
+  examTrack: "sy0-801",
   examDomain: "all",
   examReviewFilter: "missed-flagged",
 };

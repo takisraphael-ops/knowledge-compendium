@@ -163,6 +163,7 @@ export function onClick(e) {
   } else if (act === "ready-lens") {
     const lens = (R.lensPack?.lenses || []).find((item) => item.id === btn.dataset.id);
     if (!lens) return;
+    R.pbqTrack = null;
     R.lensChoice = lens.id;
     R.readyFocus = null;
     writeActiveLensId(reviseApi.safeStorage(), lens.id);
@@ -174,11 +175,15 @@ export function onClick(e) {
     R.hooks.onLensChange?.(lens.id);
     reviseApi.render();
   } else if (act === "pbq-exam") {
-    const nextLens = btn.dataset.lens === "cs0-003"
-      ? "cs0-003"
-      : btn.dataset.lens === "sy0-701"
-        ? "sy0-701"
-        : "sy0-801";
+    const pick = btn.dataset.lens;
+    if (pick === "physics" || pick === "ai" || pick === "chemistry") {
+      R.pbqTrack = pick;
+      R.scope.domainIds = [];
+      reviseApi.render();
+      return;
+    }
+    R.pbqTrack = null;
+    const nextLens = pick === "cs0-003" ? "cs0-003" : pick === "sy0-701" ? "sy0-701" : "sy0-801";
     R.lensChoice = nextLens;
     R.readyFocus = null;
     writeActiveLensId(reviseApi.safeStorage(), nextLens);
