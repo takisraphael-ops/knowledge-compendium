@@ -1368,8 +1368,8 @@ export async function runSubjects() {
     fpCybTraps.join() === "c13e,c16,c17f,c18b,c18e,c190,c1ae,c1ce,c1d3,c1ed,c25f,c27b,c2af,c2e1" &&
     fpPracticeOk &&
     fpStarNodes.join() === "c185-gloss,c449,lang57" &&
-    fpDiagTotal === 106 &&
-    fpDiagOk === 106 &&
+    fpDiagTotal === 111 &&
+    fpDiagOk === 111 &&
     fpDiagStyle === 0;
 
   // --- Applied Physics & Mechanics 9th branch guard (15 nodes, 3 SVG schematics) ---
@@ -1594,7 +1594,7 @@ export async function runSubjects() {
     phyNoSingleChildAll && phyKidsCountsOk && phyPr2ContainersOk && phyPr2LeavesOk &&
     (phyDiagCount + phyPr2DiagCount) === 8 && (phyDiagOk + phyPr2DiagOk) === 8 &&
     phyPr2PuzzleCount === 4 && phyPr2PuzzleOk === 4 &&
-    corpusPuzzlesTotal === 55 && corpusPuzzlesOk === 55 &&
+    corpusPuzzlesTotal === 59 && corpusPuzzlesOk === 59 &&
     sPhySyncedOk && phyLookSyncedOk &&
     phyPr2BadTables === 0 && phyPr2StarLeaks === 0 && phyPr2DeadLinks === 0;
 
@@ -1908,7 +1908,7 @@ export async function runSubjects() {
     aiNoSingleChildPr3 && aiPr3CountsOk && aiPr3ContainersOk && aiPr3LeavesOk &&
     (aiDiagCount + aiPr2DiagCount + aiPr3DiagCount) === 8 && (aiDiagOk + aiPr2DiagOk + aiPr3DiagOk) === 8 &&
     aiPr3PuzzleCount === 4 && aiPr3PuzzleOk === 4 &&
-    corpusPuzzlesTotal === 55 && corpusPuzzlesOk === 55 &&
+    corpusPuzzlesTotal === 59 && corpusPuzzlesOk === 59 &&
     sAiPr3SyncedOk && aiLookSyncedOk &&
     aiPr3BadTables === 0 && aiPr3StarLeaks === 0 && aiPr3DeadLinks === 0;
 
@@ -2013,9 +2013,139 @@ export async function runSubjects() {
     chemDiagCount === 3 && chemDiagOk === 3 &&
     chemBadTables === 0 && chemStarLeaks === 0 && chemDeadLinks === 0;
 
+  // --- Chemistry & Materials Science PR 2 regression guard (+16 nodes -> 31 Chemistry nodes, 8 SVGs, 4 puzzles, 59 corpus puzzles) ---
+  const chemPr2Containers = ["chem-electrochem", "chem-materials", "chem-triage"];
+  const chemPr2ElecLeaves = ["chem-redox", "chem-cells", "chem-batteries", "chem-corrosion"];
+  const chemPr2MatLeaves = ["chem-crystals-bands", "chem-doping", "chem-dielectrics-polymers", "chem-alloys-thermal"];
+  const chemPr2TriageLeaves = ["chem-triage-bonding", "chem-triage-energetics", "chem-triage-batteries", "chem-triage-materials"];
+  const chemPr2Leaves = [...chemPr2ElecLeaves, ...chemPr2MatLeaves, ...chemPr2TriageLeaves, "chemlook-electrochem-materials"];
+  const chemPr2AllIds = [...chemPr2Containers, ...chemPr2Leaves];
+  const chemPr2Parents = {
+    "chem-electrochem": "s-chemistry",
+    "chem-redox": "chem-electrochem", "chem-cells": "chem-electrochem",
+    "chem-batteries": "chem-electrochem", "chem-corrosion": "chem-electrochem",
+    "chem-materials": "s-chemistry",
+    "chem-crystals-bands": "chem-materials", "chem-doping": "chem-materials",
+    "chem-dielectrics-polymers": "chem-materials", "chem-alloys-thermal": "chem-materials",
+    "chem-triage": "s-chemistry",
+    "chem-triage-bonding": "chem-triage", "chem-triage-energetics": "chem-triage",
+    "chem-triage-batteries": "chem-triage", "chem-triage-materials": "chem-triage",
+    "chemlook-electrochem-materials": "chemlook",
+  };
+  const chemPr2DiagSet = new Set(["chem-cells", "chem-batteries", "chem-crystals-bands", "chem-doping", "chem-dielectrics-polymers"]);
+  const chemPr2PuzzleModes = {
+    "chem-triage-bonding": "slots",
+    "chem-triage-energetics": "sort",
+    "chem-triage-batteries": "slots",
+    "chem-triage-materials": "slots",
+  };
+  const chemAllNodes = [...byId.values()].filter((n) => rootOfNode(n.id) === "s-chemistry");
+  const chemNoSingleChildPr2 = [...chemContainers, ...chemPr2Containers].every((cid) => (childCountsAll.get(cid) || 0) >= 2);
+  const chemPr2CountsOk =
+    chemAllNodes.length === 31 &&
+    (childCountsAll.get("chem-electrochem") || 0) === 4 &&
+    (childCountsAll.get("chem-materials") || 0) === 4 &&
+    (childCountsAll.get("chem-triage") || 0) === 4 &&
+    (childCountsAll.get("chemlook") || 0) === 3;
+  const chemPr2ContainersOk = chemPr2Containers.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== chemPr2Parents[id] || n.text !== undefined || String(n.summary || "").includes("*")) return false;
+    const exp = String(n.expanded || "");
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return /^\|.*\|/m.test(exp) && (!p.ok || p.items.length === 0) && n.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+  });
+  const chemPr2LeavesOk = chemPr2Leaves.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== chemPr2Parents[id] || n.text !== undefined || String(n.summary || "").includes("*")) return false;
+    const exp = String(n.expanded || "");
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  let chemPr2StarLeaks = 0, chemPr2DeadLinks = 0, chemPr2BadTables = 0;
+  let chemPr2DiagCount = 0, chemPr2DiagOk = 0, chemPr2PuzzleCount = 0, chemPr2PuzzleOk = 0;
+  for (const id of chemPr2AllIds) {
+    const n = byId.get(id);
+    if (!n) { chemPr2StarLeaks += 1; continue; }
+    let inF = false, inB = false, bType = "", bBuf = [], tbl = [];
+    const flushTbl = () => {
+      if (tbl.length) {
+        const expected = splitRow(tbl[0]).length;
+        if (tbl.length < 2 || tbl.some((r) => splitRow(r).length !== expected)) chemPr2BadTables += 1;
+        tbl = [];
+      }
+    };
+    for (const raw of String(n.expanded || "").replace(/\r\n/g, "\n").split("\n")) {
+      const s = raw.trim();
+      if (!inB && /^```/.test(s)) { flushTbl(); inF = !inF; continue; }
+      if (!inF && !inB) {
+        const dm = s.match(/^:::\s*(\w+)/);
+        if (dm) { flushTbl(); inB = true; bType = dm[1].toLowerCase(); bBuf = []; continue; }
+      } else if (inB && s === ":::") {
+        if (bType === "diagram") {
+          chemPr2DiagCount += 1;
+          const svg = bBuf.join("\n").match(/<svg\b[\s\S]*<\/svg>/i)?.[0] || "";
+          const open = svg.match(/<svg\b[^>]*>/i)?.[0] || "";
+          const st = [];
+          let bal = chemPr2DiagSet.has(id) &&
+            /viewBox\s*=\s*"0 0 720 340"/i.test(open) &&
+            !/<style\b/i.test(svg) &&
+            !/\sstyle\s*=/i.test(svg) &&
+            /<title\b/i.test(svg) &&
+            /<desc\b/i.test(svg);
+          for (const tm of svg.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<(\/?)([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g)) {
+            if (tm[4] === "/") continue;
+            if (tm[1] === "/") { if (!st.length || st.pop() !== tm[2]) { bal = false; break; } }
+            else st.push(tm[2]);
+          }
+          if (bal && st.length === 0) chemPr2DiagOk += 1;
+        } else if (bType === "puzzle") {
+          chemPr2PuzzleCount += 1;
+          const parsed = parsePuzzle(bBuf.join("\n"));
+          if (parsed.ok && parsed.puzzle.mode === chemPr2PuzzleModes[id]) {
+            const g = gradePuzzle(parsed.puzzle, solvedPlacement(parsed.puzzle));
+            if (g.solved && g.score === g.total) chemPr2PuzzleOk += 1;
+          }
+        }
+        inB = false; bType = ""; bBuf = []; continue;
+      }
+      if (inB) { bBuf.push(raw); continue; }
+      if (inF) continue;
+      if (/^\|.*\|/.test(s)) tbl.push(s); else flushTbl();
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) chemPr2StarLeaks += 1;
+      for (const m of raw.matchAll(/\[[^\]]+\]\(#([a-zA-Z0-9_-]+)\)/g)) {
+        if (!byId.has(m[1])) chemPr2DeadLinks += 1;
+      }
+    }
+    flushTbl();
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) chemPr2StarLeaks += 1;
+    }
+  }
+  const sChemExp = String(byId.get("s-chemistry")?.expanded || "");
+  const sChemPr2SyncedOk = ["chem-bonding", "chem-energetics", "chem-electrochem", "chem-materials", "chem-triage", "chemlook", "s-chemistry-gloss"].every((id) => sChemExp.includes(`(#${id})`));
+  const chemLookSyncedOk = String(byId.get("chemlook")?.expanded || "").includes("(#chemlook-electrochem-materials)");
+  const corpusPuzzleModes = {};
+  for (const n of byId.values()) {
+    for (const m of String(n.expanded || "").matchAll(/:::puzzle\s*\n([\s\S]*?)\n:::/g)) {
+      const p = parsePuzzle(m[1]);
+      if (p.ok) corpusPuzzleModes[p.puzzle.mode] = (corpusPuzzleModes[p.puzzle.mode] || 0) + 1;
+    }
+  }
+  const chemPr2Ok =
+    chemNoSingleChildPr2 && chemPr2CountsOk && chemPr2ContainersOk && chemPr2LeavesOk &&
+    (chemDiagCount + chemPr2DiagCount) === 8 && (chemDiagOk + chemPr2DiagOk) === 8 &&
+    chemPr2PuzzleCount === 4 && chemPr2PuzzleOk === 4 &&
+    corpusPuzzlesTotal === 59 && corpusPuzzlesOk === 59 &&
+    corpusPuzzleModes.sort === 32 && corpusPuzzleModes.order === 9 && corpusPuzzleModes.slots === 18 &&
+    sChemPr2SyncedOk && chemLookSyncedOk &&
+    chemPr2BadTables === 0 && chemPr2StarLeaks === 0 && chemPr2DeadLinks === 0;
+
   check(
-    "decrypted data preserves all 2,881 unique nodes with valid parents and eleven subjects",
-    byId.size === 2881 &&
+    "decrypted data preserves all 2,897 unique nodes with valid parents and eleven subjects",
+    byId.size === 2897 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-ai,s-chemistry,s-computers,s-electrical,s-humanities,s-language,s-logic,s-physics" &&
@@ -2059,15 +2189,16 @@ export async function runSubjects() {
   check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
   check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
   check("Electrical Science PR 3 (elook-machines-semi + elec-triage + 4 interactive :::puzzle leaves + synced s-electrical/elook)", elecPr3Ok);
-  check("corpus-wide hygiene across all 2,881 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
+  check("corpus-wide hygiene across all 2,897 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
   check("Hardware p0 tree rescue: 17 reparentings, 17 Practice-backfilled leaves, 4 remaining single-child P=0 nodes, 0 chains", hwTreeRescueOk);
-  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 106/106 style-free balanced SVGs", finalPolishOk);
+  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 111/111 style-free balanced SVGs", finalPolishOk);
   check("Applied Physics 9th branch (15 nodes: s-physics, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", phyBranchOk);
-  check("Applied Physics PR 2 (+16 nodes -> 31 Physics nodes: phy-waves, phy-fluids, phylook-waves-fluids, phy-triage + 4 puzzles, 8/8 Physics SVGs, 55/55 corpus puzzles, synced s-physics/phylook)", phyPr2Ok);
+  check("Applied Physics PR 2 (+16 nodes -> 31 Physics nodes: phy-waves, phy-fluids, phylook-waves-fluids, phy-triage + 4 puzzles, 8/8 Physics SVGs, 59/59 corpus puzzles, synced s-physics/phylook)", phyPr2Ok);
   check("Artificial Intelligence 10th branch (15 nodes: s-ai, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", aiBranchOk);
   check("Artificial Intelligence PR 2 (+10 nodes -> 25+ AI nodes: ai-transformers + 4, ai-systems + 4, 6/6 PR1-2 AI SVGs, synced s-ai) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", aiPr2Ok);
-  check("Artificial Intelligence PR 3 (+11 nodes -> 36 AI nodes: ai-engineering + 4, ailook-systems-agents, ai-triage + 4 puzzles, 8/8 AI SVGs, 55/55 corpus puzzles, synced s-ai/ailook)", aiPr3Ok);
+  check("Artificial Intelligence PR 3 (+11 nodes -> 36 AI nodes: ai-engineering + 4, ailook-systems-agents, ai-triage + 4 puzzles, 8/8 AI SVGs, 59/59 corpus puzzles, synced s-ai/ailook)", aiPr3Ok);
   check("Chemistry & Materials Science 11th branch (15 nodes: s-chemistry, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", chemBranchOk);
+  check("Chemistry & Materials Science PR 2 (+16 nodes -> 31 Chemistry nodes: chem-electrochem + 4, chem-materials + 4, chemlook-electrochem-materials, chem-triage + 4 puzzles, 8/8 Chemistry SVGs, 59/59 corpus puzzles [32/9/18], synced s-chemistry/chemlook)", chemPr2Ok);
   check(
     "pbqs.enc.json has 15 valid self-grading scenarios including Batch 1 & 2 PBQs",
     pbqs.scenarios.length === 15 &&
