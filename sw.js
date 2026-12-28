@@ -1,4 +1,4 @@
-const CACHE = "kc-app-v70";
+const CACHE = "kc-app-v71";
 const SHELL = [
   "./",
   "./index.html",
@@ -26,6 +26,7 @@ const SHELL = [
   "./css/puzzle.css",
   "./css/exam.css",
   "./css/reader-enhance.css",
+  "./css/knowledge-graph.css",
   "./assets/fonts/inter-latin.woff2",
   "./assets/fonts/newsreader-latin.woff2",
   "./assets/fonts/jetbrains-mono-latin.woff2",
@@ -56,6 +57,8 @@ const SHELL = [
   "./js/notes-markup.js",
   "./js/reader-content.js",
   "./js/reader-enhance.js",
+  "./js/knowledge-graph.js",
+  "./js/link-peek.js",
   "./js/reader-polish.js",
   "./js/crypto.js",
   "./js/route.js",

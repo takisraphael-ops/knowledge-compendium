@@ -19,6 +19,7 @@ import { runUxPart2 } from "../tests/ux-part2.mjs";
 import { runMcq } from "../tests/mcq.mjs";
 import { runReaderRedesign } from "../tests/reader-redesign.mjs";
 import { runReaderPolish } from "../tests/reader-polish.mjs";
+import { runKnowledgeGraph } from "../tests/knowledge-graph.mjs";
 
 await runNotes();
 await runModel();
@@ -42,6 +43,7 @@ await runSealedStorage();
 await runUxPart2();
 await runReaderRedesign();
 await runReaderPolish();
+await runKnowledgeGraph();
 await runSiteShellFinal();
 await runArchitectureChecks();
 

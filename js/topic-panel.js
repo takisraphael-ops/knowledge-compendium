@@ -2,10 +2,11 @@
 
 import { wrapPanelAbbrs } from "./abbr.js";
 import { collectTermsForNode, keyPointsCardId, keyPointsOf, parsePracticePairs, practiceCardId, termCardId } from "./cards.js";
-import { branchColor, branchInfo } from "./derived.js";
+import { branchColor } from "./derived.js";
 import { addSubtopic, deleteSelected, openMove, saveForm } from "./editor.js";
 import { initExploded } from "./exploded.js";
 import { openGlossary, openRevise } from "./glossary-view.js";
+import { getBacklinks, renderBacklinksSectionHtml } from "./knowledge-graph.js";
 import { docLabel, idsPassingDocFilter, safeUrl } from "./model.js";
 import {
   displayNotes, escapeHtml, hasOriginalToggle, initDiagramZoom, renderFullNotes, renderKeyPoints,
@@ -21,7 +22,10 @@ import {
   buildJumpItems, buildSourceNotesHtml, buildStudyFlowHtml, extractSeeAlsoIds,
   readRecallMode, recallPanelState, shouldShowSummary, writeRecallMode,
 } from "./reader-content.js";
-import { appendDiagramTocItem, computeTopicMeta, enhanceStudyBands, renderTopicMetaHtml, siblingPrevNext } from "./reader-enhance.js";
+import {
+  collectTopicHeadings, computeTopicMeta, enhanceStudyBands, renderEditPanelHtml,
+  renderEmptyPanelHtml, renderTopicMetaHtml, siblingPrevNext,
+} from "./reader-enhance.js";
 import { enhanceCodeBlocks, subjectPillHtml, syncTableScrollShadows } from "./reader-polish.js";
 import { tierFor, tierLabel } from "./readiness.js";
 import { getReviseStore } from "./revise.js";
@@ -176,63 +180,7 @@ export function setRailCurrentId(targetId) {
 }
 
 export function collectPageHeadings(mainEl, fallbackJumpItems = []) {
-  if (!mainEl) return [];
-  const items = [];
-  const seenIds = new Set();
-  const headings = [...mainEl.querySelectorAll("h2, h3")].filter((el) => {
-    if (el.closest("[hidden]")) return false;
-    if (el.closest("#panel-source-notes, .source-notes, .full-notes")) return false;
-    const det = el.closest("details");
-    if (det && !det.open) return false;
-    if (el.matches(TOC_SKIP_SELECTOR) || el.closest("[data-toc-skip]")) return false;
-    return el.textContent.trim().length > 0;
-  });
-  headings.forEach((el, idx) => {
-    if (!el.id) el.id = `sec-h-${idx}`;
-    if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
-    if (seenIds.has(el.id)) return;
-    seenIds.add(el.id);
-    items.push({
-      id: el.id,
-      label: el.textContent.replace(/\s+/g, " ").trim(),
-      level: el.tagName === "H3" ? 3 : 2,
-    });
-  });
-
-  appendDiagramTocItem(mainEl, items, seenIds);
-
-  const usableFallbacks = (fallbackJumpItems || []).filter((sec) => {
-    if (!sec?.id || sec.id === "panel-key-terms" || sec.id === "panel-see-also") return false;
-    const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
-    return Boolean(el && !el.closest("[hidden]"));
-  });
-
-  if (items.length >= 2) {
-    for (const sec of usableFallbacks) {
-      if (seenIds.has(sec.id) || sec.id === "panel-explanation") continue;
-      const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
-      if (!el) continue;
-      if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
-      seenIds.add(sec.id);
-      items.push({ id: sec.id, label: sec.label, level: 2 });
-    }
-    items.sort((a, b) => {
-      const ea = document.getElementById(a.id);
-      const eb = document.getElementById(b.id);
-      if (!ea || !eb || ea === eb) return 0;
-      return (ea.compareDocumentPosition(eb) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1;
-    });
-    return items;
-  }
-
-  if (usableFallbacks.length >= 2) {
-    for (const sec of usableFallbacks) {
-      const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
-      if (el && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
-    }
-    return usableFallbacks;
-  }
-  return [];
+  return collectTopicHeadings(mainEl, fallbackJumpItems, TOC_SKIP_SELECTOR);
 }
 
 export function disconnectRailObserver() {
@@ -355,15 +303,7 @@ export function topicReadinessHtml(node) {
 }
 
 export function backlinksHtml(id) {
-  const list = state.backlinks?.get(id) || [];
-  if (!list.length) return "";
-  const here = branchInfo(id).branchId;
-  const chips = list.map((ref) => {
-    const cross = ref.branchId && ref.branchId !== here && ref.branchTitle;
-    const branch = cross ? `<span class="backlink-branch">${escapeHtml(ref.branchTitle)}</span>` : "";
-    return `<button type="button" class="backlink-chip" data-act="open-ref" data-id="${escapeHtml(ref.id)}"><span class="backlink-title">${escapeHtml(ref.title)}</span>${branch}</button>`;
-  }).join("");
-  return `<section class="backlinks"><h2 class="backlinks-label" data-toc-skip>Referenced by (${list.length})</h2><div class="backlinks-list">${chips}</div></section>`;
+  return renderBacklinksSectionHtml(id, getBacklinks(state.backlinks, id), { rootId: state.index?.rootId });
 }
 
 function syncTopJumpBar(jumpItems) {
@@ -378,39 +318,18 @@ function syncTopJumpBar(jumpItems) {
 
 function renderEditPanel(node) {
   disconnectRailObserver();
-  els.panel.innerHTML = `
-    <div class="panel-top">
-      <div class="panel-bar"><button type="button" class="textish" data-act="cancel-edit">Cancel</button><span>Edit topic</span><button type="button" class="textish strong" data-act="save">Save</button></div>
-    </div>
-    <div class="panel-body">
-    <label class="field">Title<input id="f-title" value="${escapeHtml(node.title)}"></label>
-    <label class="field">Summary<textarea id="f-summary" rows="3">${escapeHtml(node.summary)}</textarea></label>
-    <label class="field">Your notes <span class="hint-text">tidied version, shown first in Source notes</span><textarea id="f-tidy" rows="12">${escapeHtml(node.tidy || node.text || "")}</textarea></label>
-    <label class="field">Original wording <span class="hint-text">kept verbatim; toggle inside Source notes</span><textarea id="f-text" rows="8">${escapeHtml(node.text)}</textarea></label>
-    <label class="field">Expanded explanation <span class="hint-text">added by Grokimus; yours to edit</span><textarea id="f-expanded" rows="10">${escapeHtml(node.expanded || "")}</textarea></label>
-    <label class="field">Key points <span class="hint-text">3–5 short revision bullets, one per line. Leave blank on headings and glossaries.</span><textarea id="f-keypoints" rows="5">${escapeHtml((node.keyPoints || []).join("\n"))}</textarea></label>
-    <p class="hint-text">Lines that start with @@ name a source. ### is a heading, “- ” is a bullet, and “| a | b |” is a table.</p>
-    <label class="field">Sources <span class="hint-text">codes, comma separated</span><input id="f-docs" value="${escapeHtml((node.docs || []).join(", "))}"></label>
-    <label class="field">Tags<input id="f-tags" value="${escapeHtml((node.tags || []).join(", "))}"></label>
-    <div class="row-actions"><button type="button" class="solid" data-act="save">Save on this device</button></div>
-    </div>`;
+  els.panel.innerHTML = renderEditPanelHtml(node);
   syncPanelStickyHeight();
 }
 
 export function renderPanel() {
   flushPersonalNote();
+  app.hideLinkPeek?.();
   const id = state.selected;
   if (!id || !state.index.byId.has(id)) {
     const root = state.index.byId.get(state.index.rootId);
     disconnectRailObserver();
-    els.panel.innerHTML = `
-      <div class="empty-panel">
-        <p class="eyebrow">Knowledge compendium</p>
-        <h1>${escapeHtml(root?.title || "Compendium")}</h1>
-        <p>${escapeHtml(root?.summary || "Select a topic in the outline.")}</p>
-        <p class="muted">${state.index.byId.size} topics. Pick a topic from the sidebar to read its notes.</p>
-        <p><button type="button" class="solid" data-act="open-glossary">A–Z glossary</button></p>
-      </div>`;
+    els.panel.innerHTML = renderEmptyPanelHtml(root, state.index.byId.size);
     syncPanelStickyHeight();
     return;
   }
@@ -523,7 +442,8 @@ export function renderPanel() {
   const subject = subjectOfNode(state.index, state.subjects, id);
   const accent = branchColor(id);
   const childCount = (state.index.children.get(id) || []).filter((kid) => !state.filter || state.filter.has(kid)).length;
-  const metaHtml = renderTopicMetaHtml(computeTopicMeta(node, { childCount }));
+  const backlinkCount = id === state.index.rootId ? 0 : getBacklinks(state.backlinks, id).length;
+  const metaHtml = renderTopicMetaHtml(computeTopicMeta(node, { childCount, backlinkCount }));
   els.panel.style.setProperty("--subj-accent", accent);
   els.panel.innerHTML = `
     <div class="panel-top" style="--c:${accent};--subj-accent:${accent}">
@@ -569,6 +489,14 @@ export function onPanelClick(e) {
   else if (act === "open-glossary") openGlossary({ push: true });
   else if (act === "bookmark") toggleBookmark(state.selected);
   else if (act === "toggle-zen") app.toggleZenMode?.();
+  else if (act === "toggle-backlinks") {
+    const sec = btn.closest("#kc-backlinks");
+    if (!sec) return;
+    const expanded = btn.getAttribute("aria-expanded") !== "true";
+    for (const chip of sec.querySelectorAll(".kc-backlink-chip.is-overflow")) chip.hidden = !expanded;
+    btn.setAttribute("aria-expanded", String(expanded));
+    btn.textContent = expanded ? "Show fewer" : `Show all ${btn.dataset.total || ""}`.trim();
+  }
   else if (act === "toggle-recall") {
     state.recallMode = !state.recallMode;
     state.recallRevealedId = null;

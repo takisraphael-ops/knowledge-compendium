@@ -104,7 +104,7 @@ function countGlossaryTerms(node) {
   return rows.length > 1 ? rows.length - 1 : 0;
 }
 
-export function computeTopicMeta(node, { childCount = 0 } = {}) {
+export function computeTopicMeta(node, { childCount = 0, backlinkCount = 0 } = {}) {
   if (!node) {
     return {
       words: 0,
@@ -114,6 +114,7 @@ export function computeTopicMeta(node, { childCount = 0 } = {}) {
       practiceCount: 0,
       childCount: 0,
       glossTerms: 0,
+      backlinkCount: 0,
       pills: [],
     };
   }
@@ -134,6 +135,7 @@ export function computeTopicMeta(node, { childCount = 0 } = {}) {
   const practiceCount = parsePracticePairs(node.expanded || "").items.length;
   const kids = Math.max(0, Number(childCount) || 0);
   const glossTerms = countGlossaryTerms(node);
+  const refs = Math.max(0, Number(backlinkCount) || 0);
 
   const pills = [];
   if (readMinutes > 0) {
@@ -154,15 +156,20 @@ export function computeTopicMeta(node, { childCount = 0 } = {}) {
   if (glossTerms > 0) {
     pills.push({ kind: "terms", label: `${glossTerms} ${glossTerms === 1 ? "term" : "terms"}` });
   }
+  if (refs > 0) {
+    pills.push({ kind: "backlinks", label: `${refs} ${refs === 1 ? "backlink" : "backlinks"}`, target: "kc-backlinks" });
+  }
 
-  return { words, readMinutes, diagramCount, puzzleCount, practiceCount, childCount: kids, glossTerms, pills };
+  return { words, readMinutes, diagramCount, puzzleCount, practiceCount, childCount: kids, glossTerms, backlinkCount: refs, pills };
 }
 
 export function renderTopicMetaHtml(meta) {
   const pills = meta?.pills;
   if (!Array.isArray(pills) || !pills.length) return "";
   const items = pills
-    .map((p) => `<span class="kc-meta-pill kc-meta-${escapeHtml(p.kind)}">${escapeHtml(p.label)}</span>`)
+    .map((p) => (p.target
+      ? `<button type="button" class="kc-meta-pill kc-meta-pill-btn kc-meta-${escapeHtml(p.kind)}" data-act="jump" data-target="${escapeHtml(p.target)}">${escapeHtml(p.label)}</button>`
+      : `<span class="kc-meta-pill kc-meta-${escapeHtml(p.kind)}">${escapeHtml(p.label)}</span>`))
     .join("");
   return `<div class="kc-topic-meta" aria-label="Topic details">${items}</div>`;
 }
@@ -327,4 +334,109 @@ export function stepLightboxZoom(current, delta) {
   const dir = Number(delta) > 0 ? 1 : Number(delta) < 0 ? -1 : 0;
   const nextIdx = Math.max(0, Math.min(LIGHTBOX_ZOOMS.length - 1, idx + dir));
   return LIGHTBOX_ZOOMS[nextIdx];
+}
+
+// === Relocated Topic-Panel Pure/DOM Helpers (keeps topic-panel.js <= 640) ===
+
+function appendBacklinksTocItem(mainEl, items, seenIds) {
+  const el = mainEl?.querySelector?.("#kc-backlinks");
+  if (!el || el.closest("[hidden]") || seenIds.has("kc-backlinks")) return false;
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  seenIds.add("kc-backlinks");
+  items.push({ id: "kc-backlinks", label: "Referenced by", level: 2 });
+  return true;
+}
+
+export function collectTopicHeadings(mainEl, fallbackJumpItems = [], skipSelector = "[data-toc-skip]") {
+  if (!mainEl) return [];
+  const items = [];
+  const seenIds = new Set();
+  const headings = [...mainEl.querySelectorAll("h2, h3")].filter((el) => {
+    if (el.closest("[hidden]")) return false;
+    if (el.closest("#panel-source-notes, .source-notes, .full-notes")) return false;
+    const det = el.closest("details");
+    if (det && !det.open) return false;
+    if (el.matches(skipSelector) || el.closest("[data-toc-skip]")) return false;
+    return el.textContent.trim().length > 0;
+  });
+  headings.forEach((el, idx) => {
+    if (!el.id) el.id = `sec-h-${idx}`;
+    if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+    if (seenIds.has(el.id)) return;
+    seenIds.add(el.id);
+    items.push({
+      id: el.id,
+      label: el.textContent.replace(/\s+/g, " ").trim(),
+      level: el.tagName === "H3" ? 3 : 2,
+    });
+  });
+
+  appendDiagramTocItem(mainEl, items, seenIds);
+
+  const usableFallbacks = (fallbackJumpItems || []).filter((sec) => {
+    if (!sec?.id || sec.id === "panel-key-terms" || sec.id === "panel-see-also") return false;
+    const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
+    return Boolean(el && !el.closest("[hidden]"));
+  });
+
+  if (items.length >= 2) {
+    for (const sec of usableFallbacks) {
+      if (seenIds.has(sec.id) || sec.id === "panel-explanation") continue;
+      const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
+      if (!el) continue;
+      if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+      seenIds.add(sec.id);
+      items.push({ id: sec.id, label: sec.label, level: 2 });
+    }
+    appendBacklinksTocItem(mainEl, items, seenIds);
+    items.sort((a, b) => {
+      const ea = document.getElementById(a.id);
+      const eb = document.getElementById(b.id);
+      if (!ea || !eb || ea === eb) return 0;
+      return (ea.compareDocumentPosition(eb) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1;
+    });
+    return items;
+  }
+
+  if (usableFallbacks.length >= 2) {
+    const out = [...usableFallbacks];
+    const fbSeen = new Set(out.map((sec) => sec.id));
+    for (const sec of out) {
+      const el = mainEl.querySelector(`#${CSS.escape(sec.id)}`);
+      if (el && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+    }
+    appendBacklinksTocItem(mainEl, out, fbSeen);
+    return out;
+  }
+  return [];
+}
+
+export function renderEmptyPanelHtml(root, totalCount) {
+  return `
+      <div class="empty-panel">
+        <p class="eyebrow">Knowledge compendium</p>
+        <h1>${escapeHtml(root?.title || "Compendium")}</h1>
+        <p>${escapeHtml(root?.summary || "Select a topic in the outline.")}</p>
+        <p class="muted">${Number(totalCount) || 0} topics. Pick a topic from the sidebar to read its notes.</p>
+        <p><button type="button" class="solid" data-act="open-glossary">A–Z glossary</button></p>
+      </div>`;
+}
+
+export function renderEditPanelHtml(node) {
+  return `
+    <div class="panel-top">
+      <div class="panel-bar"><button type="button" class="textish" data-act="cancel-edit">Cancel</button><span>Edit topic</span><button type="button" class="textish strong" data-act="save">Save</button></div>
+    </div>
+    <div class="panel-body">
+    <label class="field">Title<input id="f-title" value="${escapeHtml(node.title)}"></label>
+    <label class="field">Summary<textarea id="f-summary" rows="3">${escapeHtml(node.summary)}</textarea></label>
+    <label class="field">Your notes <span class="hint-text">tidied version, shown first in Source notes</span><textarea id="f-tidy" rows="12">${escapeHtml(node.tidy || node.text || "")}</textarea></label>
+    <label class="field">Original wording <span class="hint-text">kept verbatim; toggle inside Source notes</span><textarea id="f-text" rows="8">${escapeHtml(node.text)}</textarea></label>
+    <label class="field">Expanded explanation <span class="hint-text">added by Grokimus; yours to edit</span><textarea id="f-expanded" rows="10">${escapeHtml(node.expanded || "")}</textarea></label>
+    <label class="field">Key points <span class="hint-text">3–5 short revision bullets, one per line. Leave blank on headings and glossaries.</span><textarea id="f-keypoints" rows="5">${escapeHtml((node.keyPoints || []).join("\n"))}</textarea></label>
+    <p class="hint-text">Lines that start with @@ name a source. ### is a heading, “- ” is a bullet, and “| a | b |” is a table.</p>
+    <label class="field">Sources <span class="hint-text">codes, comma separated</span><input id="f-docs" value="${escapeHtml((node.docs || []).join(", "))}"></label>
+    <label class="field">Tags<input id="f-tags" value="${escapeHtml((node.tags || []).join(", "))}"></label>
+    <div class="row-actions"><button type="button" class="solid" data-act="save">Save on this device</button></div>
+    </div>`;
 }
