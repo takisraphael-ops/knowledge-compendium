@@ -43,10 +43,12 @@ import {
   openGistSyncDialog,
   promptImportProgress,
 } from "./progress-io.js";
-import { applyZenMode, readZenMode, writeZenMode } from "./reader-enhance.js";
+import { getBacklinks } from "./knowledge-graph.js";
+import { hideLinkPeek, initLinkPeek, isLinkPeekOpen } from "./link-peek.js";
+import { applyZenMode, computeTopicMeta, readZenMode, writeZenMode } from "./reader-enhance.js";
 import { applyTextSize, nextTextSize, wireReadingProgress, writeTextSize } from "./reader-polish.js";
 import { initRevise, isReviseVisible, prepareToLeaveRevise } from "./revise.js";
-import { isUnder } from "./route.js";
+import { isUnder, subjectOfNode } from "./route.js";
 import { applyRoute, onAppLinkClick, openNode, writeRoute } from "./router.js";
 import {
   activatePaletteItem,
@@ -308,8 +310,34 @@ export function wireChrome() {
   state.zenMode = readZenMode(localStorage);
   app.syncZenMode = syncZenMode;
   app.toggleZenMode = toggleZenMode;
+  app.hideLinkPeek = hideLinkPeek;
   els.zenExit?.addEventListener("click", () => toggleZenMode(false));
   wireDiagramLightbox();
+  initLinkPeek({
+    panelEl: els.panel,
+    getCurrentNodeId: () => state.selected,
+    getTargetMeta: (targetId) => {
+      const node = state.index?.byId.get(targetId);
+      if (!node || !state.index) return null;
+      const tgt = subjectOfNode(state.index, state.subjects, targetId);
+      const cur = state.selected ? subjectOfNode(state.index, state.subjects, state.selected) : null;
+      const subjectId = tgt?.slug || tgt?.branchId || "";
+      const curId = cur?.slug || cur?.branchId || "";
+      const meta = computeTopicMeta(node);
+      return {
+        title: node.title || targetId,
+        summary: node.summary || "",
+        subjectId,
+        subjectSlug: tgt?.slug || subjectId,
+        subjectTitle: tgt?.title || subjectId || "Topic",
+        isCrossBranch: Boolean(subjectId && curId && subjectId !== curId),
+        readMinutes: meta.readMinutes,
+        diagramCount: meta.diagramCount,
+        puzzleCount: meta.puzzleCount,
+        backlinkCount: getBacklinks(state.backlinks, targetId).length,
+      };
+    },
+  });
   els.textSizeBtn?.addEventListener("click", () => {
     const next = nextTextSize(document.documentElement.dataset.textSize);
     writeTextSize(localStorage, next);
@@ -506,6 +534,10 @@ export function wireChrome() {
     if (inboxShortcut(e)) return;
     if (e.key === "Escape") {
       if (els.palette?.open || isDiagramLightboxOpen()) return;
+      if (isLinkPeekOpen()) {
+        hideLinkPeek();
+        return;
+      }
       if (ui.inboxOpen) {
         closeInbox();
         return;

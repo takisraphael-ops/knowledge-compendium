@@ -247,6 +247,7 @@ export function lock() {
   state.subjects = [];
   state.nodeBranch = new Map();
   state.backlinks = new Map();
+  app.hideLinkPeek?.();
   state.drawerOpen = false;
   if (els.panel) {
     els.panel.innerHTML = "";

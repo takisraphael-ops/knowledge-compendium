@@ -1,7 +1,7 @@
 // Derived indexes, term linker, backlinks, deferred builds, and due-count refresh.
 
 import { buildAbbrIndex, setAbbrIndex } from "./abbr.js";
-import { buildBacklinkIndex } from "./backlinks.js";
+import { buildBacklinkIndex } from "./knowledge-graph.js";
 import { buildGlossary } from "./glossary.js";
 import { loadLenses } from "./lenses.js";
 import { loadMcqPack } from "./mcq.js";
@@ -170,7 +170,22 @@ export function rebuildBacklinks() {
     return;
   }
   const nodes = state.index.order.map((id) => state.index.byId.get(id));
-  state.backlinks = buildBacklinkIndex(nodes, (node) => branchInfo(node.id));
+  state.backlinks = buildBacklinkIndex(nodes, (node) => {
+    const subject = subjectOfNode(state.index, state.subjects, node.id);
+    if (subject) {
+      return {
+        subjectId: subject.slug || subject.branchId || "",
+        subjectTitle: subject.title || subject.slug || "",
+        subjectSlug: subject.slug || subject.branchId || "",
+      };
+    }
+    const info = branchInfo(node.id);
+    return {
+      subjectId: info.branchId,
+      subjectTitle: info.branchTitle,
+      subjectSlug: info.branchId,
+    };
+  });
 }
 
 export function editedIds() {

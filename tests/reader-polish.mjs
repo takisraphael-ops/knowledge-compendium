@@ -348,14 +348,14 @@ export async function runReaderPolish() {
     const html = await readFile(join(root, "index.html"), "utf8");
     const sw = await readFile(join(root, "sw.js"), "utf8");
     check(
-      "index.html and sw.js wire reader-enhance v2, native dialog lightbox, Zen exit pill, and kc-app-v70",
+      "index.html and sw.js wire reader-enhance v2, native dialog lightbox, Zen exit pill, and versioned SW cache",
       html.includes('href="css/reader-enhance.css"') &&
       html.includes('<dialog id="diagram-lightbox" class="diagram-lightbox" closedby="any"') &&
       html.includes('id="diagram-zoom-in"') &&
       html.includes('id="diagram-zoom-out"') &&
       html.includes('id="diagram-zoom-reset"') &&
       html.includes('id="zen-exit-btn"') &&
-      sw.includes('const CACHE = "kc-app-v70"') &&
+      /const CACHE = "kc-app-v\d+"/.test(sw) &&
       sw.includes("./css/reader-enhance.css") &&
       sw.includes("./js/reader-enhance.js")
     );

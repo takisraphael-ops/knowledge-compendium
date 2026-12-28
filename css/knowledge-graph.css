@@ -1,0 +1,335 @@
+/* === Knowledge Graph Layer: Backlinks Footer & Hover-Peek Popover === */
+
+/* 1. Automatic "Referenced by" backlinks footer */
+.kc-backlinks {
+  margin: 28px 0 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  max-width: min(var(--measure), 100%);
+}
+.kc-backlinks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 11px;
+}
+.kc-backlinks-title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.kc-backlinks-count,
+.kc-backlinks-cross {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.kc-backlinks-count {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+.kc-backlinks-cross {
+  border: 1px solid color-mix(in oklab, var(--subj-accent, var(--teal)) 36%, var(--line));
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 12%, var(--panel));
+  color: var(--ink);
+}
+:root[data-theme="dark"] .kc-backlinks-cross {
+  color: var(--subj-accent, var(--teal));
+}
+
+.kc-backlinks-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kc-backlink-chip,
+:root[data-theme="dark"] a.kc-backlink-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  box-shadow: var(--specular-top);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.kc-backlink-chip[hidden] { display: none !important; }
+.kc-backlink-chip.is-cross-branch,
+:root[data-theme="dark"] a.kc-backlink-chip.is-cross-branch {
+  border-color: color-mix(in oklab, var(--c, var(--teal)) 34%, var(--line));
+  background: color-mix(in oklab, var(--c, var(--teal)) 6%, var(--panel));
+}
+.kc-backlink-chip:hover,
+.kc-backlink-chip:focus-visible,
+:root[data-theme="dark"] a.kc-backlink-chip:hover,
+:root[data-theme="dark"] a.kc-backlink-chip:focus-visible {
+  border-color: var(--c, var(--teal));
+  background: color-mix(in oklab, var(--c, var(--teal)) 11%, var(--panel-elevated));
+  color: var(--ink);
+}
+.kc-backlink-chip:focus-visible {
+  outline: 2px solid var(--c, var(--teal));
+  outline-offset: 2px;
+}
+.kc-backlink-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c, var(--teal));
+  flex: none;
+}
+.kc-backlink-chip .backlink-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 34ch;
+}
+.kc-backlink-chip .backlink-branch {
+  flex: none;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--muted);
+  padding-left: 6px;
+  border-left: 1px solid var(--line-strong);
+}
+.kc-backlink-chip:hover .backlink-branch {
+  color: var(--ink-soft);
+}
+
+.kc-backlinks-more {
+  margin-top: 10px;
+}
+.kc-backlinks-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.kc-backlinks-toggle:hover,
+.kc-backlinks-toggle:focus-visible {
+  border-color: var(--subj-accent, var(--teal));
+  color: var(--ink);
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 10%, var(--surface));
+}
+.kc-backlinks-toggle:focus-visible {
+  outline: 2px solid var(--subj-accent, var(--teal));
+  outline-offset: 2px;
+}
+
+/* 2. Clickable "N backlinks" meta strip pill */
+.kc-meta-pill-btn {
+  appearance: none;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.kc-meta-pill-btn:hover,
+.kc-meta-pill-btn:focus-visible {
+  border-color: var(--subj-accent, var(--teal));
+  color: var(--ink);
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 12%, var(--surface));
+}
+.kc-meta-pill-btn:focus-visible {
+  outline: 2px solid var(--subj-accent, var(--teal));
+  outline-offset: 2px;
+}
+
+/* 3. Hover-Peek Preview Card */
+.kc-link-peek {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 80;
+  width: min(320px, calc(100vw - 24px));
+  max-width: 320px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background: var(--panel-elevated);
+  color: var(--ink);
+  box-shadow: inset 0 2.5px 0 var(--peek-accent, var(--teal)), var(--shadow);
+  pointer-events: auto;
+  font-family: var(--sans);
+}
+.kc-link-peek[hidden] { display: none !important; }
+[popover].kc-link-peek:not(:popover-open) { display: none; }
+[popover].kc-link-peek:popover-open {
+  display: block;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [popover].kc-link-peek {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+    transition: opacity 150ms ease, transform 150ms ease, display 150ms ease, overlay 150ms ease;
+    transition-behavior: allow-discrete;
+  }
+  [popover].kc-link-peek[data-placement="top"] {
+    transform: translateY(-4px) scale(0.98);
+  }
+  @starting-style {
+    [popover].kc-link-peek:popover-open {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+    [popover].kc-link-peek[data-placement="top"]:popover-open {
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+}
+
+.kc-peek-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.kc-peek-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c, var(--teal));
+  flex: none;
+}
+.kc-peek-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kc-peek-cross {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--peek-accent, var(--teal)) 40%, var(--line));
+  background: color-mix(in oklab, var(--peek-accent, var(--teal)) 13%, var(--panel));
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+:root[data-theme="dark"] .kc-peek-cross {
+  color: var(--peek-accent, var(--teal));
+}
+.kc-peek-title {
+  margin: 5px 0 6px;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.kc-peek-summary {
+  margin: 0 0 8px;
+  font-size: 12.75px;
+  line-height: 1.48;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kc-peek-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+.kc-peek-stats {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kc-peek-cue {
+  flex: none;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+/* Mobile & Accessibility */
+@media (max-width: 700px) {
+  .kc-backlink-chip {
+    min-height: 36px;
+    max-width: 100%;
+  }
+  .kc-backlink-chip .backlink-title {
+    max-width: 100%;
+  }
+  .kc-backlink-chip .backlink-branch {
+    max-width: 12ch;
+  }
+  .kc-backlinks-toggle {
+    min-height: 40px;
+    padding: 6px 14px;
+  }
+}
+
+@media (forced-colors: active) {
+  .kc-backlink-chip,
+  .kc-backlinks-toggle,
+  .kc-link-peek,
+  .kc-meta-pill-btn {
+    border: 1px solid ButtonText;
+  }
+}
+
+@media print {
+  #kc-link-peek,
+  .kc-backlinks-more {
+    display: none !important;
+  }
+}
