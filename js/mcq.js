@@ -64,6 +64,17 @@ export const EXAM_TRACKS = [
       { id: "4.0", title: "Semiconductors & Materials", weight: 25 },
     ],
   },
+  {
+    id: "electrical",
+    label: "Electrical",
+    title: "Electrical Science & Circuit Theory",
+    domains: [
+      { id: "1.0", title: "DC Circuits & Core Quantities", weight: 25 },
+      { id: "2.0", title: "AC Theory, Three-Phase & Machines", weight: 25 },
+      { id: "3.0", title: "UK Power, Earthing & Cable Sizing", weight: 25 },
+      { id: "4.0", title: "Power Electronics & Fault Diagnostics", weight: 25 },
+    ],
+  },
 ];
 
 export function examTrackMeta(exam) {

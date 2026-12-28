@@ -95,6 +95,7 @@ function examCode(v) {
   if (s === "PHYSICS" || s === "PHY" || s === "APPLIEDPHYSICS") return "PHYSICS";
   if (s === "AI" || s === "AIML" || s === "AI-ML") return "AI";
   if (s === "CHEMISTRY" || s === "CHEM") return "CHEMISTRY";
+  if (s === "ELECTRICAL" || s === "ELEC" || s === "ELECTRICALSCIENCE") return "ELECTRICAL";
   return "";
 }
 

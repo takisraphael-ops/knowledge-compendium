@@ -176,7 +176,7 @@ export function onClick(e) {
     reviseApi.render();
   } else if (act === "pbq-exam") {
     const pick = btn.dataset.lens;
-    if (pick === "physics" || pick === "ai" || pick === "chemistry") {
+    if (pick === "physics" || pick === "ai" || pick === "chemistry" || pick === "electrical") {
       R.pbqTrack = pick;
       R.scope.domainIds = [];
       reviseApi.render();

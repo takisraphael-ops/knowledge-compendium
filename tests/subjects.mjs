@@ -2257,23 +2257,80 @@ export async function runSubjects() {
     }
   }
   const stemExamPackOk =
-    (mcqsRaw.questions || []).length === 110 &&
-    mcqsNorm.questions.length === 110 &&
+    (mcqsRaw.questions || []).length >= 110 &&
+    mcqsNorm.questions.length >= 110 &&
     stemMcqCounts.physics === 20 &&
     stemMcqCounts.ai === 20 &&
     stemMcqCounts.chemistry === 20 &&
     stemMcqSubjects.every((s) => stemAnsDist[s].every((n) => n === 5)) &&
     stemMcqDupes === 0 && stemMcqDead === 0 && stemMcqBad === 0 && stemMcqStarLeaks === 0 &&
-    pbqs.scenarios.length === 21 &&
+    pbqs.scenarios.length >= 21 &&
     stemPbqCounts.PHYSICS === 2 &&
     stemPbqCounts.AI === 2 &&
     stemPbqCounts.CHEMISTRY === 2 &&
     stemPbqIds.every((id) => pbqById.has(id)) &&
     missingPbqRefs === 0 && pbqSelfGradeOk && stemPbqPerturbOk && stemPbqOptionClean;
 
+  // --- Electrical Science Exam Sidecar Pack regression guard (+20 MCQs -> 130, +2 PBQs -> 23) ---
+  const elecMcqs = mcqsNorm.questions.filter((q) => q.exams.includes("electrical"));
+  const elecAnsDist = [0, 0, 0, 0];
+  const elecDomCounts = { "1.0": 0, "2.0": 0, "3.0": 0, "4.0": 0 };
+  const elecCoveredNodes = new Set();
+  let elecMcqDead = 0, elecMcqBad = 0, elecMcqStarLeaks = 0, elecMcqSkewed = 0;
+  for (const q of elecMcqs) {
+    elecAnsDist[q.answer] += 1;
+    if (q.domain in elecDomCounts) elecDomCounts[q.domain] += 1;
+    if (!TRAP_TYPES.includes(q.trapType) || q.options.length !== 4 || q.rationales.length !== 4 || !q.nodeIds.length) elecMcqBad += 1;
+    const lens = q.options.map((o) => o.length);
+    const sorted = lens.slice().sort((a, b) => b - a);
+    if (lens[q.answer] === sorted[0] && sorted[0] / sorted[1] > 1.35) elecMcqSkewed += 1;
+    for (const opt of q.options) if (/\b(all|none)\s+of\s+the\s+above\b/i.test(opt)) elecMcqBad += 1;
+    for (const nid of q.nodeIds) {
+      if (!byId.has(nid) || rootOfNode(nid) !== "s-electrical") elecMcqDead += 1;
+      elecCoveredNodes.add(nid);
+    }
+    for (const txt of [q.stem, ...q.options, ...q.rationales]) {
+      if (inline(txt).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecMcqStarLeaks += 1;
+    }
+  }
+  const elecPbqIds = [
+    "pbq-22-elec-circuits-ac-cables",
+    "pbq-23-elec-protection-semiconductors-triage",
+  ];
+  const elecPbqs = pbqs.scenarios.filter((s) => s.exams?.includes("ELECTRICAL"));
+  let elecPbqOptionClean = true;
+  for (const s of elecPbqs) {
+    for (const rid of s.relatedNodeIds || []) {
+      if (!byId.has(rid) || rootOfNode(rid) !== "s-electrical") elecMcqDead += 1;
+      elecCoveredNodes.add(rid);
+    }
+    for (const it of s.items || []) {
+      for (const o of it.options || []) {
+        if (String(o.label).includes("`") || String(o.label).includes("*")) elecPbqOptionClean = false;
+      }
+    }
+  }
+  const elecSubLeaves = [...byId.values()]
+    .filter((n) => rootOfNode(n.id) === "s-electrical" && (childCountsAll.get(n.id) || 0) === 0 && !n.id.endsWith("-gloss"))
+    .map((n) => n.id);
+  const electricalExamPackOk =
+    (mcqsRaw.questions || []).length === 130 &&
+    mcqsNorm.questions.length === 130 &&
+    elecMcqs.length === 20 &&
+    elecMcqs.every((q, i) => q.id === `mcq-elec-${String(i + 1).padStart(3, "0")}`) &&
+    elecAnsDist.every((n) => n === 5) &&
+    Object.values(elecDomCounts).every((n) => n === 5) &&
+    elecSubLeaves.length === 28 &&
+    elecSubLeaves.every((id) => elecCoveredNodes.has(id)) &&
+    elecMcqDead === 0 && elecMcqBad === 0 && elecMcqStarLeaks === 0 && elecMcqSkewed === 0 &&
+    pbqs.scenarios.length === 23 &&
+    elecPbqs.length === 2 &&
+    elecPbqIds.every((id) => pbqById.has(id)) &&
+    missingPbqRefs === 0 && pbqSelfGradeOk && stemPbqPerturbOk && elecPbqOptionClean;
+
   check(
-    "pbqs.enc.json has 21 valid self-grading scenarios including Batch 1, Batch 2 & STEM/AI PBQs",
-    pbqs.scenarios.length === 21 &&
+    "pbqs.enc.json has 23 valid self-grading scenarios including Batch 1, Batch 2, STEM/AI & Electrical PBQs",
+    pbqs.scenarios.length === 23 &&
     missingPbqRefs === 0 &&
     pbqSelfGradeOk &&
     pbqById.has("pbq-11-iam-hardening") &&
@@ -2281,11 +2338,16 @@ export async function runSubjects() {
     pbqById.has("pbq-13-soar-ai-guardrails") &&
     pbqById.has("pbq-14-change-management") &&
     pbqById.has("pbq-15-security-awareness") &&
-    stemPbqIds.every((id) => pbqById.has(id))
+    stemPbqIds.every((id) => pbqById.has(id)) &&
+    elecPbqIds.every((id) => pbqById.has(id))
   );
   check(
-    "STEM & AI Exam Sidecar Pack: +60 MCQs (20 physics/20 ai/20 chemistry, 110 total) & +6 PBQs (2 each, 21/21 exact + negative grade) with 0 dupes, 0 dead links, and 0 star leaks",
+    "STEM & AI Exam Sidecar Pack: +60 MCQs (20 physics/20 ai/20 chemistry) & +6 PBQs (2 each, exact + negative grade) with 0 dupes, 0 dead links, and 0 star leaks",
     stemExamPackOk
+  );
+  check(
+    "Electrical Science Exam Sidecar Pack: +20 MCQs (130 total, 28/28 leaf coverage, 5/5/5/5 balance, 0 skewed) & +2 PBQs (23/23 exact + negative grade) with 0 dead links and 0 star leaks",
+    electricalExamPackOk
   );
   const malformedTables = [];
   for (const node of byId.values()) {

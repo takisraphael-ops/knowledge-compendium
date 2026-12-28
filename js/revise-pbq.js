@@ -9,12 +9,14 @@ const PBQ_EXAM_OPTIONS = [
   { lens: "physics", code: "PHYSICS", label: "Physics" },
   { lens: "ai", code: "AI", label: "AI & ML" },
   { lens: "chemistry", code: "CHEMISTRY", label: "Chemistry" },
+  { lens: "electrical", code: "ELECTRICAL", label: "Electrical" },
 ];
 
 export function activePbqExam() {
   if (R.pbqTrack === "physics") return "PHYSICS";
   if (R.pbqTrack === "ai") return "AI";
   if (R.pbqTrack === "chemistry") return "CHEMISTRY";
+  if (R.pbqTrack === "electrical") return "ELECTRICAL";
   if (R.lensChoice === "cs0-003") return "CS0-003";
   if (R.lensChoice === "sy0-701") return "SY0-701";
   if (R.lensChoice === "sy0-801") return "SY0-801";
