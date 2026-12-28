@@ -204,4 +204,160 @@ export async function runReaderPolish() {
       notesCss.includes(".table-wrap.is-scroll-right")
     );
   }
+
+  // 7. Reader Polish v2 + Diagram Lightbox helpers & wiring
+  {
+    const {
+      LIGHTBOX_ZOOMS,
+      ZEN_MODE_KEY,
+      computeTopicMeta,
+      estimateReadMinutes,
+      extractTocSlugs,
+      readZenMode,
+      renderTopicMetaHtml,
+      siblingPrevNext,
+      slugifyHeading,
+      stepLightboxZoom,
+      writeZenMode,
+    } = await import("../js/reader-enhance.js");
+    const { buildIndex } = await import("../js/model.js");
+
+    const sampleMd = [
+      "This is a clear explanation of algorithmic complexity.",
+      ":::diagram\n<svg viewBox='0 0 100 100'><text>ignore many hidden svg words here one two three four five</text></svg>\n:::",
+      ":::puzzle\n{\"mode\":\"sort\",\"items\":[\"a\",\"b\",\"c\"]}\n:::",
+      "### Worked example",
+      "Multiply the loop bounds together.",
+      "### Practice",
+      "1. What is O(n log n)?",
+      "Answers",
+      "1. Linearithmic time.",
+    ].join("\n\n");
+    const words440 = new Array(440).fill("token").join(" ");
+    check(
+      "estimateReadMinutes strips diagram/puzzle/SVG markup and estimates at 220 wpm",
+      estimateReadMinutes("") === 0 &&
+      estimateReadMinutes(":::diagram\n<svg><text>abc def</text></svg>\n:::") === 0 &&
+      estimateReadMinutes(words440, 220) === 2 &&
+      estimateReadMinutes(sampleMd, 220) === 1
+    );
+
+    const meta = computeTopicMeta({
+      id: "swe-complexity",
+      title: "Complexity",
+      summary: "Big-O primer.",
+      expanded: sampleMd,
+    }, { childCount: 0 });
+    const metaHtml = renderTopicMetaHtml(meta);
+    check(
+      "computeTopicMeta and renderTopicMetaHtml emit only non-zero pills",
+      meta.readMinutes === 1 &&
+      meta.diagramCount === 1 &&
+      meta.puzzleCount === 1 &&
+      meta.practiceCount === 1 &&
+      meta.childCount === 0 &&
+      meta.glossTerms === 0 &&
+      metaHtml.includes("~1 min read") &&
+      metaHtml.includes("1 diagram") &&
+      metaHtml.includes("1 interactive lab") &&
+      metaHtml.includes("1 practice Q") &&
+      !metaHtml.includes("0 topic") &&
+      !metaHtml.includes("0 term")
+    );
+
+    const glossMeta = computeTopicMeta({
+      id: "g-swe",
+      title: "Software Glossary",
+      expanded: "### Amortized\nCost over time.\n\n### Idempotent\nSafe to retry.",
+    });
+    check(
+      "computeTopicMeta counts glossary terms when node is a glossary",
+      glossMeta.glossTerms === 2 && glossMeta.pills.some((p) => p.label === "2 terms")
+    );
+
+    const seen = new Set();
+    const s1 = slugifyHeading("Worked example", seen);
+    const s2 = slugifyHeading("Worked example", seen);
+    const toc = extractTocSlugs([
+      { text: "Overview", level: 2 },
+      { text: "Worked example", level: 2 },
+      { text: "Worked example", level: 3 },
+      { id: "panel-diagram", label: "Diagram", level: 2 },
+    ]);
+    check(
+      "slugifyHeading and extractTocSlugs produce unique, clean anchors",
+      s1 === "worked-example" &&
+      s2 === "worked-example-2" &&
+      toc.length === 4 &&
+      toc[1].id === "worked-example" &&
+      toc[2].id === "worked-example-2" &&
+      toc[3].id === "panel-diagram"
+    );
+
+    const idx = buildIndex([
+      { id: "root", title: "Root", parentId: null },
+      { id: "subj", title: "Subject", parentId: "root" },
+      { id: "p1", title: "Pillar 1", parentId: "subj" },
+      { id: "p2", title: "Pillar 2", parentId: "subj" },
+      { id: "l1", title: "Leaf 1", parentId: "p1" },
+      { id: "l2", title: "Leaf 2", parentId: "p1" },
+      { id: "l3", title: "Leaf 3", parentId: "p1" },
+      { id: "solo", title: "Solo", parentId: "p2" },
+    ]);
+    const mid = siblingPrevNext(idx, "l2");
+    const first = siblingPrevNext(idx, "l1");
+    const last = siblingPrevNext(idx, "l3");
+    const filtered = siblingPrevNext(idx, "l1", new Set(["l1", "l3"]));
+    check(
+      "siblingPrevNext resolves same-parent siblings, respects filters, and omits root/subject/solo",
+      siblingPrevNext(idx, "root").prev === null &&
+      siblingPrevNext(idx, "root").next === null &&
+      siblingPrevNext(idx, "subj").prev === null &&
+      siblingPrevNext(idx, "subj").next === null &&
+      siblingPrevNext(idx, "solo").prev === null &&
+      siblingPrevNext(idx, "solo").next === null &&
+      mid.prev?.id === "l1" && mid.next?.id === "l3" && mid.position === 2 && mid.total === 3 &&
+      first.prev === null && first.next?.id === "l2" &&
+      last.prev?.id === "l2" && last.next === null &&
+      filtered.prev === null && filtered.next?.id === "l3" && filtered.total === 2
+    );
+
+    check(
+      "stepLightboxZoom steps cleanly across [100, 150, 200, 250] and clamps bounds",
+      LIGHTBOX_ZOOMS.join(",") === "100,150,200,250" &&
+      stepLightboxZoom(100, -1) === 100 &&
+      stepLightboxZoom(100, 1) === 150 &&
+      stepLightboxZoom(150, 1) === 200 &&
+      stepLightboxZoom(200, 1) === 250 &&
+      stepLightboxZoom(250, 1) === 250 &&
+      stepLightboxZoom(200, -1) === 150
+    );
+
+    const store = makeStorage();
+    check("readZenMode defaults false", readZenMode(store) === false);
+    writeZenMode(store, true);
+    check(
+      "writeZenMode persists under kc.zenMode.v1 and clears when disabled",
+      ZEN_MODE_KEY === "kc.zenMode.v1" &&
+      store._map.get(ZEN_MODE_KEY) === "1" &&
+      readZenMode(store) === true &&
+      writeZenMode(store, false) === false &&
+      !store._map.has(ZEN_MODE_KEY)
+    );
+
+    const html = await readFile(join(root, "index.html"), "utf8");
+    const sw = await readFile(join(root, "sw.js"), "utf8");
+    check(
+      "index.html and sw.js wire reader-enhance v2, native dialog lightbox, Zen exit pill, and kc-app-v70",
+      html.includes('href="css/reader-enhance.css"') &&
+      html.includes('<dialog id="diagram-lightbox" class="diagram-lightbox" closedby="any"') &&
+      html.includes('id="diagram-zoom-in"') &&
+      html.includes('id="diagram-zoom-out"') &&
+      html.includes('id="diagram-zoom-reset"') &&
+      html.includes('id="zen-exit-btn"') &&
+      sw.includes('const CACHE = "kc-app-v70"') &&
+      sw.includes("./css/reader-enhance.css") &&
+      sw.includes("./js/reader-enhance.js")
+    );
+  }
 }

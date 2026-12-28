@@ -1,0 +1,531 @@
+/* === Reader Polish v2 + Interactive Diagram Lightbox === */
+
+/* 1. Ambient Subject Header Wash & Topic Meta Strip */
+.panel-top {
+  background:
+    radial-gradient(ellipse 68% 120% at 6% -18%, color-mix(in oklab, var(--subj-accent, var(--teal)) 9%, transparent), transparent 68%),
+    color-mix(in oklab, var(--paper) 94%, transparent);
+  box-shadow: inset 0 2px 0 color-mix(in oklab, var(--subj-accent, var(--teal)) 62%, transparent);
+}
+:root[data-theme="dark"] .panel-top {
+  background:
+    radial-gradient(ellipse 68% 125% at 6% -18%, color-mix(in oklab, var(--subj-accent, var(--teal)) 13%, transparent), transparent 70%),
+    color-mix(in oklab, var(--paper) 94%, transparent);
+  box-shadow: inset 0 2px 0 color-mix(in oklab, var(--subj-accent, var(--teal)) 58%, transparent);
+}
+
+.kc-topic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 1140px;
+  margin: 2px auto 6px;
+}
+.kc-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in oklab, var(--surface) 85%, var(--panel));
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.kc-meta-pill.kc-meta-read::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--subj-accent, var(--teal));
+  flex: none;
+}
+
+/* 2. Semantic Study Section Cards */
+.kc-study-band {
+  position: relative;
+  border-radius: var(--radius-md);
+  max-width: min(var(--measure), 100%);
+}
+.kc-study-band.kc-band-worked {
+  margin: 1.65em 0;
+  padding: 16px 18px 16px 20px;
+  background: color-mix(in oklab, var(--surface) 82%, var(--panel));
+  border: 1px solid var(--line-strong);
+  border-left: 3.5px solid var(--subj-accent, var(--teal));
+  box-shadow: var(--specular-top), var(--shadow-sm);
+}
+:root[data-theme="dark"] .kc-study-band.kc-band-worked {
+  background: color-mix(in oklab, var(--surface) 90%, var(--panel));
+}
+.kc-band-worked > .kc-band-head,
+.notes .kc-band-worked > .kc-band-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 0.75em;
+  padding: 3px 10px 3px 8px;
+  border-top: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 13%, var(--panel));
+  border: 1px solid color-mix(in oklab, var(--subj-accent, var(--teal)) 36%, var(--line));
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.kc-band-worked > .kc-band-head::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--subj-accent, var(--teal));
+  flex: none;
+}
+.kc-band-worked > :last-child { margin-bottom: 0.1em; }
+.kc-band-worked .table-wrap,
+.kc-band-worked .kc-term,
+.kc-band-worked pre {
+  margin-block: 0.85em;
+}
+
+.kc-study-band.kc-band-tips {
+  --tint-ink: var(--amber);
+  background: color-mix(in oklab, var(--amber) 7%, var(--panel));
+  border-color: color-mix(in oklab, var(--amber) 36%, var(--line));
+  padding: 16px 18px 16px 20px;
+}
+:root[data-theme="dark"] .kc-study-band.kc-band-tips {
+  background: color-mix(in oklab, var(--amber) 9%, var(--panel));
+  border-color: color-mix(in oklab, var(--amber) 34%, var(--line));
+}
+.kc-study-band.kc-band-tips::before,
+.kc-study-band.kc-band-memory::before {
+  width: 3.5px;
+}
+
+.kc-study-band.kc-band-memory {
+  --tint-ink: var(--teal);
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 7%, var(--panel));
+  border-color: color-mix(in oklab, var(--subj-accent, var(--teal)) 34%, var(--line));
+  padding: 16px 18px 16px 20px;
+}
+:root[data-theme="dark"] .kc-study-band.kc-band-memory {
+  --tint-ink: var(--subj-accent, var(--teal));
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 10%, var(--panel));
+  border-color: color-mix(in oklab, var(--subj-accent, var(--teal)) 36%, var(--line));
+}
+
+.kc-study-band.kc-band-tips > .study-callout-label,
+.kc-study-band.kc-band-memory > .study-callout-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--tint-ink) 36%, var(--line));
+  background: color-mix(in oklab, var(--tint-ink) 12%, var(--panel));
+  color: var(--ink);
+}
+:root[data-theme="dark"] .kc-study-band.kc-band-tips > .study-callout-label,
+:root[data-theme="dark"] .kc-study-band.kc-band-memory > .study-callout-label {
+  color: var(--tint-ink);
+}
+.kc-study-band.kc-band-tips > .study-callout-label::before,
+.kc-study-band.kc-band-memory > .study-callout-label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tint-ink);
+  flex: none;
+}
+
+/* 3. Right-Hand Scroll-Spy Mini-TOC Refinements */
+.page-rail .page-rail-toc ol {
+  border-left: 1px solid var(--line);
+}
+.page-rail .rail-toc-link {
+  margin-left: -1px;
+}
+.page-rail .rail-toc-link:hover {
+  color: var(--ink);
+}
+.page-rail .rail-toc-link.is-current {
+  color: var(--ink);
+  border-left-color: var(--subj-accent, var(--teal));
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 13%, transparent);
+}
+:root[data-theme="dark"] .page-rail .rail-toc-link.is-current {
+  color: var(--subj-accent, var(--teal));
+  border-left-color: var(--subj-accent, var(--teal));
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 14%, transparent);
+}
+
+/* 4. Zen / Focus Mode */
+.zen-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+.zen-toggle:hover {
+  border-color: var(--subj-accent, var(--teal));
+  color: var(--ink);
+}
+.zen-toggle.on,
+.zen-toggle[aria-pressed="true"] {
+  border-color: var(--subj-accent, var(--teal));
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 16%, var(--panel));
+  color: var(--ink);
+}
+:root[data-theme="dark"] .zen-toggle.on,
+:root[data-theme="dark"] .zen-toggle[aria-pressed="true"] {
+  color: var(--subj-accent, var(--teal));
+}
+.zen-toggle:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+body.kc-zen-mode #outline-view,
+body.kc-zen-mode #outline-backdrop,
+body.kc-zen-mode .page-rail-wrap {
+  display: none !important;
+}
+body.kc-zen-mode .panel-body {
+  display: block;
+  max-width: 920px;
+  padding-top: 28px;
+  padding-bottom: 88px;
+}
+body.kc-zen-mode .panel-main {
+  max-width: min(52rem, 100%);
+  margin-inline: auto;
+  --measure: 70ch;
+}
+body.kc-zen-mode .panel-main > *,
+body.kc-zen-mode .notes,
+body.kc-zen-mode .summary,
+body.kc-zen-mode .key-points-section,
+body.kc-zen-mode .study-stack,
+body.kc-zen-mode .kc-study-band,
+body.kc-zen-mode .topic-pager {
+  margin-inline: auto;
+}
+body.kc-zen-mode .panel-bar,
+body.kc-zen-mode #panel h1,
+body.kc-zen-mode .kc-topic-meta,
+body.kc-zen-mode .panel-top .jump-bar {
+  max-width: min(52rem, 100%);
+}
+
+.kc-zen-exit {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in oklab, var(--panel-elevated) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 650;
+  box-shadow: var(--specular-top), var(--shadow);
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+.kc-zen-exit[hidden] { display: none !important; }
+.kc-zen-exit:hover {
+  border-color: var(--subj-accent, var(--teal));
+  transform: translateY(-1px);
+}
+.kc-zen-exit:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.kc-zen-exit kbd {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+/* 5. Dark-Mode Diagram Plate Glare Softening & Native <dialog> Lightbox */
+:root[data-theme="dark"] .kc-diagram-plate,
+:root[data-theme="dark"] figure.kc-diagram:not(:has(.kc-diagram-plate)) {
+  background: #eaedf2;
+  border-color: #cbd5e1;
+  filter: brightness(0.93) contrast(1.03);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), 0 18px 36px rgba(0, 0, 0, 0.48);
+}
+
+dialog.diagram-lightbox {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: min(1140px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(92dvh, 940px);
+  margin: auto;
+  overflow: visible;
+  overscroll-behavior: contain;
+}
+dialog.diagram-lightbox:not([open]) { display: none; }
+dialog.diagram-lightbox:modal,
+dialog.diagram-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+}
+dialog.diagram-lightbox::backdrop {
+  background: rgba(5, 8, 14, 0.78);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  dialog.diagram-lightbox::backdrop {
+    background: rgba(5, 8, 14, 0.64);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+dialog.diagram-lightbox .diagram-lightbox-dialog {
+  width: 100%;
+  max-height: min(92dvh, 940px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.diagram-lightbox-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.diagram-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--diagram-border);
+  border-radius: 999px;
+  background: var(--diagram-bg);
+  overflow: hidden;
+}
+.diagram-lightbox-btn {
+  flex: none;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--diagram-border);
+  border-radius: 999px;
+  background: var(--diagram-bg);
+  color: #0f172a;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+.diagram-zoom-group .diagram-lightbox-btn {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.diagram-lightbox-btn:hover:not(:disabled),
+.diagram-lightbox-btn:focus-visible {
+  color: #0284c7;
+  border-color: #0284c7;
+}
+.diagram-zoom-group .diagram-lightbox-btn:hover:not(:disabled) {
+  background: rgba(2, 132, 199, 0.08);
+}
+.diagram-lightbox-btn:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: -2px;
+}
+.diagram-lightbox-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.diagram-zoom-pct {
+  min-width: 46px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+dialog.diagram-lightbox .diagram-lightbox-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 18px 20px;
+  background: var(--diagram-bg);
+}
+:root[data-theme="dark"] dialog.diagram-lightbox .diagram-lightbox-body {
+  background: #eaedf2;
+  filter: brightness(0.94) contrast(1.03);
+}
+.diagram-lightbox-stage {
+  width: calc(var(--kc-zoom, 100) * 1%);
+  min-width: 100%;
+  margin: 0 auto;
+  transition: width 140ms ease;
+}
+.diagram-lightbox-stage > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--sans);
+}
+
+/* 6. Previous / Next Sibling Stepper Footer */
+.topic-pager.topic-pager-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.topic-pager .pager-btn {
+  padding: 14px 16px;
+  box-shadow: var(--specular-top), var(--shadow-sm);
+  cursor: pointer;
+}
+.topic-pager .pager-btn:hover,
+.topic-pager .pager-btn:focus-visible {
+  border-color: var(--subj-accent, var(--teal));
+  background: color-mix(in oklab, var(--subj-accent, var(--teal)) 6%, var(--panel-elevated));
+}
+.topic-pager .pager-btn:focus-visible {
+  outline: 2px solid var(--subj-accent, var(--teal));
+  outline-offset: 2px;
+}
+.topic-pager .pager-dir {
+  color: var(--ink-soft);
+}
+:root[data-theme="dark"] .topic-pager .pager-dir {
+  color: var(--subj-accent, var(--teal));
+}
+.topic-pager .pager-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+}
+.pager-pos {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile refinements */
+@media (max-width: 700px) {
+  .zen-toggle {
+    min-height: 40px;
+    padding: 6px 12px;
+  }
+  .zen-toggle-label { display: none; }
+  .kc-zen-exit {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  dialog.diagram-lightbox {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+  }
+  dialog.diagram-lightbox .diagram-lightbox-dialog {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+  .diagram-lightbox-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+  }
+  .diagram-lightbox-title {
+    flex: 1 1 100%;
+  }
+  .diagram-lightbox-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .diagram-lightbox-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  dialog.diagram-lightbox .diagram-lightbox-close {
+    min-height: 40px;
+    padding: 6px 12px;
+  }
+}
+
+/* High contrast & Print */
+@media (forced-colors: active) {
+  .kc-study-band,
+  .kc-meta-pill,
+  .zen-toggle,
+  .kc-zen-exit,
+  .diagram-lightbox-btn {
+    border: 1px solid ButtonText;
+  }
+  .zen-toggle[aria-pressed="true"],
+  .page-rail .rail-toc-link.is-current {
+    border-color: Highlight;
+  }
+}
+
+@media print {
+  .kc-zen-exit,
+  .zen-toggle,
+  #diagram-lightbox {
+    display: none !important;
+  }
+  .kc-study-band {
+    box-shadow: none !important;
+  }
+}

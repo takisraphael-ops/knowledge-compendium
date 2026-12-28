@@ -111,6 +111,7 @@ export const els = {
   panel: $("panel"),
   modal: $("modal"),
   toast: $("toast"),
+  zenExit: $("zen-exit-btn"),
 };
 
 export const state = {
@@ -132,6 +133,7 @@ export const state = {
   showOriginal: false,
   recallMode: false,
   recallRevealedId: null,
+  zenMode: false,
   sections: {},
   query: "",
   searchFilter: "all",
