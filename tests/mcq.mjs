@@ -248,7 +248,7 @@ export async function runMcq() {
   }
   const realPack = normalizeMcqPack(await decryptJson(key, committed, MCQ_AAD));
   const counts = { "1.0": 0, "2.0": 0, "3.0": 0, "4.0": 0, "5.0": 0 };
-  const trackCounts = { "sy0-801": 0, physics: 0, ai: 0, chemistry: 0 };
+  const trackCounts = { "sy0-801": 0, physics: 0, ai: 0, chemistry: 0, electrical: 0 };
   let badRefs = 0;
   let ai26 = 0;
   let auto46 = 0;
@@ -264,12 +264,13 @@ export async function runMcq() {
     if (!TRAP_TYPES.includes(q.trapType)) badRefs += 1;
   }
   check(
-    "real mcqs.enc.json has 110 verified questions (50 SY0-801 weighted 8/12/10/13/7 + 20 physics + 20 ai + 20 chemistry) with 0 bad refs",
-    realPack.questions.length === 110 &&
+    "real mcqs.enc.json has 130 verified questions (50 SY0-801 weighted 8/12/10/13/7 + 20 physics + 20 ai + 20 chemistry + 20 electrical) with 0 bad refs",
+    realPack.questions.length === 130 &&
     trackCounts["sy0-801"] === 50 &&
     trackCounts.physics === 20 &&
     trackCounts.ai === 20 &&
     trackCounts.chemistry === 20 &&
+    trackCounts.electrical === 20 &&
     counts["1.0"] === 8 &&
     counts["2.0"] === 12 &&
     counts["3.0"] === 10 &&
