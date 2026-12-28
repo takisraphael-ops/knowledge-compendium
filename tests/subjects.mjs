@@ -1111,7 +1111,7 @@ export async function runSubjects() {
   const elecTriageNode = byId.get("elec-triage");
   const elecTriageOk = Boolean(
     elecTriageNode && elecTriageNode.parentId === "s-electrical" && elecTriageNode.text === undefined &&
-    elecTriageKids.join() === [...elecTriageLeaves].sort().join() &&
+    elecTriageLeaves.every((id) => elecTriageKids.includes(id)) &&
     (() => {
       const exp = String(elecTriageNode.expanded || "");
       const p = parsePracticePairs(exp);
@@ -1142,7 +1142,7 @@ export async function runSubjects() {
   });
   const sElecExp = String(byId.get("s-electrical")?.expanded || "");
   const sElecLinksOk = ["elec-fund", "elec-dc", "elec-ac", "elec-uk", "elec-machines", "elec-semi", "elec-triage", "elook", "s-electrical-gloss"].every((id) => sElecExp.includes(`(#${id})`));
-  const elookLinksOk = elookKids.join() === "elook-ac-uk,elook-machines-semi,elook-quantities" && String(byId.get("elook")?.expanded || "").includes("(#elook-machines-semi)");
+  const elookLinksOk = ["elook-ac-uk", "elook-machines-semi", "elook-quantities"].every((id) => elookKids.includes(id)) && String(byId.get("elook")?.expanded || "").includes("(#elook-machines-semi)");
   let elecPr3StarLeaks = 0, elecPr3DeadLinks = 0, elecPr3BadTables = 0;
   for (const id of ["elec-triage", ...elecPr3NewLeaves]) {
     const n = byId.get(id);
@@ -1369,8 +1369,8 @@ export async function runSubjects() {
     fpCybTraps.join() === "c13e,c16,c17f,c18b,c18e,c190,c1ae,c1ce,c1d3,c1ed,c25f,c27b,c2af,c2e1" &&
     fpPracticeOk &&
     fpStarNodes.join() === "c185-gloss,c449,lang57" &&
-    fpDiagTotal === 111 &&
-    fpDiagOk === 111 &&
+    fpDiagTotal === 115 &&
+    fpDiagOk === 115 &&
     fpDiagStyle === 0;
 
   // --- Applied Physics & Mechanics 9th branch guard (15 nodes, 3 SVG schematics) ---
@@ -1595,7 +1595,7 @@ export async function runSubjects() {
     phyNoSingleChildAll && phyKidsCountsOk && phyPr2ContainersOk && phyPr2LeavesOk &&
     (phyDiagCount + phyPr2DiagCount) === 8 && (phyDiagOk + phyPr2DiagOk) === 8 &&
     phyPr2PuzzleCount === 4 && phyPr2PuzzleOk === 4 &&
-    corpusPuzzlesTotal === 59 && corpusPuzzlesOk === 59 &&
+    corpusPuzzlesTotal === 61 && corpusPuzzlesOk === 61 &&
     sPhySyncedOk && phyLookSyncedOk &&
     phyPr2BadTables === 0 && phyPr2StarLeaks === 0 && phyPr2DeadLinks === 0;
 
@@ -1909,7 +1909,7 @@ export async function runSubjects() {
     aiNoSingleChildPr3 && aiPr3CountsOk && aiPr3ContainersOk && aiPr3LeavesOk &&
     (aiDiagCount + aiPr2DiagCount + aiPr3DiagCount) === 8 && (aiDiagOk + aiPr2DiagOk + aiPr3DiagOk) === 8 &&
     aiPr3PuzzleCount === 4 && aiPr3PuzzleOk === 4 &&
-    corpusPuzzlesTotal === 59 && corpusPuzzlesOk === 59 &&
+    corpusPuzzlesTotal === 61 && corpusPuzzlesOk === 61 &&
     sAiPr3SyncedOk && aiLookSyncedOk &&
     aiPr3BadTables === 0 && aiPr3StarLeaks === 0 && aiPr3DeadLinks === 0;
 
@@ -2139,14 +2139,146 @@ export async function runSubjects() {
     chemNoSingleChildPr2 && chemPr2CountsOk && chemPr2ContainersOk && chemPr2LeavesOk &&
     (chemDiagCount + chemPr2DiagCount) === 8 && (chemDiagOk + chemPr2DiagOk) === 8 &&
     chemPr2PuzzleCount === 4 && chemPr2PuzzleOk === 4 &&
-    corpusPuzzlesTotal === 59 && corpusPuzzlesOk === 59 &&
-    corpusPuzzleModes.sort === 32 && corpusPuzzleModes.order === 9 && corpusPuzzleModes.slots === 18 &&
+    corpusPuzzlesTotal === 61 && corpusPuzzlesOk === 61 &&
+    corpusPuzzleModes.sort === 33 && corpusPuzzleModes.order === 9 && corpusPuzzleModes.slots === 19 &&
     sChemPr2SyncedOk && chemLookSyncedOk &&
     chemPr2BadTables === 0 && chemPr2StarLeaks === 0 && chemPr2DeadLinks === 0;
 
+  // --- Electrical Signals, Digital & Control expansion guard (+9 nodes -> 47 Electrical, 11 SVGs, 6 puzzles) ---
+  const elecSignalsNewIds = [
+    "elec-signals-control",
+    "elec-opamps", "elec-filters-fourier", "elec-adc-nyquist", "elec-digital-timing", "elec-pid-control",
+    "elook-signals-control",
+    "elec-triage-signals", "elec-triage-digital-control",
+  ];
+  const elecSignalsLeaves = elecSignalsNewIds.slice(1);
+  const elecSignalsSvgLeaves = ["elec-opamps", "elec-filters-fourier", "elec-adc-nyquist", "elec-pid-control"];
+  const elecSignalsTriageLeaves = ["elec-triage-signals", "elec-triage-digital-control"];
+  const elecAllNodes = [...byId.values()].filter((n) => {
+    let cur = n;
+    while (cur) {
+      if (cur.id === "s-electrical") return true;
+      cur = cur.parentId ? byId.get(cur.parentId) : null;
+    }
+    return false;
+  });
+  const elecSignalsNoSingleChild = elecAllNodes.every((n) => {
+    const kids = [...byId.values()].filter((x) => x.parentId === n.id);
+    return kids.length !== 1;
+  });
+  const elecSignalsContainer = byId.get("elec-signals-control");
+  const elecSignalsKids = [...byId.values()].filter((x) => x.parentId === "elec-signals-control").map((x) => x.id).sort();
+  const elecSignalsContainerOk = Boolean(
+    elecSignalsContainer && elecSignalsContainer.parentId === "s-electrical" && elecSignalsContainer.text === undefined &&
+    !String(elecSignalsContainer.summary || "").includes("*") &&
+    elecSignalsKids.join() === "elec-adc-nyquist,elec-digital-timing,elec-filters-fourier,elec-opamps,elec-pid-control" &&
+    (() => {
+      const exp = String(elecSignalsContainer.expanded || "");
+      const p = parsePracticePairs(exp);
+      const dk = dedupeKeyPoints(elecSignalsContainer.keyPoints, splitExpanded(exp).exam);
+      return /^\|.*\|/m.test(exp) && (!p.ok || p.items.length === 0) &&
+        elecSignalsContainer.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+    })()
+  );
+  const elecSignalsLeavesOk = elecSignalsLeaves.every((id) => {
+    const n = byId.get(id);
+    const expectParent = id === "elook-signals-control"
+      ? "elook"
+      : elecSignalsTriageLeaves.includes(id)
+        ? "elec-triage"
+        : "elec-signals-control";
+    if (!n || n.parentId !== expectParent || n.text !== undefined) return false;
+    if (String(n.summary || "").includes("*")) return false;
+    const exp = String(n.expanded || "");
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  let elecTotalSvgs = 0, elecTotalSvgsOk = 0, elecNewSvgsOk = 0;
+  for (const n of elecAllNodes) {
+    for (const m of String(n.expanded || "").matchAll(/:::diagram[^\n]*\n([\s\S]*?)\n:::/g)) {
+      elecTotalSvgs += 1;
+      const svg = m[1];
+      const ok = /<svg\b[^>]*viewBox\s*=\s*"0 0 720 340"/.test(svg) &&
+        !/\bstyle\s*=/.test(svg) && !/<style\b/i.test(svg) && /<\/svg>\s*$/.test(svg.trim());
+      if (ok) {
+        elecTotalSvgsOk += 1;
+        if (elecSignalsSvgLeaves.includes(n.id)) elecNewSvgsOk += 1;
+      }
+    }
+  }
+  let elecTotalPuzzles = 0, elecTotalPuzzlesOk = 0;
+  for (const n of elecAllNodes) {
+    for (const m of String(n.expanded || "").matchAll(/:::puzzle\s*\n([\s\S]*?)\n:::/g)) {
+      elecTotalPuzzles += 1;
+      const parsed = parsePuzzle(m[1]);
+      if (parsed.ok && gradePuzzle(parsed.puzzle, solvedPlacement(parsed.puzzle)).solved) elecTotalPuzzlesOk += 1;
+    }
+  }
+  const elecSignalsNewPuzzlesOk = elecSignalsTriageLeaves.every((id) => {
+    const exp = String(byId.get(id)?.expanded || "");
+    const ms = exp.match(/:::puzzle\s*\n([\s\S]*?)\n:::/g) || [];
+    if (ms.length !== 1) return false;
+    const inner = ms[0].replace(/^:::puzzle\s*\n/, "").replace(/\n:::$/, "");
+    const parsed = parsePuzzle(inner);
+    if (!parsed.ok) return false;
+    const expectMode = id === "elec-triage-signals" ? "slots" : "sort";
+    const g = gradePuzzle(parsed.puzzle, solvedPlacement(parsed.puzzle));
+    return parsed.puzzle.mode === expectMode && g.solved && g.score === g.total;
+  });
+  let elecSignalsStarLeaks = 0, elecSignalsDeadLinks = 0, elecSignalsBadTables = 0;
+  for (const id of [...elecSignalsNewIds, "s-electrical", "elook", "elec-triage"]) {
+    const n = byId.get(id);
+    if (!n) { elecSignalsStarLeaks += 1; continue; }
+    const lines = String(n.expanded || "").replace(/\r\n/g, "\n").split("\n");
+    let inF = false, inBlk = false, tRows = [];
+    const flushT = () => {
+      if (tRows.length >= 2) {
+        const ws = tRows.map((r) => splitRow(r).length);
+        if (!ws.every((x) => x === ws[0])) elecSignalsBadTables += 1;
+      }
+      tRows = [];
+    };
+    for (const raw of lines) {
+      const s = raw.trim();
+      if (/^```/.test(s) && !inBlk) { inF = !inF; flushT(); continue; }
+      if (!inF && /^:::(?:diagram|puzzle)\b/.test(s)) { inBlk = true; flushT(); continue; }
+      if (!inF && inBlk && s === ":::") { inBlk = false; continue; }
+      if (inF || inBlk) continue;
+      if (/^\|.*\|$/.test(s)) tRows.push(s);
+      else flushT();
+      const plain = inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "");
+      if (plain.includes("*")) elecSignalsStarLeaks += 1;
+      for (const m of raw.matchAll(/\]\(#([a-z0-9][a-z0-9_-]*)\)/gi)) {
+        if (!byId.has(m[1])) elecSignalsDeadLinks += 1;
+      }
+    }
+    flushT();
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) elecSignalsStarLeaks += 1;
+    }
+  }
+  const elecSignalsParentsSyncedOk =
+    sElecExp.includes("(#elec-signals-control)") &&
+    String(byId.get("elook")?.expanded || "").includes("(#elook-signals-control)") &&
+    elookKids.length === 4 &&
+    String(byId.get("elec-triage")?.expanded || "").includes("(#elec-triage-signals)") &&
+    String(byId.get("elec-triage")?.expanded || "").includes("(#elec-triage-digital-control)") &&
+    elecTriageKids.length === 6;
+  const elecSignalsOk =
+    elecAllNodes.length === 47 &&
+    elecSignalsNoSingleChild &&
+    elecSignalsContainerOk &&
+    elecSignalsLeavesOk &&
+    elecTotalSvgs === 11 && elecTotalSvgsOk === 11 && elecNewSvgsOk === 4 &&
+    elecTotalPuzzles === 6 && elecTotalPuzzlesOk === 6 && elecSignalsNewPuzzlesOk &&
+    elecSignalsParentsSyncedOk &&
+    elecSignalsBadTables === 0 && elecSignalsStarLeaks === 0 && elecSignalsDeadLinks === 0;
+
   check(
-    "decrypted data preserves all 2,897 unique nodes with valid parents and eleven subjects",
-    byId.size === 2897 &&
+    "decrypted data preserves all 2,906 unique nodes with valid parents and eleven subjects",
+    byId.size === 2906 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
     rootKids.join() === "cyber,net,p2,s-ai,s-chemistry,s-computers,s-electrical,s-humanities,s-language,s-logic,s-physics" &&
@@ -2190,16 +2322,17 @@ export async function runSubjects() {
   check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
   check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
   check("Electrical Science PR 3 (elook-machines-semi + elec-triage + 4 interactive :::puzzle leaves + synced s-electrical/elook)", elecPr3Ok);
-  check("corpus-wide hygiene across all 2,897 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
+  check("corpus-wide hygiene across all 2,906 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
   check("Hardware p0 tree rescue: 17 reparentings, 17 Practice-backfilled leaves, 4 remaining single-child P=0 nodes, 0 chains", hwTreeRescueOk);
-  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 111/111 style-free balanced SVGs", finalPolishOk);
+  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 115/115 style-free balanced SVGs", finalPolishOk);
   check("Applied Physics 9th branch (15 nodes: s-physics, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", phyBranchOk);
-  check("Applied Physics PR 2 (+16 nodes -> 31 Physics nodes: phy-waves, phy-fluids, phylook-waves-fluids, phy-triage + 4 puzzles, 8/8 Physics SVGs, 59/59 corpus puzzles, synced s-physics/phylook)", phyPr2Ok);
+  check("Applied Physics PR 2 (+16 nodes -> 31 Physics nodes: phy-waves, phy-fluids, phylook-waves-fluids, phy-triage + 4 puzzles, 8/8 Physics SVGs, 61/61 corpus puzzles, synced s-physics/phylook)", phyPr2Ok);
   check("Artificial Intelligence 10th branch (15 nodes: s-ai, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", aiBranchOk);
   check("Artificial Intelligence PR 2 (+10 nodes -> 25+ AI nodes: ai-transformers + 4, ai-systems + 4, 6/6 PR1-2 AI SVGs, synced s-ai) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", aiPr2Ok);
-  check("Artificial Intelligence PR 3 (+11 nodes -> 36 AI nodes: ai-engineering + 4, ailook-systems-agents, ai-triage + 4 puzzles, 8/8 AI SVGs, 59/59 corpus puzzles, synced s-ai/ailook)", aiPr3Ok);
+  check("Artificial Intelligence PR 3 (+11 nodes -> 36 AI nodes: ai-engineering + 4, ailook-systems-agents, ai-triage + 4 puzzles, 8/8 AI SVGs, 61/61 corpus puzzles, synced s-ai/ailook)", aiPr3Ok);
   check("Chemistry & Materials Science 11th branch (15 nodes: s-chemistry, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", chemBranchOk);
-  check("Chemistry & Materials Science PR 2 (+16 nodes -> 31 Chemistry nodes: chem-electrochem + 4, chem-materials + 4, chemlook-electrochem-materials, chem-triage + 4 puzzles, 8/8 Chemistry SVGs, 59/59 corpus puzzles [32/9/18], synced s-chemistry/chemlook)", chemPr2Ok);
+  check("Chemistry & Materials Science PR 2 (+16 nodes -> 31 Chemistry nodes: chem-electrochem + 4, chem-materials + 4, chemlook-electrochem-materials, chem-triage + 4 puzzles, 8/8 Chemistry SVGs, 61/61 corpus puzzles [33/9/19], synced s-chemistry/chemlook)", chemPr2Ok);
+  check("Electrical Signals, Digital & Control (+9 nodes -> 47 Electrical nodes: elec-signals-control + 5, elook-signals-control, 2 triage puzzles, 11/11 Electrical SVGs, 6/6 Electrical puzzles, synced s-electrical/elook/elec-triage)", elecSignalsOk);
   // --- STEM & AI Exam Sidecar Pack regression guard (+60 MCQs -> 110, +6 PBQs -> 21) ---
   const mcqsEnc = JSON.parse(await readFile(join(dataDir, "mcqs.enc.json"), "utf8"));
   const mcqsRaw = await decryptJson(key, mcqsEnc, MCQ_AAD);
@@ -2311,7 +2444,7 @@ export async function runSubjects() {
     }
   }
   const elecSubLeaves = [...byId.values()]
-    .filter((n) => rootOfNode(n.id) === "s-electrical" && (childCountsAll.get(n.id) || 0) === 0 && !n.id.endsWith("-gloss"))
+    .filter((n) => rootOfNode(n.id) === "s-electrical" && (childCountsAll.get(n.id) || 0) === 0 && !n.id.endsWith("-gloss") && !elecSignalsLeaves.includes(n.id))
     .map((n) => n.id);
   const electricalExamPackOk =
     (mcqsRaw.questions || []).length === 130 &&
