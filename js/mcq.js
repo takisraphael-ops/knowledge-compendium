@@ -28,6 +28,53 @@ export const SY0_801_DOMAINS = [
   { id: "5.0", title: "Security Program Management and Oversight", weight: 14 },
 ];
 
+export const EXAM_TRACKS = [
+  { id: "sy0-801", label: "SY0-801", title: "CompTIA Security+ (SY0-801)", domains: SY0_801_DOMAINS },
+  {
+    id: "physics",
+    label: "Physics",
+    title: "Applied Physics & Mechanics",
+    domains: [
+      { id: "1.0", title: "Mechanics & Oscillations", weight: 25 },
+      { id: "2.0", title: "Thermodynamics & Heat Transfer", weight: 25 },
+      { id: "3.0", title: "Waves, Acoustics & Optics", weight: 25 },
+      { id: "4.0", title: "Fluid Mechanics & Power", weight: 25 },
+    ],
+  },
+  {
+    id: "ai",
+    label: "AI & ML",
+    title: "AI & Machine Learning",
+    domains: [
+      { id: "1.0", title: "ML Foundations & Embeddings", weight: 20 },
+      { id: "2.0", title: "Practical AI Workflows", weight: 20 },
+      { id: "3.0", title: "Transformers & Alignment", weight: 20 },
+      { id: "4.0", title: "Inference, GPU & Quantisation", weight: 20 },
+      { id: "5.0", title: "RAG, Agents, Evals & Security", weight: 20 },
+    ],
+  },
+  {
+    id: "chemistry",
+    label: "Chemistry",
+    title: "Chemistry & Materials Science",
+    domains: [
+      { id: "1.0", title: "Bonding, IMF & Stoichiometry", weight: 25 },
+      { id: "2.0", title: "Energetics, Kinetics & pH", weight: 25 },
+      { id: "3.0", title: "Electrochemistry & Batteries", weight: 25 },
+      { id: "4.0", title: "Semiconductors & Materials", weight: 25 },
+    ],
+  },
+];
+
+export function examTrackMeta(exam) {
+  const tag = normalizeExamTag(exam) || "sy0-801";
+  return EXAM_TRACKS.find((t) => t.id === tag) || EXAM_TRACKS[0];
+}
+
+export function examDomainsFor(exam) {
+  return examTrackMeta(exam).domains;
+}
+
 export const EXAM_PRESETS = [
   { id: "sprint-15", label: "15Q Sprint", count: 15, minutes: 15 },
   { id: "full-50", label: "Full Bank", count: 50, minutes: 50 },
@@ -297,15 +344,16 @@ export function buildExamSession(questions, {
   minutes = 0,
   label = "",
   presetId = "",
-  domains = SY0_801_DOMAINS,
+  domains = null,
   seed = null,
   now = Date.now(),
 } = {}) {
   const rng = makeRng(seed);
+  const activeDomains = Array.isArray(domains) && domains.length ? domains : examDomainsFor(exam);
   const filtered = filterQuestions(questions, { exam, domain, objective, missedOnly, stats });
   const wanted = count > 0 ? Math.min(count, filtered.length) : filtered.length;
   const chosen = (mode === "timed" && domain === "all" && !missedOnly && !objective)
-    ? weightedSample(filtered, wanted, domains, rng)
+    ? weightedSample(filtered, wanted, activeDomains, rng)
     : shuffleWith(filtered, rng).slice(0, wanted);
 
   const items = chosen.map((q) => {
@@ -360,7 +408,8 @@ export function originalOptionIndex(item, displayPos) {
 }
 
 /** Grade a completed (or in-progress) exam session. */
-export function gradeExamSession(session, domains = SY0_801_DOMAINS) {
+export function gradeExamSession(session, domains = null) {
+  const activeDomains = Array.isArray(domains) && domains.length ? domains : examDomainsFor(session?.exam);
   const items = Array.isArray(session?.items) ? session.items : [];
   const total = items.length;
   let correct = 0;
@@ -369,7 +418,7 @@ export function gradeExamSession(session, domains = SY0_801_DOMAINS) {
   let flagged = 0;
 
   const domainMap = new Map();
-  for (const d of domains) domainMap.set(d.id, { id: d.id, title: d.title, weight: d.weight, correct: 0, total: 0, pct: 0 });
+  for (const d of activeDomains) domainMap.set(d.id, { id: d.id, title: d.title, weight: d.weight, correct: 0, total: 0, pct: 0 });
   const trapMap = new Map();
   for (const t of TRAP_TYPES) trapMap.set(t, { trapType: t, total: 0, missed: 0, missPct: 0 });
 

@@ -248,20 +248,28 @@ export async function runMcq() {
   }
   const realPack = normalizeMcqPack(await decryptJson(key, committed, MCQ_AAD));
   const counts = { "1.0": 0, "2.0": 0, "3.0": 0, "4.0": 0, "5.0": 0 };
+  const trackCounts = { "sy0-801": 0, physics: 0, ai: 0, chemistry: 0 };
   let badRefs = 0;
   let ai26 = 0;
   let auto46 = 0;
   for (const q of realPack.questions) {
-    counts[q.domain] = (counts[q.domain] || 0) + 1;
-    if (objDomain.get(q.objective) !== q.domain) badRefs += 1;
+    for (const e of q.exams) if (e in trackCounts) trackCounts[e] += 1;
+    if (q.exams.includes("sy0-801")) {
+      counts[q.domain] = (counts[q.domain] || 0) + 1;
+      if (objDomain.get(q.objective) !== q.domain) badRefs += 1;
+      if (q.objective === "2.6") ai26 += 1;
+      if (q.objective === "4.6") auto46 += 1;
+    }
     for (const nid of q.nodeIds) if (!allNodeIds.has(nid)) badRefs += 1;
     if (!TRAP_TYPES.includes(q.trapType)) badRefs += 1;
-    if (q.objective === "2.6") ai26 += 1;
-    if (q.objective === "4.6") auto46 += 1;
   }
   check(
-    "real mcqs.enc.json has 50 verified SY0-801 questions weighted 8/12/10/13/7 with 0 bad refs",
-    realPack.questions.length === 50 &&
+    "real mcqs.enc.json has 110 verified questions (50 SY0-801 weighted 8/12/10/13/7 + 20 physics + 20 ai + 20 chemistry) with 0 bad refs",
+    realPack.questions.length === 110 &&
+    trackCounts["sy0-801"] === 50 &&
+    trackCounts.physics === 20 &&
+    trackCounts.ai === 20 &&
+    trackCounts.chemistry === 20 &&
     counts["1.0"] === 8 &&
     counts["2.0"] === 12 &&
     counts["3.0"] === 10 &&
