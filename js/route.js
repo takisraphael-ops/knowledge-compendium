@@ -45,7 +45,7 @@ export function slugifyTitle(title) {
 }
 
 export function preferredSubjectOrder() {
-  return ["cybersecurity", "hardware", "networking", "electrical", "physics", "chemistry", "ai", "biology", "logic", "humanities", "language"];
+  return ["cybersecurity", "hardware", "networking", "software", "electrical", "physics", "chemistry", "ai", "biology", "logic", "humanities", "language"];
 }
 
 export function sortSubjects(list) {

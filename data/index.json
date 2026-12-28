@@ -54,6 +54,10 @@
     {
       "id": "chemistry",
       "file": "chemistry.enc.json"
+    },
+    {
+      "id": "software",
+      "file": "software.enc.json"
     }
   ]
 }

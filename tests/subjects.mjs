@@ -34,6 +34,7 @@ export async function runSubjects() {
     { id: "s-physics", title: "Applied physics & mechanics", parentId: "root" },
     { id: "s-chemistry", title: "Chemistry & materials science", parentId: "root" },
     { id: "s-ai", title: "Artificial intelligence & machine learning", parentId: "root" },
+    { id: "s-software", title: "Software engineering & systems", parentId: "root" },
     { id: "p0", title: "Computer hardware", parentId: "s-computers" },
     { id: "p1", title: "Computing fundamentals", parentId: "s-computers" },
     { id: "p4", title: "Logic, reasoning & rhetoric", parentId: "s-logic" },
@@ -59,6 +60,7 @@ export async function runSubjects() {
     { slug: "chemistry", rootId: "s-chemistry", title: "Chemistry & materials science" },
     { slug: "physics", rootId: "s-physics", title: "Applied physics & mechanics" },
     { slug: "electrical", rootId: "s-electrical", title: "Electrical science & circuit theory" },
+    { slug: "software", rootId: "s-software", title: "Software engineering & systems" },
     { slug: "networking", rootId: "net", title: "Networking" },
     { slug: "hardware", rootId: "s-computers", title: "Computers & hardware" },
     { slug: "cybersecurity", rootId: "cyber", title: "Cybersecurity" },
@@ -109,17 +111,17 @@ export async function runSubjects() {
     legacySubject("toString") === null
   );
   check(
-    "sortSubjects orders the eleven subjects canonically",
-    sortSubjects(subjects).map((s) => s.slug).join() === "cybersecurity,hardware,networking,electrical,physics,chemistry,ai,biology,logic,humanities,language"
+    "sortSubjects orders the twelve subjects canonically",
+    sortSubjects(subjects).map((s) => s.slug).join() === "cybersecurity,hardware,networking,software,electrical,physics,chemistry,ai,biology,logic,humanities,language"
   );
 
   // --- Catalog integrity ---
   const dataDir = join(root, "data");
   const catalog = JSON.parse(await readFile(join(dataDir, "index.json"), "utf8"));
   const branchIds = (catalog.branches || []).map((b) => b.id);
-  const expectedBranches = ["tree", "biology", "cybersecurity", "hardware", "humanities", "language", "logic", "networking", "electrical", "physics", "ai", "chemistry"];
+  const expectedBranches = ["tree", "biology", "cybersecurity", "hardware", "humanities", "language", "logic", "networking", "electrical", "physics", "ai", "chemistry", "software"];
   check(
-    "data/index.json lists exactly the twelve branch files",
+    "data/index.json lists exactly the thirteen branch files",
     branchIds.join() === expectedBranches.join()
   );
   const retired = Object.keys(LEGACY_SUBJECTS);
@@ -1369,8 +1371,8 @@ export async function runSubjects() {
     fpCybTraps.join() === "c13e,c16,c17f,c18b,c18e,c190,c1ae,c1ce,c1d3,c1ed,c25f,c27b,c2af,c2e1" &&
     fpPracticeOk &&
     fpStarNodes.join() === "c185-gloss,c449,lang57" &&
-    fpDiagTotal === 115 &&
-    fpDiagOk === 115 &&
+    fpDiagTotal === 118 &&
+    fpDiagOk === 118 &&
     fpDiagStyle === 0;
 
   // --- Applied Physics & Mechanics 9th branch guard (15 nodes, 3 SVG schematics) ---
@@ -2276,12 +2278,113 @@ export async function runSubjects() {
     elecSignalsParentsSyncedOk &&
     elecSignalsBadTables === 0 && elecSignalsStarLeaks === 0 && elecSignalsDeadLinks === 0;
 
+  // --- Software Engineering & Systems 12th branch guard (15 nodes, 3 SVG schematics) ---
+  const sweContainers = ["s-software", "swe-core", "swe-concurrency-data", "swelook"];
+  const sweLeaves = [
+    "swe-complexity", "swe-data-structures", "swe-memory-runtime", "swe-design-patterns",
+    "swe-processes-async", "swe-relational-sql", "swe-transactions-acid", "swe-storage-caching",
+    "swelook-core", "swelook-concurrency-data",
+  ];
+  const sweAllIds = [...sweContainers, ...sweLeaves, "s-software-gloss"];
+  const sweParentMap = {
+    "s-software": "root",
+    "swe-core": "s-software",
+    "swe-complexity": "swe-core", "swe-data-structures": "swe-core",
+    "swe-memory-runtime": "swe-core", "swe-design-patterns": "swe-core",
+    "swe-concurrency-data": "s-software",
+    "swe-processes-async": "swe-concurrency-data", "swe-relational-sql": "swe-concurrency-data",
+    "swe-transactions-acid": "swe-concurrency-data", "swe-storage-caching": "swe-concurrency-data",
+    swelook: "s-software", "swelook-core": "swelook", "swelook-concurrency-data": "swelook",
+    "s-software-gloss": "s-software",
+  };
+  const sweDiagramSet = new Set(["swe-complexity", "swe-data-structures", "swe-processes-async"]);
+  const sweNoSingleChild = sweContainers.every((cid) => (childCountsAll.get(cid) || 0) >= 2);
+  const sweContainersOk = sweContainers.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== sweParentMap[id] || n.text !== undefined || String(n.summary || "").includes("*")) return false;
+    const exp = String(n.expanded || "");
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return /^\|.*\|/m.test(exp) && (!p.ok || p.items.length === 0) && n.keyPoints?.length === 3 && dk.items.length === 3 && dk.droppedExam === 0;
+  });
+  const sweLeavesOk = sweLeaves.every((id) => {
+    const n = byId.get(id);
+    if (!n || n.parentId !== sweParentMap[id] || n.text !== undefined || String(n.summary || "").includes("*")) return false;
+    const exp = String(n.expanded || "");
+    if (!/### Worked example/i.test(exp) || !/^\|.*\|/m.test(exp)) return false;
+    const p = parsePracticePairs(exp);
+    const dk = dedupeKeyPoints(n.keyPoints, splitExpanded(exp).exam);
+    return p.ok && p.items.length === 3 && n.keyPoints?.length === 4 && dk.items.length === 4 && dk.droppedExam === 0;
+  });
+  const sweGloss = byId.get("s-software-gloss");
+  const sweGlossOk = Boolean(
+    sweGloss && sweGloss.parentId === "s-software" && sweGloss.text === undefined &&
+    !String(sweGloss.summary || "").includes("*") &&
+    (() => { const p = parsePracticePairs(String(sweGloss.expanded || "")); return !p.ok || p.items.length === 0; })()
+  );
+  let sweStarLeaks = 0, sweDeadLinks = 0, sweBadTables = 0, sweDiagCount = 0, sweDiagOk = 0;
+  for (const id of sweAllIds) {
+    const n = byId.get(id);
+    if (!n) { sweStarLeaks += 1; continue; }
+    let inF = false, inB = false, bType = "", dBuf = [], tbl = [];
+    const flushTbl = () => {
+      if (tbl.length) {
+        const expected = splitRow(tbl[0]).length;
+        if (tbl.length < 2 || tbl.some((r) => splitRow(r).length !== expected)) sweBadTables += 1;
+        tbl = [];
+      }
+    };
+    for (const raw of String(n.expanded || "").replace(/\r\n/g, "\n").split("\n")) {
+      const s = raw.trim();
+      if (!inB && /^```/.test(s)) { flushTbl(); inF = !inF; continue; }
+      if (!inF && !inB) {
+        const dm = s.match(/^:::\s*(\w+)/);
+        if (dm) { flushTbl(); inB = true; bType = dm[1].toLowerCase(); dBuf = []; continue; }
+      } else if (inB && s === ":::") {
+        if (bType === "diagram") {
+          sweDiagCount += 1;
+          const svg = dBuf.join("\n").match(/<svg\b[\s\S]*<\/svg>/i)?.[0] || "";
+          const open = svg.match(/<svg\b[^>]*>/i)?.[0] || "";
+          const st = [];
+          let bal = sweDiagramSet.has(id) &&
+            /viewBox\s*=\s*"0 0 720 340"/i.test(open) &&
+            !/<style\b/i.test(svg) &&
+            !/\sstyle\s*=/i.test(svg) &&
+            /<title\b/i.test(svg) &&
+            /<desc\b/i.test(svg);
+          for (const tm of svg.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<(\/?)([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g)) {
+            if (tm[4] === "/") continue;
+            if (tm[1] === "/") { if (!st.length || st.pop() !== tm[2]) { bal = false; break; } }
+            else st.push(tm[2]);
+          }
+          if (bal && st.length === 0) sweDiagOk += 1;
+        }
+        inB = false; bType = ""; dBuf = []; continue;
+      }
+      if (inB) { if (bType === "diagram") dBuf.push(raw); continue; }
+      if (inF) continue;
+      if (/^\|.*\|/.test(s)) tbl.push(s); else flushTbl();
+      if (inline(raw).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) sweStarLeaks += 1;
+      for (const m of raw.matchAll(/\[[^\]]+\]\(#([a-zA-Z0-9_-]+)\)/g)) {
+        if (!byId.has(m[1])) sweDeadLinks += 1;
+      }
+    }
+    flushTbl();
+    for (const kp of n.keyPoints || []) {
+      if (inline(kp).replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]+>/g, "").includes("*")) sweStarLeaks += 1;
+    }
+  }
+  const sweBranchOk =
+    sweNoSingleChild && sweContainersOk && sweLeavesOk && sweGlossOk &&
+    sweDiagCount === 3 && sweDiagOk === 3 &&
+    sweBadTables === 0 && sweStarLeaks === 0 && sweDeadLinks === 0;
+
   check(
-    "decrypted data preserves all 2,906 unique nodes with valid parents and eleven subjects",
-    byId.size === 2906 &&
+    "decrypted data preserves all 2,921 unique nodes with valid parents and twelve subjects",
+    byId.size === 2921 &&
     duplicateIds === 0 &&
     unresolvedParents === 0 &&
-    rootKids.join() === "cyber,net,p2,s-ai,s-chemistry,s-computers,s-electrical,s-humanities,s-language,s-logic,s-physics" &&
+    rootKids.join() === "cyber,net,p2,s-ai,s-chemistry,s-computers,s-electrical,s-humanities,s-language,s-logic,s-physics,s-software" &&
     parentsOk
   );
   check("decrypted data has zero non-empty text===tidy duplicates", remainingDups === 0);
@@ -2322,9 +2425,9 @@ export async function runSubjects() {
   check("Electrical Science 8th branch (21 nodes: s-electrical, 5 containers, 14 leaves, glossary) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 star leaks, and 0 dead links", elecBranchOk);
   check("Electrical Science PR 2 (11 nodes: elec-machines + 5, elec-semi + 4, 7 SVG diagrams) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", elecPr2Ok);
   check("Electrical Science PR 3 (elook-machines-semi + elec-triage + 4 interactive :::puzzle leaves + synced s-electrical/elook)", elecPr3Ok);
-  check("corpus-wide hygiene across all 2,906 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
+  check("corpus-wide hygiene across all 2,921 nodes: 0 colon titles, 0 unclosed-paren/odd-bold/truncated/star-leak keyPoints, 100% Practice on substantive leaves (incl. c44a)", corpusHygieneOk);
   check("Hardware p0 tree rescue: 17 reparentings, 17 Practice-backfilled leaves, 4 remaining single-child P=0 nodes, 0 chains", hwTreeRescueOk);
-  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 115/115 style-free balanced SVGs", finalPolishOk);
+  check("Final corpus polish: 0 stacked chains, trap1=18 (logic=0), 19 Practice backfills, starLk=3, 118/118 style-free balanced SVGs", finalPolishOk);
   check("Applied Physics 9th branch (15 nodes: s-physics, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", phyBranchOk);
   check("Applied Physics PR 2 (+16 nodes -> 31 Physics nodes: phy-waves, phy-fluids, phylook-waves-fluids, phy-triage + 4 puzzles, 8/8 Physics SVGs, 61/61 corpus puzzles, synced s-physics/phylook)", phyPr2Ok);
   check("Artificial Intelligence 10th branch (15 nodes: s-ai, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", aiBranchOk);
@@ -2333,6 +2436,7 @@ export async function runSubjects() {
   check("Chemistry & Materials Science 11th branch (15 nodes: s-chemistry, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", chemBranchOk);
   check("Chemistry & Materials Science PR 2 (+16 nodes -> 31 Chemistry nodes: chem-electrochem + 4, chem-materials + 4, chemlook-electrochem-materials, chem-triage + 4 puzzles, 8/8 Chemistry SVGs, 61/61 corpus puzzles [33/9/19], synced s-chemistry/chemlook)", chemPr2Ok);
   check("Electrical Signals, Digital & Control (+9 nodes -> 47 Electrical nodes: elec-signals-control + 5, elook-signals-control, 2 triage puzzles, 11/11 Electrical SVGs, 6/6 Electrical puzzles, synced s-electrical/elook/elec-triage)", elecSignalsOk);
+  check("Software Engineering & Systems 12th branch (15 nodes: s-software, 3 containers, 10 leaves, glossary, 3 SVG schematics) omits text with worked examples, 3 practice pairs, 100% keyPoints, 0 bad tables, 0 star leaks, and 0 dead links", sweBranchOk);
   // --- STEM & AI Exam Sidecar Pack regression guard (+60 MCQs -> 110, +6 PBQs -> 21) ---
   const mcqsEnc = JSON.parse(await readFile(join(dataDir, "mcqs.enc.json"), "utf8"));
   const mcqsRaw = await decryptJson(key, mcqsEnc, MCQ_AAD);

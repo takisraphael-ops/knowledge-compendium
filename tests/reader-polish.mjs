@@ -141,11 +141,12 @@ export async function runReaderPolish() {
     check("writeTextSize normalizes unknown values to default", !store._map.has(TEXT_SIZE_KEY));
   }
 
-  // 4. Per-subject accent mapping for all 11 subjects & root IDs
+  // 4. Per-subject accent mapping for all 12 subjects & root IDs
   {
     const pairs = [
       ["cybersecurity", "cyber", "var(--subj-cybersecurity)"],
       ["networking", "net", "var(--subj-networking)"],
+      ["software", "s-software", "var(--subj-software)"],
       ["hardware", "s-computers", "var(--subj-hardware)"],
       ["electrical", "s-electrical", "var(--subj-electrical)"],
       ["physics", "s-physics", "var(--subj-physics)"],
@@ -157,11 +158,11 @@ export async function runReaderPolish() {
       ["language", "s-language", "var(--subj-language)"],
     ];
     check(
-      "subjectAccentVar maps all 11 subject slugs and root IDs with safe fallback",
+      "subjectAccentVar maps all 12 subject slugs and root IDs with safe fallback",
       pairs.every(([slug, id, token]) => subjectAccentVar(slug) === token && subjectAccentVar(id) === token) &&
       subjectAccentVar("unknown") === "var(--teal)" &&
       subjectAccentVar("__proto__") === "var(--teal)" &&
-      Object.keys(SUBJECT_ACCENTS).length === 22
+      Object.keys(SUBJECT_ACCENTS).length === 24
     );
     const pill = subjectPillHtml("Cyber <Sec>", "var(--subj-cybersecurity)");
     check(
@@ -191,6 +192,7 @@ export async function runReaderPolish() {
       html.includes('id="text-size-btn"') &&
       html.includes('id="reading-progress"') &&
       tokensCss.includes("--subj-cybersecurity:") &&
+      tokensCss.includes("--subj-software:") &&
       tokensCss.includes("--subj-electrical:") &&
       tokensCss.includes("--subj-physics:") &&
       tokensCss.includes("--subj-chemistry:") &&

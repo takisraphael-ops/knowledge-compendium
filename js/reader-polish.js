@@ -9,12 +9,14 @@ import { escapeHtml } from "./notes-markup.js";
 export const TEXT_SIZE_KEY = "kc.textSize.v1";
 export const TEXT_SIZES = Object.freeze(["compact", "default", "large"]);
 
-/** Restrained per-subject muted tactical accent variables (all 10 slugs & root IDs). */
+/** Restrained per-subject muted tactical accent variables (all 12 slugs & root IDs). */
 export const SUBJECT_ACCENTS = Object.freeze({
   cybersecurity: "var(--subj-cybersecurity)",
   cyber: "var(--subj-cybersecurity)",
   networking: "var(--subj-networking)",
   net: "var(--subj-networking)",
+  software: "var(--subj-software)",
+  "s-software": "var(--subj-software)",
   hardware: "var(--subj-hardware)",
   "s-computers": "var(--subj-hardware)",
   electrical: "var(--subj-electrical)",
